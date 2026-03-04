@@ -73,4 +73,10 @@ npm run test:coverage
 
 1. `npm run lint`
 2. `npm run typecheck`
-3. `npm run test`
+3. 运行受影响测试文件（如 `pnpm test -- tests/server/api/test.test.ts`）
+
+默认仅执行与改动相关的定向测试；以下场景建议执行全量 `pnpm test`：
+
+1. 改动涉及核心业务逻辑且影响范围较大（跨模块、认证权限、数据模型、关键流程）。
+2. 准备合并到 `master` 前的最终回归。
+

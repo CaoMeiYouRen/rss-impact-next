@@ -1,6 +1,6 @@
 ---
 name: code-quality-auditor
-description: 执行代码质量门禁，确保 lint/typecheck/test 基线通过。
+description: 执行代码质量门禁，按风险选择定向或全量测试策略。
 version: 1.0.0
 author: GitHub Copilot
 appliesTo: "**/*"
@@ -16,6 +16,6 @@ appliesTo: "**/*"
 
 ## 指令
 
-1. 提交前建议执行：`pnpm lint`、`pnpm typecheck`、`pnpm test`。
+1. 默认执行：`pnpm lint`、`pnpm typecheck` 与定向测试；仅在核心高影响改动或合并到 `master` 前执行全量 `pnpm test`。
 2. 新增错误必须优先修复。
 3. 对无关变更给出回滚建议。

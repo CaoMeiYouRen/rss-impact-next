@@ -52,7 +52,7 @@
 
 1. 仅修改已选问题相关文件。
 2. 保持最小改动，不做顺手重构。
-3. 修复后优先运行定向验证，再按需扩大到 `pnpm lint`、`pnpm typecheck`、`pnpm test`。
+3. 修复后优先运行定向验证，再按需扩大到 `pnpm lint`、`pnpm typecheck`；仅在核心高影响改动或合并到 `master` 前执行全量 `pnpm test`。
 
 ## 第 5 步：清单演进
 

@@ -19,7 +19,7 @@ appliesTo: "**/*"
 2. 禁止 `git push --force`。
 3. 用户可见说明统一使用中文。
 4. 提交信息必须遵循约定式提交规范（Conventional Commits，如 `feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`）。
-5. 提交前建议执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`（至少覆盖与本次改动相关范围）。
+5. 提交前默认执行 `pnpm lint`、`pnpm typecheck` 与定向测试；仅在“核心业务高影响改动”或“合并到 `master` 前”执行全量 `pnpm test`。
 
 ## 流程
 
