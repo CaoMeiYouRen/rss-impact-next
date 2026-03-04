@@ -10,7 +10,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "lint": "cross-env NODE_ENV=production eslint . --fix",
+    "lint": "cross-env NODE_ENV=production eslint . --fix --max-warnings=10",
     "test": "vitest run",
     "typecheck": "nuxt typecheck",
     "commit": "cz",
@@ -33,7 +33,8 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "@parcel/watcher",
-      "esbuild"
+      "esbuild",
+      "unrs-resolver"
     ],
     "overrides": {
       "vite": "$vite",
@@ -69,6 +70,7 @@
     "stylelint": "^17.4.0",
     "stylelint-config-cmyr": "^1.0.0",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.1",
     "vite": "^7.3.1",
     "vitest": "^4.0.18",
     "vue-tsc": "^3.2.5"
