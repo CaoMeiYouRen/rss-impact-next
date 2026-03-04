@@ -4,57 +4,37 @@
 
 ## 当前迭代：Phase 1 工程基础设施
 
-### 1) API 与错误处理基线
+### 1) 工程基础设施与鉴权 (Engineering & Auth)
 
-- [ ] 建立统一 `ApiResponse` 返回格式封装。
-  - 验收标准：
-    - `server/api` 新增示例接口均返回 `{ code, message, data }`。
-    - 参数错误与服务错误能区分并返回稳定状态码。
+- [ ] **统一响应与验证** (Priority: High)
+  - [ ] 实现 `ApiResponse` 包装器 (`{ code, message, data, timestamp }`)。
+  - [ ] 集成 `zod` 并封装 `validateRequest` 实用工具。
+  - [ ] **验收标准**: 所有 `server/api` 接口遵循统一结构，非法参数返回 400 且带字段级错误信息。
 
-- [ ] 增加参数校验基线（建议 Zod）。
-  - 验收标准：
-    - 新增至少 1 个带 schema 校验的 API 示例。
-    - 校验失败时返回统一错误结构。
+- [ ] **数据库与 Drizzle ORM** (Priority: High)
+  - [ ] 编写 Drizzle Schema 基础草案 (`users`, `sessions`, `accounts`)。
+  - [ ] 配置 `drizzle-kit` 支持 SQLite/Postgres 双引擎切换。
+  - [ ] **验收标准**: 运行 `pnpm db:generate` 成功，本地 `sqlite` 数据库初始化完成。
 
-### 2) 数据层基线
+- [ ] **Better-Auth 集成** (Priority: Medium)
+  - [ ] 完成 `better-auth` 插件定义与服务器逻辑。
+  - [ ] 实现 `/api/auth/register` 与 `/api/auth/login`。
+  - [ ] **验收标准**: 前端可通过 `Better-Auth` 客户端成功登录，并持有持久化 Session。
 
-- [ ] 完成数据库方案选型与初始化（优先 SQLite，兼容 MySQL/Postgres）。
-  - 验收标准：
-    - 文档明确开发/生产推荐配置。
-    - 本地可启动并通过最小读写测试。
+- [ ] **UI 基础框架** (Priority: Medium)
+  - [ ] 基于 PrimeVue 4 配置 `Aura` 主题与暗黑模式切换逻辑。
+  - [ ] 建立 `layouts/default.vue` (带侧边栏与面包屑导航)。
+  - [ ] **验收标准**: 页面在暗黑模式下无样式异常，布局响应式适配移动端。
 
-- [ ] 建立首批核心实体草案（User / Feed / Category / Article / Hook）。
-  - 验收标准：
-    - 完成类型定义与关系说明。
-    - 文档与代码结构一致。
+### 2) 任务调度与 RSS 原型 (RSS Prototyping)
 
-### 3) 鉴权与会话基线
+- [ ] **后台任务骨架**
+  - [ ] 使用 Nitro Tasks 注册一个简单的 `ping` 定时任务。
+  - [ ] 集成 `consola` 进行结构化日志记录。
+  - [ ] **验收标准**: 后台控制台每分钟输出一次任务执行日志。
 
-- [ ] 建立基础登录态验证中间件（先最小可用）。
-  - 验收标准：
-    - 受保护接口在未登录状态返回 401。
-    - 通过测试覆盖未登录与已登录两种场景。
-
-### 4) 项目结构与服务层
-
-- [ ] 新增 `server/services` 与 `utils/shared` 目录并落地首个示例。
-  - 验收标准：
-    - API handler 仅做参数解析与响应组装。
-    - 业务逻辑下沉到 `server/services`。
-
-### 5) 测试与质量门禁
-
-- [ ] 为新增基础能力补齐测试。
-  - 验收标准：
-    - `npm run test` 通过。
-    - 新增核心路径至少包含成功/失败两个断言分支。
-
-- [ ] 建立本地提交前检查清单（Lint + Typecheck + Test）。
-  - 验收标准：
-    - 文档中提供标准执行顺序。
-    - CI（或本地流程）可复现同样检查。
-
-## 本迭代完成定义（DoD）
+## 本迭代完成定义 (DoD)
 
 - [ ] `docs/standards` 与 `docs/plan` 已同步更新。
 - [ ] 核心基础能力具备最小可演示流程（接口 + 测试 + 文档）。
+
