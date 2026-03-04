@@ -1,0 +1,84 @@
+# RSS Impact Next 使用与配置
+
+## 1. 当前说明
+
+`rss-impact-next` 目前处于重构早期阶段，本文档用于统一开发环境、运行方式与配置约定。
+
+## 2. 本地开发
+
+### 2.1 依赖要求
+
+- Node.js >= 20
+
+### 2.2 安装与启动
+
+```bash
+# 安装依赖
+npm install
+
+# 启动开发服务
+npm run dev
+```
+
+### 2.3 常用命令
+
+```bash
+# Lint
+npm run lint
+
+# 类型检查
+npm run typecheck
+
+# 测试
+npm run test
+
+# 覆盖率
+npm run test:coverage
+
+# 构建
+npm run build
+```
+
+## 3. Docker 运行
+
+项目已包含 `Dockerfile` 与 `docker-compose.yml`，建议在功能稳定后使用容器方式进行预发布验证。
+
+基础步骤：
+
+1. 按需调整环境变量。
+2. 执行 `docker compose up -d`。
+3. 使用 `docker compose down` 停止服务。
+
+## 4. 数据库配置
+
+> 本节为重构期配置约定，最终以实际实现和发布说明为准。
+
+### 4.1 支持目标
+
+- 开发环境：优先 SQLite
+- 生产环境：MySQL / PostgreSQL
+
+### 4.2 迁移原则
+
+1. 首先保证 SQLite 路径可用。
+2. 在 MySQL/PostgreSQL 上补齐兼容验证。
+3. 统一通过配置层读取数据库连接参数。
+
+### 4.3 建议配置项
+
+- `DATABASE_TYPE`：数据库类型
+- `DATABASE_HOST`：数据库地址
+- `DATABASE_PORT`：数据库端口
+- `DATABASE_USERNAME`：数据库账号
+- `DATABASE_PASSWORD`：数据库密码
+- `DATABASE_DATABASE`：数据库名
+
+## 5. 功能状态说明
+
+- 已可用：Nuxt 基础页面、示例 API、基础测试链路。
+- 规划中：RSS 管理、Hook 引擎、AI 与下载能力迁移。
+
+详情请参考：
+
+- [路线图](./plan/roadmap.md)
+- [当前待办](./plan/todo.md)
