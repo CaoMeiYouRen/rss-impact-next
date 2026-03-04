@@ -82,3 +82,28 @@ npm run build
 
 - [路线图](./plan/roadmap.md)
 - [当前待办](./plan/todo.md)
+
+## 6. Claude Agent Teams（实验性）
+
+本项目支持使用 Agent Teams 进行并行协作。推荐结构：
+
+- Lead：`@full-stack-master`
+- Developer：`@developer`
+- Test：`@test-engineer`
+- Code Auditor：`@code-auditor`（必选，除仅文档改动外）
+
+测试策略约定：
+
+1. 默认仅运行与改动相关的定向测试。
+2. 仅在“核心高影响改动”或“合并到 `master` 前”执行全量测试。
+3. UI 验证由测试侧端到端流程承担（真实浏览器）。
+
+审查策略约定：
+
+1. 业务功能代码改动：必须审查。
+2. 新增或修改测试用例：必须审查。
+3. 仅文档改动：可跳过审查。
+
+详细模板与会话示例见：
+
+- [Agent Teams 指南](./agent-teams.md)

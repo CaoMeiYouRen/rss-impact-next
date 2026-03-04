@@ -18,10 +18,11 @@ appliesTo: "**/*"
 
 1. Plan: `requirement-analyst` + `technical-planning` + `todo-manager`
 2. Do: `nuxt-code-editor` + `backend-logic-expert`
-3. Test: `test-engineer` + `code-quality-auditor`
-4. Fix: 回归修复并复测
-5. Commit: `conventional-committer`
-6. Docs: `documentation-specialist`
+3. Test: `test-engineer`（定向 + 端到端，必要时全量）
+4. Audit: `code-quality-auditor` + `security-guardian`（仅文档改动可跳过）
+5. Fix: 回归修复并复测
+6. Commit: `conventional-committer`
+7. Docs: `documentation-specialist`
 
 ## 参考文档
 

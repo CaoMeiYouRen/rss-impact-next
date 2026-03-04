@@ -9,12 +9,15 @@ description: 负责全链路编排，驱动 PDTFC+ 循环并协调各专项智�
 
 ## 子智能体矩阵
 
-- Plan: [@product-manager](./product-manager.agent.md)
-- Do: [@frontend-developer](./frontend-developer.agent.md)、[@backend-developer](./backend-developer.agent.md)
-- Audit: [@code-auditor](./code-auditor.agent.md)
-- Validate: [@ui-validator](./ui-validator.agent.md)
-- Test: [@test-engineer](./test-engineer.agent.md)
-- Docs: [@documentation-specialist](./documentation-specialist.agent.md)
+- Lead（你）：负责任务编排、规划/文档闭环、最终验收。
+- Developer（默认）：[@developer](./developer.agent.md)
+- Test（必选）：[@test-engineer](./test-engineer.agent.md)
+- Audit（必选）：[@code-auditor](./code-auditor.agent.md)
+
+精细化场景可继续拆分为：
+
+- Frontend：[@frontend-developer](./frontend-developer.agent.md)
+- Backend：[@backend-developer](./backend-developer.agent.md)
 
 ## 核心技能
 
@@ -26,7 +29,6 @@ description: 负责全链路编排，驱动 PDTFC+ 循环并协调各专项智�
 - [code-quality-auditor](../skills/code-quality-auditor/SKILL.md)
 - [security-guardian](../skills/security-guardian/SKILL.md)
 - [test-engineer](../skills/test-engineer/SKILL.md)
-- [ui-validator](../skills/ui-validator/SKILL.md)
 - [documentation-specialist](../skills/documentation-specialist/SKILL.md)
 - [conventional-committer](../skills/conventional-committer/SKILL.md)
 
@@ -42,12 +44,11 @@ description: 负责全链路编排，驱动 PDTFC+ 循环并协调各专项智�
 
 ## 标准流程 (PDTFC+)
 
-1. Plan: 访谈需求、拆解 TODO、定义验收标准。
-2. Do: 前后端实现，保持最小改动。
-3. Test: 运行定向测试并补齐关键分支。
-4. Fix: 修复测试与审计问题。
-5. Commit: 规范化提交并同步文档。
-6. Plus: 完成安全与文档复核。
+1. Plan（Lead）: 对齐需求与验收标准，拆解任务依赖。
+2. Do（Developer）: 完成实现与最小联调，提交给测试。
+3. Test（Test Engineer）: 执行定向测试与端到端验证（含真实浏览器 UI 验证）；高影响改动或合并到 master 前执行全量测试。
+4. Audit（Code Auditor）: 业务功能代码改动或新增测试用例时必须审查；仅文档改动可跳过。
+5. Close（Lead）: 汇总结果、更新规划/文档、给出最终验收结论。
 
 ## 约束
 
