@@ -27,7 +27,7 @@
 - Vitest
 - PrimeVue 4（规划中）
 - Better-Auth（规划中）
-- Drizzle ORM（todo 基线）
+- TypeORM（todo 基线）
 
 ## Pre-Commit Checklist
 

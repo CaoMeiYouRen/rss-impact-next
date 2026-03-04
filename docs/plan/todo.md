@@ -11,7 +11,7 @@
   - [ ] 集成 `zod` 并封装 `validateRequest` 实用工具。
   - [ ] **验收标准**: 所有 `server/api` 接口遵循统一结构，非法参数返回 400 且带字段级错误信息。
 
-- [ ] **数据库与 Drizzle ORM** (Priority: High)
+- [ ] **数据库与 TypeORM** (Priority: High)
   - [ ] 编写 Drizzle Schema 基础草案 (`users`, `sessions`, `accounts`)。
   - [ ] 配置 `drizzle-kit` 支持 SQLite/Postgres 双引擎切换。
   - [ ] **验收标准**: 运行 `pnpm db:generate` 成功，本地 `sqlite` 数据库初始化完成。
