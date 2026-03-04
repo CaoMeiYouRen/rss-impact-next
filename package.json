@@ -1,0 +1,112 @@
+{
+  "name": "rss-impact-next",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint:css": "stylelint src/**/*.{html,css,scss,sass,vue} --fix",
+    "release": "semantic-release",
+    "build": "nuxt build",
+    "dev": "nuxt dev -o",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "lint": "cross-env NODE_ENV=production eslint . --fix",
+    "test": "vitest run",
+    "typecheck": "nuxt typecheck",
+    "commit": "cz",
+    "prepare": "husky",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "animate.css": "^4.1.1",
+    "dayjs": "^1.11.19",
+    "fs-extra": "^11.3.4",
+    "isomorphic-unfetch": "^4.0.2",
+    "lodash-es": "^4.17.23",
+    "normalize.css": "^8.0.1",
+    "nuxt": "^4.3.1",
+    "p-queue": "^9.1.0",
+    "push-all-in-one": "^4.5.1",
+    "vue": "^3.5.29",
+    "vue-router": "^5.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@parcel/watcher",
+      "esbuild"
+    ],
+    "overrides": {
+      "vite": "$vite",
+      "esbuild": "^0.25.0",
+      "brace-expansion": "^2.0.2",
+      "tar": "^7.5.2",
+      "node-forge": "^1.3.2",
+      "glob": "^10.5.0",
+      "js-yaml": "^4.1.1"
+    }
+  },
+  "devDependencies": {
+    "@nuxt/eslint": "^1.15.2",
+    "@nuxt/eslint-config": "^1.15.2",
+    "@nuxt/test-utils": "^3.21.0",
+    "@types/fs-extra": "^11.0.4",
+    "@types/lodash-es": "^4.17.12",
+    "commitizen": "^4.3.1",
+    "commitlint": "^20.4.3",
+    "commitlint-config-cmyr": "^1.0.0",
+    "cross-env": "^10.0.0",
+    "cz-conventional-changelog-cmyr": "^2.0.0",
+    "eslint": "^9.34.0",
+    "eslint-config-cmyr": "^2.1.4",
+    "eslint-plugin-vue": "^10.8.0",
+    "happy-dom": "^20.8.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.3.2",
+    "postcss": "^8.5.8",
+    "sass": "^1.97.3",
+    "semantic-release": "^25.0.3",
+    "semantic-release-cmyr-config": "^1.0.1",
+    "stylelint": "^17.4.0",
+    "stylelint-config-cmyr": "^1.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.18",
+    "vue-tsc": "^3.2.5"
+  },
+  "author": "CaoMeiYouRen",
+  "description": "一个基于 RSS 的 Hook 系统。本项目为新版全栈重构版本。",
+  "keywords": [
+    "rss",
+    "hook",
+    "push",
+    "bit-torrent",
+    "notification",
+    "download",
+    "docker",
+    "vue",
+    "vue3",
+    "nuxt"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://github.com/CaoMeiYouRen/rss-impact-next#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CaoMeiYouRen/rss-impact-next.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CaoMeiYouRen/rss-impact-next/issues"
+  },
+  "config": {},
+  "changelog": {
+    "language": "zh"
+  },
+  "lint-staged": {
+    "*.{js,ts,vue}": [
+      "npm run lint",
+      "git add"
+    ]
+  }
+}
