@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, JoinColumn } from 'typeorm'
+import { Entity, ManyToOne, JoinColumn, Index } from 'typeorm'
 import { CustomColumn } from '../decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { User } from './user.entity'
@@ -12,7 +12,12 @@ export enum AccountProvider {
     EMAIL = 'email',
 }
 
+/**
+ * 用户账户实体
+ * 存储用户的第三方账户或本地账户信息
+ */
 @Entity('account')
+@Index('idx_account_user_id', ['userId'])
 export class Account extends BaseEntity {
     @CustomColumn({ type: 'varchar', length: 255, name: 'account_id' })
     accountId: string

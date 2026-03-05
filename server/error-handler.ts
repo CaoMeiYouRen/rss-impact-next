@@ -9,12 +9,15 @@ import { logger } from './utils/logger'
  * 全局错误处理器
  */
 const errorHandler: NitroErrorHandler = (error, event) => {
+    const isProduction = process.env.NODE_ENV === 'production'
+
     logger.error('[API Error]', {
         path: event.path,
         method: event.method,
         error: {
             message: error.message,
-            stack: error.stack,
+            // 生产环境不记录堆栈信息，避免敏感信息泄露
+            ...(isProduction ? {} : { stack: error.stack }),
             statusCode: error.statusCode,
         },
     })

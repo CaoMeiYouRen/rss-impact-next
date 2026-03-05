@@ -6,20 +6,16 @@ const createUseAuth = () => {
     const user = computed(() => session.value.data?.user ?? null)
     const isAuthenticated = computed(() => !!session.value.data?.session)
 
-    const signIn = async (email: string, password: string) => {
-        return await authClient.signIn.email({
-            email,
-            password,
-        })
-    }
+    const signIn = async (email: string, password: string) => await authClient.signIn.email({
+        email,
+        password,
+    })
 
-    const signUp = async (email: string, password: string, name?: string) => {
-        return await authClient.signUp.email({
-            email,
-            password,
-            name: name ?? '',
-        })
-    }
+    const signUp = async (email: string, password: string, name?: string) => await authClient.signUp.email({
+        email,
+        password,
+        name: name ?? '',
+    })
 
     const signOut = async () => {
         await authClient.signOut()

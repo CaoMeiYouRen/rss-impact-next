@@ -15,15 +15,14 @@ export const auth = betterAuth({
     databaseHooks: {
         user: {
             create: {
-                before: async (user) => {
-                    return {
-                        data: {
-                            ...user,
-                            createdAt: new Date(),
-                            updatedAt: new Date(),
-                        },
-                    }
-                },
+                // eslint-disable-next-line @typescript-eslint/require-await
+                before: async (user) => ({
+                    data: {
+                        ...user,
+                        createdAt: new Date(),
+                        updatedAt: new Date(),
+                    },
+                }),
             },
         },
     },

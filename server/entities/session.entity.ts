@@ -1,9 +1,14 @@
-import { Entity, ManyToOne, JoinColumn } from 'typeorm'
+import { Entity, ManyToOne, JoinColumn, Index } from 'typeorm'
 import { CustomColumn } from '../decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { User } from './user.entity'
 
+/**
+ * 用户会话实体
+ * 存储用户登录会话信息
+ */
 @Entity('session')
+@Index('idx_session_user_id', ['userId'])
 export class Session extends BaseEntity {
     @CustomColumn({ type: 'datetime', name: 'expires_at' })
     expiresAt: Date

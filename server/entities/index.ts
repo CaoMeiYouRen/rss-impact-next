@@ -11,4 +11,4 @@ import { Account } from './account.entity'
  * 所有实体类的数组
  * 用于在 DataSource 中注册所有实体
  */
-export const entities = [User, Session, Account]
+export const entities = [User, Session, Account] as const
