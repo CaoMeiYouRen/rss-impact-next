@@ -1,9 +1,39 @@
-import { defineEventHandler, setResponseStatus } from 'h3'
+import { defineEventHandler, setResponseStatus, getHeader, createError } from 'h3'
 import { getDatabase } from '../../utils/database'
 import { successResponse, errorResponse } from '../../utils/api-response'
 import { logger } from '../../utils/logger'
 
 export default defineEventHandler(async (event) => {
+    // 健康检查访问控制
+    const authHeader = getHeader(event, 'authorization')
+    const expectedToken = process.env.HEALTH_CHECK_SECRET
+    const isProduction = process.env.NODE_ENV === 'production'
+
+    // 如果设置了健康检查密钥，则验证 Bearer Token
+    if (expectedToken) {
+        const token = authHeader?.replace('Bearer ', '')
+        if (token !== expectedToken) {
+            // 记录未授权访问尝试
+            const clientIp = getHeader(event, 'x-forwarded-for')
+                || getHeader(event, 'x-real-ip')
+                || event.node?.req?.socket?.remoteAddress
+                || 'unknown'
+            logger.warn(`Unauthorized health check access attempt from IP: ${clientIp}`)
+            throw createError({
+                statusCode: 401,
+                message: 'Unauthorized',
+            })
+        }
+    } else if (isProduction) {
+        // 生产环境未设置密钥时拒绝访问
+        logger.error('HEALTH_CHECK_SECRET is not set in production environment')
+        throw createError({
+            statusCode: 503,
+            message: 'Service Unavailable - Health check not configured',
+        })
+    }
+    // 开发环境未设置密钥时允许访问
+
     try {
         // 获取数据库连接
         const dataSource = await getDatabase()
