@@ -5,8 +5,8 @@ import { applyDecorators } from './apply-decorators'
  * 自定义列装饰器 (CustomColumn)
  * 用于解决不同数据库之间的类型兼容性问题（如 SQLite, MySQL, PostgreSQL）。
  */
-export function CustomColumn(options: ColumnOptions & { index?: boolean }) {
-    const dbType = process.env.DATABASE_TYPE || 'sqlite'
+export function CustomColumn(options: ColumnOptions & { index?: boolean }): PropertyDecorator {
+    const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
     const decorators: PropertyDecorator[] = []
     let length = Number(options.length)
 

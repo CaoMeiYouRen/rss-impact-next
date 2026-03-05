@@ -7,7 +7,14 @@ describe('API test', async () => {
     })
 
     it('GET /api/test', async () => {
-        const res = await $fetch('/api/test')
-        expect(res).toEqual({ message: 'Hello World!' })
+        const res = await $fetch<{ code: number, message: string, data: { message: string }, timestamp: string }>('/api/test')
+        expect(res).toMatchObject({
+            code: 200,
+            message: '操作成功',
+            data: {
+                message: 'Hello World!',
+            },
+        })
+        expect(typeof res.timestamp).toBe('string')
     })
 })

@@ -1,0 +1,80 @@
+import { existsSync, mkdirSync } from 'fs'
+import { dirname } from 'path'
+import type { Database as BetterSqliteDatabase } from 'better-sqlite3'
+import type { DataSource, DataSourceOptions, NamingStrategyInterface } from 'typeorm'
+
+let dataSource: DataSource | null = null
+
+async function getDatabaseConfig(): Promise<DataSourceOptions> {
+    const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
+    const isDev = process.env.NODE_ENV !== 'production'
+
+    // 动态导入命名策略
+    const { SnakeCaseNamingStrategy } = await import('../utils/naming-strategy')
+    const namingStrategy: NamingStrategyInterface = new SnakeCaseNamingStrategy()
+
+    // 动态导入实体类
+    const { entities } = await import('../entities')
+
+    const baseConfig: Partial<DataSourceOptions> = {
+        namingStrategy,
+        synchronize: isDev || process.env.DB_SYNCHRONIZE === 'true',
+        logging: process.env.DB_LOGGING === 'true',
+        entities,
+        migrations: [],
+    }
+
+    switch (dbType) {
+        case 'sqlite': {
+            const dbPath = process.env.DB_PATH ?? '.data/rss-impact.db'
+            const dbDir = dirname(dbPath)
+            if (!existsSync(dbDir)) {
+                mkdirSync(dbDir, { recursive: true })
+            }
+
+            return {
+                ...baseConfig,
+                type: 'better-sqlite3',
+                database: dbPath,
+                prepareDatabase: (db: BetterSqliteDatabase) => {
+                    db.pragma('journal_mode = WAL')
+                },
+            } as DataSourceOptions
+        }
+        case 'postgres':
+            return {
+                ...baseConfig,
+                type: 'postgres',
+                host: process.env.DB_HOST ?? 'localhost',
+                port: Number(process.env.DB_PORT ?? 5432),
+                username: process.env.DB_USER ?? 'postgres',
+                password: process.env.DB_PASSWORD,
+                database: process.env.DB_NAME ?? 'rss_impact',
+            } as DataSourceOptions
+        case 'mysql':
+            return {
+                ...baseConfig,
+                type: 'mysql',
+                host: process.env.DB_HOST ?? 'localhost',
+                port: Number(process.env.DB_PORT ?? 3306),
+                username: process.env.DB_USER ?? 'root',
+                password: process.env.DB_PASSWORD,
+                database: process.env.DB_NAME ?? 'rss_impact',
+            } as DataSourceOptions
+        default:
+            throw new Error(`Unsupported database type: ${dbType}`)
+    }
+}
+
+export async function getDataSource(): Promise<DataSource> {
+    if (dataSource?.isInitialized) {
+        return dataSource
+    }
+
+    const { DataSource } = await import('typeorm')
+    const config = await getDatabaseConfig()
+    dataSource = new DataSource(config)
+    await dataSource.initialize()
+
+    return dataSource
+}

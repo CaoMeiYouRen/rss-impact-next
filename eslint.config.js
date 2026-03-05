@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
 // eslint.config.js
 import cmyrConfig from 'eslint-config-cmyr/nuxt'
 import { __WARN__, createLanguageOptions } from 'eslint-config-cmyr/utils'
@@ -5,6 +6,11 @@ import tseslint from 'typescript-eslint'
 import withNuxt from './.nuxt/eslint.config.mjs'
 
 export default withNuxt(cmyrConfig)
+    .append({
+        ignores: [
+            'docs/.vitepress/**',
+        ],
+    })
     .append({
         files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
         extends: [

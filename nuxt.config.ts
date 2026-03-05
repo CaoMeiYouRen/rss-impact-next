@@ -2,12 +2,34 @@
 export default defineNuxtConfig({
     compatibilityDate: '2025-03-15',
     devtools: { enabled: true },
+
     modules: [
         '@nuxt/eslint',
     ],
+
     eslint: {
         config: {
             standalone: false,
+        },
+    },
+
+    typescript: {
+        typeCheck: true,
+        tsConfig: {
+            compilerOptions: {
+                experimentalDecorators: true,
+                emitDecoratorMetadata: true,
+                strictPropertyInitialization: false,
+            },
+        },
+    },
+
+    nitro: {
+        experimental: {
+            tasks: true,
+        },
+        externals: {
+            external: ['reflect-metadata'],
         },
     },
 })

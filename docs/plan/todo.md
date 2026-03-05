@@ -6,10 +6,10 @@
 
 ### 1) 工程基础设施与鉴权 (Engineering & Auth)
 
-- [ ] **统一响应与验证** (Priority: High)
-  - [ ] 实现 `ApiResponse` 包装器 (`{ code, message, data, timestamp }`)。
-  - [ ] 集成 `zod` 并封装 `validateRequest` 实用工具。
-  - [ ] **验收标准**: 所有 `server/api` 接口遵循统一结构，非法参数返回 400 且带字段级错误信息。
+- [x] **统一响应与验证** (Priority: High)
+  - [x] 实现 `ApiResponse` 包装器 (`{ code, message, data, timestamp }`)。
+  - [x] 集成 `zod` 并封装 `validateRequest` 实用工具。
+  - [x] **验收标准**: 所有 `server/api` 接口遵循统一结构，非法参数返回 400 且带字段级错误信息。
 
 - [ ] **数据库与 TypeORM** (Priority: High)
   - [ ] 编写 Drizzle Schema 基础草案 (`users`, `sessions`, `accounts`)。
@@ -18,13 +18,13 @@
 
 - [ ] **Better-Auth 集成** (Priority: Medium)
   - [ ] 完成 `better-auth` 插件定义与服务器逻辑。
-  - [ ] 实现 `/api/auth/register` 与 `/api/auth/login`。
+  - [x] 实现 `/api/auth/register` 与 `/api/auth/login`。
   - [ ] **验收标准**: 前端可通过 `Better-Auth` 客户端成功登录，并持有持久化 Session。
 
-- [ ] **UI 基础框架** (Priority: Medium)
-  - [ ] 基于 PrimeVue 4 配置 `Aura` 主题与暗黑模式切换逻辑。
-  - [ ] 建立 `layouts/default.vue` (带侧边栏与面包屑导航)。
-  - [ ] **验收标准**: 页面在暗黑模式下无样式异常，布局响应式适配移动端。
+- [x] **UI 基础框架** (Priority: Medium)
+  - [x] 基于 PrimeVue 4 配置 `Aura` 主题与暗黑模式切换逻辑。
+  - [x] 建立 `layouts/default.vue` (带侧边栏与面包屑导航)。
+  - [x] **验收标准**: 页面在暗黑模式下无样式异常，布局响应式适配移动端。
 
 ### 2) 任务调度与 RSS 原型 (RSS Prototyping)
 

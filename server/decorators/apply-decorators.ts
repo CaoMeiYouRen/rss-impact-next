@@ -7,22 +7,28 @@
  */
 export function applyDecorators(
     ...decorators: (ClassDecorator | MethodDecorator | PropertyDecorator)[]
-) {
+): (target: object, propertyKey?: string | symbol, descriptor?: PropertyDescriptor) => void {
     return (
-        target: any,
+        target: object,
         propertyKey?: string | symbol,
-        descriptor?: TypedPropertyDescriptor<any>,
-    ) => {
+        descriptor?: PropertyDescriptor,
+    ): void => {
         for (const decorator of decorators) {
-            if (target instanceof Function && !descriptor) {
+            if (typeof target === 'function' && !descriptor) {
                 (decorator as ClassDecorator)(target)
                 continue
             }
-            (decorator as MethodDecorator | PropertyDecorator)(
-                target,
-                propertyKey!,
-                descriptor!,
-            )
+
+            if (!propertyKey) {
+                continue
+            }
+
+            if (descriptor) {
+                (decorator as MethodDecorator)(target, propertyKey, descriptor)
+                continue
+            }
+
+            (decorator as PropertyDecorator)(target, propertyKey)
         }
     }
 }

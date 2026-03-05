@@ -30,14 +30,14 @@ export class SnakeCaseNamingStrategy extends DefaultNamingStrategy implements Na
     }
 
     override joinTableColumnName(tableName: string, propertyName: string, columnName?: string): string {
-        return snakeCase(`${tableName}_${columnName ? columnName : propertyName}`)
+        return snakeCase(`${tableName}_${columnName ?? propertyName}`)
     }
 
-    override classTableInheritanceParentColumnName(parentTableName: any, parentTableIdPropertyName: any): string {
+    classTableInheritanceParentColumnName(parentTableName: string, parentTableIdPropertyName: string): string {
         return snakeCase(`${parentTableName}_${parentTableIdPropertyName}`)
     }
 
-    override eagerJoinRelationAlias(alias: string, propertyPath: string): string {
+    eagerJoinRelationAlias(alias: string, propertyPath: string): string {
         return snakeCase(`${alias}_${propertyPath.replace('.', '_')}`)
     }
 }
