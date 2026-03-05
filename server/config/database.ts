@@ -4,8 +4,11 @@ import type { Database as BetterSqliteDatabase } from 'better-sqlite3'
 import type { DataSource, DataSourceOptions, NamingStrategyInterface } from 'typeorm'
 
 let dataSource: DataSource | null = null
+let dataSourcePromise: Promise<DataSource> | null = null
+let cachedConfig: DataSourceOptions | null = null
 
 async function getDatabaseConfig(): Promise<DataSourceOptions> {
+    if (cachedConfig) { return cachedConfig }
     const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
     const isDev = process.env.NODE_ENV !== 'production'
 
@@ -40,7 +43,7 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 mkdirSync(dbDir, { recursive: true })
             }
 
-            return {
+            cachedConfig = {
                 ...baseConfig,
                 type: 'better-sqlite3',
                 database: dbPath,
@@ -48,9 +51,10 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
                     db.pragma('journal_mode = WAL')
                 },
             } as DataSourceOptions
+            return cachedConfig
         }
         case 'postgres':
-            return {
+            cachedConfig = {
                 ...baseConfig,
                 type: 'postgres',
                 host: process.env.DB_HOST ?? 'localhost',
@@ -59,8 +63,9 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME ?? 'rss_impact',
             } as DataSourceOptions
+            return cachedConfig
         case 'mysql':
-            return {
+            cachedConfig = {
                 ...baseConfig,
                 type: 'mysql',
                 host: process.env.DB_HOST ?? 'localhost',
@@ -69,20 +74,23 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME ?? 'rss_impact',
             } as DataSourceOptions
+            return cachedConfig
         default:
             throw new Error(`Unsupported database type: ${dbType}`)
     }
 }
 
 export async function getDataSource(): Promise<DataSource> {
-    if (dataSource?.isInitialized) {
+    if (dataSource?.isInitialized) { return dataSource }
+    if (dataSourcePromise) { return dataSourcePromise }
+
+    dataSourcePromise = (async () => {
+        const { DataSource } = await import('typeorm')
+        const config = await getDatabaseConfig()
+        dataSource = new DataSource(config)
+        await dataSource.initialize()
         return dataSource
-    }
+    })()
 
-    const { DataSource } = await import('typeorm')
-    const config = await getDatabaseConfig()
-    dataSource = new DataSource(config)
-    await dataSource.initialize()
-
-    return dataSource
+    return dataSourcePromise
 }

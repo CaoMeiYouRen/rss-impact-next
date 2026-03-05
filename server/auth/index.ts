@@ -1,5 +1,9 @@
 import { betterAuth } from 'better-auth'
+import { validateConfig } from '../utils/config'
 import { getDatabase } from '../utils/database'
+
+// 启动时验证环境变量配置
+validateConfig()
 
 export const auth = betterAuth({
     database: {

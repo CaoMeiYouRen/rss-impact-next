@@ -2,19 +2,12 @@ import type { DataSource } from 'typeorm'
 import { getDataSource } from '../config/database'
 import { logger } from './logger'
 
-let isConnected = false
-
 /**
  * 初始化数据库连接
  */
 export async function initializeDatabase(): Promise<DataSource> {
-    if (isConnected) {
-        return getDataSource()
-    }
-
     try {
         const dataSource = await getDataSource()
-        isConnected = true
         logger.success('Database connection established')
         return dataSource
     } catch (error) {
@@ -27,10 +20,9 @@ export async function initializeDatabase(): Promise<DataSource> {
  * 关闭数据库连接
  */
 export async function closeDatabase(): Promise<void> {
-    if (isConnected) {
-        const dataSource = await getDataSource()
+    const dataSource = await getDataSource()
+    if (dataSource.isInitialized) {
         await dataSource.destroy()
-        isConnected = false
         logger.info('Database connection closed')
     }
 }
