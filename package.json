@@ -21,12 +21,13 @@
     "docs:preview": "vitepress preview docs"
   },
   "dependencies": {
+    "@better-auth/utils": "^0.3.1",
     "@primevue/auto-import-resolver": "^4.5.4",
     "@primevue/themes": "^4.5.4",
     "animate.css": "^4.1.1",
     "bcrypt": "^6.0.0",
-    "better-sqlite3": "^12.6.2",
     "better-auth": "^1.5.3",
+    "better-sqlite3": "^12.6.2",
     "consola": "^3.4.2",
     "dayjs": "^1.11.19",
     "fs-extra": "^11.3.4",

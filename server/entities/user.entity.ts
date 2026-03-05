@@ -17,12 +17,13 @@ export enum UserRole {
 export interface User {
     id: string
     email: string
-    password_hash: string
+    password?: string | null
     name: string | null
     role: UserRole
-    is_active: boolean
-    created_at: Date
-    updated_at: Date
+    emailVerified: boolean
+    image?: string | null
+    createdAt: Date
+    updatedAt: Date
     sessions?: Session[]
     accounts?: Account[]
 }
@@ -33,11 +34,11 @@ export interface User {
  */
 export const UserSchema = new EntitySchema<User>({
     name: 'User',
-    tableName: 'users',
+    tableName: 'user',
     columns: {
         id: {
             type: 'varchar',
-            length: '32',
+            length: '255',
             primary: true,
         },
         email: {
@@ -45,30 +46,38 @@ export const UserSchema = new EntitySchema<User>({
             length: '255',
             unique: true,
         },
-        password_hash: {
+        password: {
             type: 'varchar',
             length: '255',
+            nullable: true,
         },
         name: {
             type: 'varchar',
-            length: '100',
+            length: '255',
             nullable: true,
         },
         role: {
             type: 'varchar',
-            length: '20',
+            length: '255',
             default: UserRole.USER,
         },
-        is_active: {
+        emailVerified: {
             type: 'boolean',
-            default: true,
+            name: 'email_verified',
+            default: false,
         },
-        created_at: {
+        image: {
+            type: 'text',
+            nullable: true,
+        },
+        createdAt: {
             type: 'datetime',
+            name: 'created_at',
             createDate: true,
         },
-        updated_at: {
+        updatedAt: {
             type: 'datetime',
+            name: 'updated_at',
             updateDate: true,
         },
     },

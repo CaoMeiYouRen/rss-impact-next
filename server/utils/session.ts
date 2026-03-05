@@ -1,6 +1,6 @@
-import { type H3Event, getCookie } from 'h3'
-import { UserRole, type Session } from '../entities'
-import { getDatabase } from './database'
+import { type H3Event } from 'h3'
+import { UserRole } from '../entities'
+import { auth } from '../auth'
 import { Errors } from './errors'
 
 interface ServerSessionUser {
@@ -13,8 +13,14 @@ interface ServerSessionUser {
 interface ServerSession {
     user: ServerSessionUser
     session: {
+        id: string
         token: string
-        expires_at: string
+        expiresAt: Date
+        userId: string
+        userAgent?: string | null
+        ipAddress?: string | null
+        createdAt: Date
+        updatedAt: Date
     }
 }
 
@@ -23,21 +29,11 @@ interface ServerSession {
  */
 export async function getServerSession(event: H3Event): Promise<ServerSession | null> {
     try {
-        const token = getCookie(event, 'rss_impact_session_token')
-
-        if (!token) {
-            return null
-        }
-
-        const dataSource = await getDatabase()
-        const sessionRepo = dataSource.getRepository<Session>('Session')
-
-        const session = await sessionRepo.findOne({
-            where: { token },
-            relations: ['user'],
+        const session = await auth.api.getSession({
+            headers: event.headers,
         })
 
-        if (!session?.user || new Date(session.expires_at) < new Date()) {
+        if (!session) {
             return null
         }
 
@@ -46,12 +42,9 @@ export async function getServerSession(event: H3Event): Promise<ServerSession | 
                 id: session.user.id,
                 email: session.user.email,
                 name: session.user.name,
-                role: session.user.role,
+                role: session.user.role as UserRole,
             },
-            session: {
-                token: session.token,
-                expires_at: session.expires_at.toISOString(),
-            },
+            session: session.session as any,
         }
     } catch {
         return null

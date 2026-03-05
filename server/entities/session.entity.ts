@@ -7,11 +7,13 @@ import type { User } from './user.entity'
  */
 export interface Session {
     id: string
-    user_id: string
+    expiresAt: Date
     token: string
-    metadata: Record<string, unknown> | null
-    expires_at: Date
-    created_at: Date
+    createdAt: Date
+    updatedAt: Date
+    ipAddress?: string | null
+    userAgent?: string | null
+    userId: string
     user?: User
 }
 
@@ -21,44 +23,59 @@ export interface Session {
  */
 export const SessionSchema = new EntitySchema<Session>({
     name: 'Session',
-    tableName: 'sessions',
+    tableName: 'session',
     columns: {
         id: {
             type: 'varchar',
-            length: '32',
+            length: '255',
             primary: true,
         },
-        user_id: {
-            type: 'varchar',
-            length: '32',
+        expiresAt: {
+            type: 'datetime',
+            name: 'expires_at',
         },
         token: {
             type: 'varchar',
             length: '255',
             unique: true,
         },
-        metadata: {
-            type: 'json',
+        createdAt: {
+            type: 'datetime',
+            name: 'created_at',
+            createDate: true,
+        },
+        updatedAt: {
+            type: 'datetime',
+            name: 'updated_at',
+            updateDate: true,
+        },
+        ipAddress: {
+            type: 'varchar',
+            length: '255',
+            name: 'ip_address',
             nullable: true,
         },
-        expires_at: {
-            type: 'datetime',
+        userAgent: {
+            type: 'text',
+            name: 'user_agent',
+            nullable: true,
         },
-        created_at: {
-            type: 'datetime',
-            createDate: true,
+        userId: {
+            type: 'varchar',
+            length: '255',
+            name: 'user_id',
         },
     },
     indices: [
-        { columns: ['user_id'] },
-        { columns: ['expires_at'] },
+        { columns: ['userId'] },
+        { columns: ['expiresAt'] },
     ],
     relations: {
         user: {
             type: 'many-to-one',
             target: 'User',
             inverseSide: 'sessions',
-            joinColumn: { name: 'user_id' },
+            joinColumn: { name: 'userId' },
             onDelete: 'CASCADE',
         },
     },
