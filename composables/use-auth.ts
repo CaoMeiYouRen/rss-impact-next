@@ -1,10 +1,10 @@
 import { authClient } from '~/utils/auth-client'
 
-export const useAuth = () => {
+const createUseAuth = () => {
     const session = authClient.useSession()
 
-    const user = computed(() => session.data.value?.user ?? null)
-    const isAuthenticated = computed(() => !!session.data.value?.session)
+    const user = computed(() => session.value.data?.user ?? null)
+    const isAuthenticated = computed(() => !!session.value.data?.session)
 
     const signIn = async (email: string, password: string) => {
         return await authClient.signIn.email({
@@ -34,3 +34,5 @@ export const useAuth = () => {
         signOut,
     }
 }
+
+export const useAuth = (): ReturnType<typeof createUseAuth> => createUseAuth()

@@ -1,3 +1,4 @@
+import 'reflect-metadata'
 import { PrimaryColumn, CreateDateColumn, UpdateDateColumn, BeforeInsert } from 'typeorm'
 import { snowflake } from '../utils/snowflake'
 

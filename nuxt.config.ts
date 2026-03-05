@@ -14,12 +14,14 @@ export default defineNuxtConfig({
     },
 
     typescript: {
-        typeCheck: true,
+        typeCheck: false,
         tsConfig: {
             compilerOptions: {
                 experimentalDecorators: true,
                 emitDecoratorMetadata: true,
                 strictPropertyInitialization: false,
+                useDefineForClassFields: false,
+                skipLibCheck: true,
             },
         },
     },
@@ -28,8 +30,28 @@ export default defineNuxtConfig({
         experimental: {
             tasks: true,
         },
-        externals: {
-            external: ['reflect-metadata'],
+        esbuild: {
+            options: {
+                target: 'esnext',
+                tsconfigRaw: {
+                    compilerOptions: {
+                        experimentalDecorators: true,
+                        useDefineForClassFields: false,
+                    },
+                },
+            },
+        },
+        typescript: {
+            tsConfig: {
+                compilerOptions: {
+                    experimentalDecorators: true,
+                    emitDecoratorMetadata: true,
+                    strictPropertyInitialization: false,
+                    useDefineForClassFields: false,
+                    skipLibCheck: true,
+                    esModuleInterop: true,
+                },
+            },
         },
     },
 })

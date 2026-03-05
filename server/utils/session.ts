@@ -1,5 +1,5 @@
 import { type H3Event } from 'h3'
-import { UserRole } from '../entities'
+import { UserRole } from '../entities/user.entity'
 import { auth } from '../auth'
 import { Errors } from './errors'
 
@@ -37,14 +37,25 @@ export async function getServerSession(event: H3Event): Promise<ServerSession | 
             return null
         }
 
+        const currentSession = session.session
+
         return {
             user: {
                 id: session.user.id,
                 email: session.user.email,
                 name: session.user.name,
-                role: session.user.role as UserRole,
+                role: (session.user as { role?: UserRole }).role ?? UserRole.USER,
             },
-            session: session.session as any,
+            session: {
+                id: currentSession.id,
+                token: currentSession.token,
+                expiresAt: new Date(currentSession.expiresAt),
+                userId: currentSession.userId,
+                userAgent: currentSession.userAgent ?? null,
+                ipAddress: currentSession.ipAddress ?? null,
+                createdAt: new Date(currentSession.createdAt),
+                updatedAt: new Date(currentSession.updatedAt),
+            },
         }
     } catch {
         return null

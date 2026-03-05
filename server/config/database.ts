@@ -16,8 +16,13 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
     const { SnakeCaseNamingStrategy } = await import('../utils/naming-strategy')
     const namingStrategy: NamingStrategyInterface = new SnakeCaseNamingStrategy()
 
-    // 动态导入实体类
-    const { entities } = await import('../entities')
+    // 动态导入实体类（避免通过 index 聚合导出导致 ESM 初始化时序问题）
+    const [{ User }, { Session }, { Account }] = await Promise.all([
+        import('../entities/user.entity'),
+        import('../entities/session.entity'),
+        import('../entities/account.entity'),
+    ])
+    const entities = [User, Session, Account]
 
     const baseConfig: Partial<DataSourceOptions> = {
         namingStrategy,
