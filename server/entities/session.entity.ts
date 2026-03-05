@@ -1,82 +1,26 @@
-import { EntitySchema } from 'typeorm'
+import { Entity, ManyToOne, JoinColumn } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
 import type { User } from './user.entity'
 
-/**
- * 会话实体接口
- * 存储用户登录会话信息
- */
-export interface Session {
-    id: string
+@Entity('session')
+export class Session extends BaseEntity {
+    @CustomColumn({ type: 'datetime', name: 'expires_at' })
     expiresAt: Date
+
+    @CustomColumn({ type: 'varchar', length: 255, unique: true })
     token: string
-    createdAt: Date
-    updatedAt: Date
+
+    @CustomColumn({ type: 'varchar', length: 255, name: 'ip_address', nullable: true })
     ipAddress?: string | null
+
+    @CustomColumn({ type: 'text', name: 'user_agent', nullable: true })
     userAgent?: string | null
+
+    @CustomColumn({ type: 'varchar', length: 255, name: 'user_id' })
     userId: string
+
+    @ManyToOne('User', 'sessions', { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'user_id' })
     user?: User
 }
-
-/**
- * 会话实体 Schema
- * 使用 EntitySchema API 定义，避免装饰器在 ESM/Nitro 环境中的循环依赖问题
- */
-export const SessionSchema = new EntitySchema<Session>({
-    name: 'Session',
-    tableName: 'session',
-    columns: {
-        id: {
-            type: 'varchar',
-            length: '255',
-            primary: true,
-        },
-        expiresAt: {
-            type: 'datetime',
-            name: 'expires_at',
-        },
-        token: {
-            type: 'varchar',
-            length: '255',
-            unique: true,
-        },
-        createdAt: {
-            type: 'datetime',
-            name: 'created_at',
-            createDate: true,
-        },
-        updatedAt: {
-            type: 'datetime',
-            name: 'updated_at',
-            updateDate: true,
-        },
-        ipAddress: {
-            type: 'varchar',
-            length: '255',
-            name: 'ip_address',
-            nullable: true,
-        },
-        userAgent: {
-            type: 'text',
-            name: 'user_agent',
-            nullable: true,
-        },
-        userId: {
-            type: 'varchar',
-            length: '255',
-            name: 'user_id',
-        },
-    },
-    indices: [
-        { columns: ['userId'] },
-        { columns: ['expiresAt'] },
-    ],
-    relations: {
-        user: {
-            type: 'many-to-one',
-            target: 'User',
-            inverseSide: 'sessions',
-            joinColumn: { name: 'userId' },
-            onDelete: 'CASCADE',
-        },
-    },
-})

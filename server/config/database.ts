@@ -9,6 +9,9 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
     const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
     const isDev = process.env.NODE_ENV !== 'production'
 
+    // 导入必要的反射元数据
+    await import('reflect-metadata')
+
     // 动态导入命名策略
     const { SnakeCaseNamingStrategy } = await import('../utils/naming-strategy')
     const namingStrategy: NamingStrategyInterface = new SnakeCaseNamingStrategy()

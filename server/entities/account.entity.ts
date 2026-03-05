@@ -1,4 +1,6 @@
-import { EntitySchema } from 'typeorm'
+import { Entity, ManyToOne, JoinColumn } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
 import type { User } from './user.entity'
 
 /**
@@ -10,109 +12,39 @@ export enum AccountProvider {
     EMAIL = 'email',
 }
 
-/**
- * 账户实体接口
- * 存储用户的第三方登录账户信息
- */
-export interface Account {
-    id: string
+@Entity('account')
+export class Account extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255, name: 'account_id' })
     accountId: string
+
+    @CustomColumn({ type: 'varchar', length: 255, name: 'provider_id' })
     providerId: string
+
+    @CustomColumn({ type: 'varchar', length: 255, name: 'user_id' })
     userId: string
+
+    @CustomColumn({ type: 'text', name: 'access_token', nullable: true })
     accessToken?: string | null
+
+    @CustomColumn({ type: 'text', name: 'refresh_token', nullable: true })
     refreshToken?: string | null
+
+    @CustomColumn({ type: 'text', name: 'id_token', nullable: true })
     idToken?: string | null
+
+    @CustomColumn({ type: 'datetime', name: 'access_token_expires_at', nullable: true })
     accessTokenExpiresAt?: Date | null
+
+    @CustomColumn({ type: 'datetime', name: 'refresh_token_expires_at', nullable: true })
     refreshTokenExpiresAt?: Date | null
+
+    @CustomColumn({ type: 'text', nullable: true })
     scope?: string | null
+
+    @CustomColumn({ type: 'text', nullable: true })
     password?: string | null
-    createdAt: Date
-    updatedAt: Date
+
+    @ManyToOne('User', 'accounts', { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'user_id' })
     user?: User
 }
-
-/**
- * 账户实体 Schema
- * 使用 EntitySchema API 定义，避免装饰器在 ESM/Nitro 环境中的循环依赖问题
- */
-export const AccountSchema = new EntitySchema<Account>({
-    name: 'Account',
-    tableName: 'account',
-    columns: {
-        id: {
-            type: 'varchar',
-            length: '255',
-            primary: true,
-        },
-        accountId: {
-            type: 'varchar',
-            length: '255',
-            name: 'account_id',
-        },
-        providerId: {
-            type: 'varchar',
-            length: '255',
-            name: 'provider_id',
-        },
-        userId: {
-            type: 'varchar',
-            length: '255',
-            name: 'user_id',
-        },
-        accessToken: {
-            type: 'text',
-            name: 'access_token',
-            nullable: true,
-        },
-        refreshToken: {
-            type: 'text',
-            name: 'refresh_token',
-            nullable: true,
-        },
-        idToken: {
-            type: 'text',
-            name: 'id_token',
-            nullable: true,
-        },
-        accessTokenExpiresAt: {
-            type: 'datetime',
-            name: 'access_token_expires_at',
-            nullable: true,
-        },
-        refreshTokenExpiresAt: {
-            type: 'datetime',
-            name: 'refresh_token_expires_at',
-            nullable: true,
-        },
-        scope: {
-            type: 'text',
-            nullable: true,
-        },
-        password: {
-            type: 'text',
-            nullable: true,
-        },
-        createdAt: {
-            type: 'datetime',
-            name: 'created_at',
-            createDate: true,
-        },
-        updatedAt: {
-            type: 'datetime',
-            name: 'updated_at',
-            updateDate: true,
-        },
-    },
-    indices: [
-        { columns: ['userId'] },
-    ],
-    relations: {
-        user: {
-            type: 'many-to-one',
-            target: 'User',
-            inverseSide: 'accounts',
-            joinColumn: { name: 'userId' },
-            onDelete: 'CASCADE',
-        },
-    },
-})
