@@ -17,6 +17,9 @@ features:
     - title: 项目路线图
       details: 查看按阶段拆分的能力迁移计划与里程碑。
       link: /plan/roadmap
+    - title: 迁移方案
+      details: 旧版功能迁移矩阵、模块/页面/数据模型对照。
+      link: /plan/migration
     - title: 当前待办
       details: 查看当前迭代任务、状态与验收标准。
       link: /plan/todo

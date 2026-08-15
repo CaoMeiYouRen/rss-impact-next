@@ -75,11 +75,12 @@ npm run build
 
 ## 5. 功能状态说明
 
-- 已可用：Nuxt 基础页面、示例 API、基础测试链路。
-- 规划中：RSS 管理、Hook 引擎、AI 与下载能力迁移。
+- 已可用：Nuxt 基础页面、统一 API 响应与校验、TypeORM 数据库连接、Better-Auth 认证（注册/登录/会话）、PrimeVue 基础布局、Nitro Tasks 后台任务骨架。
+- 规划中：RSS 管理、自定义查询转 RSS、Hook 引擎（通知 / Webhook / 下载 / BitTorrent / AI / 正则替换）、代理配置、资源管理、管理员功能迁移。
 
 详情请参考：
 
+- [迁移方案](./plan/migration.md)
 - [路线图](./plan/roadmap.md)
 - [当前待办](./plan/todo.md)
 

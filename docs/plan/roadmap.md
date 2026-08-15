@@ -5,15 +5,18 @@
 `rss-impact-next` 是 RSS Impact 的下一代全栈重构版本，目标是在 Nuxt 全栈架构下，逐步迁移并增强旧版 `rss-impact-web` + `rss-impact-server` 的核心能力：
 
 - RSS 订阅管理
-- Hook 自动化引擎（通知 / Webhook / 下载 / BitTorrent / AI）
+- Hook 自动化引擎（通知 / Webhook / 下载 / BitTorrent / AI / 正则替换）
 - 多用户与权限体系
+- 自定义查询与 OPML 导入导出
 - 可部署、可扩展、可测试的工程基础
 
-## 2. 当前状态（2026-03）
+> 旧版能力迁移的完整对照与实施依据见 [迁移方案](./migration.md)。
 
-- 已完成：项目初始化、Nuxt 基础页面、示例 API、基础测试链路。
-- 进行中：文档与规范体系建设。
-- 未开始：业务模块迁移与核心功能实现。
+## 2. 当前状态（2026-08）
+
+- 已完成：项目初始化、工程基础设施（统一响应/校验/错误处理）、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架。
+- 进行中：文档与规范体系建设、迁移方案完善。
+- 未开始：RSS 业务模块迁移与核心功能实现。
 
 ## 3. 阶段规划
 
@@ -25,11 +28,12 @@
 
 ### Phase 1：工程基础设施（进行中）
 
-- [ ] 环境与配置：实现多环境环境变量校验 (`zod` + `consola`)。
-- [ ] 数据库层：引入 TypeORM，配置多数据库适配（SQLite 开发/PostgreSQL 生产/MySql 生产）。
-- [ ] 统一响应：建立 API 标准化 Result 包装器与全局错误处理。
-- [ ] 认证系统：集成 Better-Auth，提供基础 Email/Password 与扩展鉴权能力。
-- [ ] UI 与组件：整合 PrimeVue 4，建立基础布局与交互标准。
+- [x] 环境与配置：实现多环境环境变量校验 (`zod` + `consola`)。
+- [x] 数据库层：引入 TypeORM，配置多数据库适配（SQLite 开发/PostgreSQL 生产/MySql 生产）。
+- [x] 统一响应：建立 API 标准化 Result 包装器与全局错误处理。
+- [x] 认证系统：集成 Better-Auth，提供基础 Email/Password 与扩展鉴权能力。
+- [x] UI 与组件：整合 PrimeVue 4，建立基础布局与交互标准。
+- [x] 后台任务骨架：Nitro Tasks + 结构化日志。
 
 ### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)
 
@@ -37,6 +41,9 @@
 - [ ] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。
 - [ ] 智能去重：设计基于内容哈希或 GUID 的防重复入库机制。
 - [ ] 内容清理：集成 `DOMPurify` / `jsdom` 进行正文提取与 XSS 过滤。
+- [ ] 自动抓取全文：对齐旧版 `isFetchFullText` 能力，无需配置 CSS 查询器。
+- [ ] 抓取频率配置：支持按订阅源配置 cron（5 分钟 ~ 每天，对齐旧版 `RssCron`）。
+- [ ] 代理配置管理：`ProxyConfig` 模块与页面，供抓取与 Hook 复用。
 - [ ] 任务调度：利用 Nitro Tasks 实现高可靠的后台抓取轮询。
 
 ### Phase 3：阅读与管理交互 (Reader Experience)
@@ -45,21 +52,26 @@
 - [ ] 增强阅读：沉浸式阅读模式，支持正文重排与 Markdown 渲染。
 - [ ] 快捷操作：批量标为已读、收藏状态同步、J/K 快捷键支持。
 - [ ] 导入导出：完美兼容 OPML 1.0/2.0 标准与多级分类保持。
+- [ ] 自定义查询：旧版核心差异化能力，支持查询条件并将结果输出为 RSS 2.0 / Atom / JSON Feed（含 AI 总结注入正文）。
 
 ### Phase 4：自动化 Hook 引擎 (Automation & Webhooks)
 
-- [ ] 规则引擎：支持逻辑组合触发条件（如：标题包含、作者匹配、分类筛选）。
-- [ ] 动作系统：
-    -   Webhook: 支持自定义 Payload 模板与 Header。
-    -   Notification: 集成常用推送渠道（钉钉、飞书、Telegram）。
-    -   Persistence: 文章自动归档与附件下载。
--   [ ] 可观测性：Hook 执行生命周期追踪、重试机制（Exponential Backoff）与详细日志。
+- [ ] 规则引擎：支持逻辑组合触发条件（如：标题包含、作者匹配、分类筛选）与排除规则。
+- [ ] Webhook Hook：支持自定义 Payload 模板与 Header，覆盖全部 HTTP 方法。
+- [ ] Notification Hook：对齐旧版 push-all-in-one 渠道（Server 酱、自定义邮件、钉钉机器人、企业微信机器人）。
+- [ ] 正则替换 Hook：对齐旧版 `regular` 能力，可替换正文内容与链接为代理地址。
+- [ ] 反转触发：对齐旧版 `reverseTriggerHooks`，RSS 源出错时触发 Hook。
+- [ ] 可观测性：Hook 执行生命周期追踪、重试机制（Exponential Backoff）与详细日志（对齐旧版 Webhook Log 页面）。
 
 ### Phase 5：高级扩展与 AI (Advanced & AI Integration)
 
-- [ ] AI 增强：利用集成 AI 模型进行文章摘要、情感分析与自动标签。
-- [ ] 下载引擎：支持 MD5 过滤、后缀筛选与 BitTorrent 种子触发转发。
-- [ ] 资源中转：实现网页资源（图片/附件）的本地化缓存或代理访问。
+- [ ] AI 增强：利用集成 AI 模型进行文章摘要、情感分析与自动标签，支持总结后推送与分类生成/翻译。
+- [ ] 下载引擎：支持 MD5 过滤、后缀筛选与 BitTorrent 种子触发转发（qBittorrent、体积过滤、`mediaContent` tag）。
+- [ ] 资源管理：对齐旧版 Resource 模块，管理下载文件与资源。
+- [ ] 日统计：对齐旧版 Daily Count，记录每日抓取与 Hook 触发统计。
+- [ ] 系统管理：对齐旧版 System / User 管理（管理员），提供系统信息、用户管理。
+- [ ] 第三方登录：对齐旧版 Auth0 / 草梅 Auth（OIDC）一键登录。
+- [ ] 缓存：对齐旧版 Redis 缓存（CacheService）。
 - [ ] 多租户：完善用户隔离机制与 API Key 管理。
 
 ### Phase 6：发布与交付 (Release & Delivery)
@@ -72,12 +84,13 @@
 ## 4. 里程碑定义
 
 - **M1**：完成 Phase 1，形成稳定开发骨架。
-- **M2**：完成 Phase 2~3，具备基础 RSS 可用能力。
-- **M3**：完成 Phase 4，恢复项目核心竞争力（Hook 自动化）。
+- **M2**：完成 Phase 2~3，具备基础 RSS 可用能力（含自定义查询转 RSS）。
+- **M3**：完成 Phase 4，恢复项目核心竞争力（Hook 自动化，含反转触发与正则替换）。
 - **M4**：完成 Phase 5~6，达到生产可部署标准。
 
 ## 5. 风险与依赖
 
-- 旧版能力迁移范围广，需分阶段确保可回归。
-- 第三方服务（AI、Webhook、BitTorrent）稳定性与安全性需要专门治理。
+- 旧版能力迁移范围广，需以 [迁移方案](./migration.md) 逐项核对，分阶段确保可回归。
+- 旧版 Hook 配置、自定义查询 DSL、OPML 格式等需保持兼容，避免用户数据与配置丢失。
+- 第三方服务（AI、Webhook、BitTorrent、push-all-in-one）稳定性与安全性需要专门治理。
 - 数据模型演进需兼顾 SQLite 与 MySQL/Postgres 的兼容策略。

@@ -14,6 +14,7 @@
 
 - [规范索引](./standards/index.md)
 - [项目路线图](./plan/roadmap.md)
+- [迁移方案](./plan/migration.md)
 - [当前待办](./plan/todo.md)
 - [开发规范](./standards/development.md)
 - [测试规范](./standards/testing.md)

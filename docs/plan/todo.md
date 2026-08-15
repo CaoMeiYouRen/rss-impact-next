@@ -2,39 +2,45 @@
 
 > 说明：本文件仅保留当前迭代任务。已完成阶段请迁移到 `todo-archive.md`。
 
-## 当前迭代：Phase 1 工程基础设施
+## 当前迭代：Phase 2 RSS 核心引擎
 
-### 1) 工程基础设施与鉴权 (Engineering & Auth)
+### 1) 数据模型与数据库 (Data Model & Schema)
 
-- [x] **统一响应与验证** (Priority: High)
-  - [x] 实现 `ApiResponse` 包装器 (`{ code, message, data, timestamp }`)。
-  - [x] 集成 `zod` 并封装 `validateRequest` 实用工具。
-  - [x] **验收标准**: 所有 `server/api` 接口遵循统一结构，非法参数返回 400 且带字段级错误信息。
+- [ ] **Category / Feed / Article 实体** (Priority: High)
+  - [ ] 编写 `Category`、`Feed`、`Article` TypeORM 实体，对齐 [迁移方案](./migration.md) 数据模型映射。
+  - [ ] 为 `Article` 建立 GUID 唯一索引与 `feed_id + published_at` 复合索引。
+  - [ ] 编写初始迁移文件并验证 SQLite/Postgres 双引擎可执行。
+  - [ ] **验收标准**: `pnpm typeorm migration:generate` 与 `pnpm typeorm migration:run` 成功，实体 CRUD 通过测试。
 
-- [ ] **数据库与 TypeORM** (Priority: High)
-  - [ ] 编写 Drizzle Schema 基础草案 (`users`, `sessions`, `accounts`)。
-  - [ ] 配置 `drizzle-kit` 支持 SQLite/Postgres 双引擎切换。
-  - [ ] **验收标准**: 运行 `pnpm db:generate` 成功，本地 `sqlite` 数据库初始化完成。
+- [ ] **代理配置实体 (ProxyConfig)** (Priority: Medium)
+  - [ ] 编写 `ProxyConfig` 实体，支持 HTTP/HTTPS/SOCKS 类型与用户隔离。
+  - [ ] **验收标准**: 代理配置 CRUD API 通过测试。
 
-- [ ] **Better-Auth 集成** (Priority: Medium)
-  - [ ] 完成 `better-auth` 插件定义与服务器逻辑。
-  - [x] 实现 `/api/auth/register` 与 `/api/auth/login`。
-  - [ ] **验收标准**: 前端可通过 `Better-Auth` 客户端成功登录，并持有持久化 Session。
+### 2) RSS 采集与解析 (Harvesting & Parsing)
 
-- [x] **UI 基础框架** (Priority: Medium)
-  - [x] 基于 PrimeVue 4 配置 `Aura` 主题与暗黑模式切换逻辑。
-  - [x] 建立 `layouts/default.vue` (带侧边栏与面包屑导航)。
-  - [x] **验收标准**: 页面在暗黑模式下无样式异常，布局响应式适配移动端。
+- [ ] **RSS 拉取与解析** (Priority: High)
+  - [ ] 集成 `rss-parser`，实现支持 HTTP 代理的 RSS/Atom 拉取。
+  - [ ] 实现基于 GUID 的防重复入库与内容哈希兜底。
+  - [ ] 对齐旧版 `isFetchFullText`：集成 `jsdom` + `DOMPurify` 自动抓取全文并做 XSS 过滤。
+  - [ ] **验收标准**: 通过测试夹具验证解析、去重、全文抓取三条主链路。
 
-### 2) 任务调度与 RSS 原型 (RSS Prototyping)
+- [ ] **抓取调度任务 (rss-fetch)** (Priority: High)
+  - [ ] 基于 Nitro Tasks 实现 `rss-fetch` 周期任务，支持按订阅源 cron 频率配置（对齐旧版 `RssCron`）。
+  - [ ] 集成 `p-queue` 控制并发抓取，指数退避重试失败订阅源。
+  - [ ] **验收标准**: 后台任务日志输出抓取统计（成功/失败/新增文章数）。
 
-- [ ] **后台任务骨架**
-  - [ ] 使用 Nitro Tasks 注册一个简单的 `ping` 定时任务。
-  - [ ] 集成 `consola` 进行结构化日志记录。
-  - [ ] **验收标准**: 后台控制台每分钟输出一次任务执行日志。
+### 3) API 与页面 (API & Pages)
+
+- [ ] **Feed / Category / Article API** (Priority: High)
+  - [ ] 实现订阅源 CRUD（含手动刷新）、分类 CRUD、文章查询/删除/标记已读接口。
+  - [ ] 全部接口遵循统一响应结构与 `zod` 校验。
+  - [ ] **验收标准**: API 单测覆盖 CRUD 主链路，非法参数返回 400。
+
+- [ ] **基础页面** (Priority: Medium)
+  - [ ] 实现订阅管理、分类管理、文章列表页面（基于 PrimeVue）。
+  - [ ] **验收标准**: 页面在暗黑模式下无样式异常，移动端布局正常。
 
 ## 本迭代完成定义 (DoD)
 
-- [ ] `docs/standards` 与 `docs/plan` 已同步更新。
-- [ ] 核心基础能力具备最小可演示流程（接口 + 测试 + 文档）。
-
+- [ ] `docs/plan/migration.md` 中 Phase 2 对应条目状态同步为“已迁移”。
+- [ ] 核心能力具备最小可演示流程（接口 + 测试 + 文档）。
