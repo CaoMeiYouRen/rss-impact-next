@@ -1,8 +1,15 @@
 # RSS Impact Next API 规范
 
-## 1. 适用范围
+## 1. 适用范围与路由分层
 
-本规范适用于 `server/api/**` 下所有后端接口。
+本规范适用于 `server/api/**` 下所有后端接口，以及 `server/routes/**` 下非 `/api` 开头的服务端路由。
+
+路由分层约定：
+
+- `server/api/**`：业务 API，统一以 `/api/*` 为前缀，遵循本规范（统一响应、校验、鉴权）。
+- `server/routes/**`：非 `/api` 开头的路由，如 `robots.txt.ts`、`feed.xml.ts`、`.well-known/*`、`/sitemap.xml`。
+  - 不强制使用统一 JSON 响应结构（可能返回文本、XML、文件流）。
+  - 鉴权与校验规则按具体路由独立声明。
 
 ## 2. 统一响应结构
 

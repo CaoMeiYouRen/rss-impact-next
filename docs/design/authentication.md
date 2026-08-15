@@ -74,7 +74,7 @@ server/
 ### 3.1 服务端实例
 
 ```typescript
-// server/auth/index.ts
+// lib/auth.ts
 import { betterAuth } from 'better-auth'
 import { postgresAdapter } from 'better-auth/adapters/postgres'
 import { Pool } from 'pg'
@@ -203,7 +203,7 @@ Set-Cookie: rss_impact_session_token=xxx; Path=/; HttpOnly; Secure; SameSite=Lax
 
 ```typescript
 // server/api/auth/register.post.ts
-import { auth } from '~/server/auth'
+import { auth } from '@/lib/auth'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -276,7 +276,7 @@ Set-Cookie: rss_impact_session_token=xxx; Path=/; HttpOnly; Secure; SameSite=Lax
 
 ```typescript
 // server/api/auth/login.post.ts
-import { auth } from '~/server/auth'
+import { auth } from '@/lib/auth'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -323,7 +323,7 @@ Set-Cookie: rss_impact_session_token=; Path=/; HttpOnly; Secure; SameSite=Lax; M
 
 ```typescript
 // server/api/auth/logout.post.ts
-import { auth } from '~/server/auth'
+import { auth } from '@/lib/auth'
 import { eventHandler } from 'h3'
 
 export default defineEventHandler(async (event) => {
@@ -386,7 +386,7 @@ Cookie: rss_impact_session_token=xxx
 
 ```typescript
 // server/api/auth/session.get.ts
-import { auth } from '~/server/auth'
+import { auth } from '@/lib/auth'
 
 export default defineEventHandler(async (event) => {
   const session = await auth.api.getSession({
@@ -534,7 +534,7 @@ export const useAuth = () => {
 
 ```typescript
 // server/utils/session.ts
-import { auth } from '~/server/auth'
+import { auth } from '@/lib/auth'
 import { eventHandler, getHeaders } from 'h3'
 
 export async function getServerSession(event: H3Event) {
@@ -562,7 +562,7 @@ export async function requireAuth(event: H3Event) {
 ```typescript
 // server/middleware/auth.ts
 import { eventHandler } from 'h3'
-import { requireAuth } from '~/server/utils/session'
+import { requireAuth } from '@/server/utils/session'
 
 export default eventHandler(async (event) => {
   // 跳过公开路由

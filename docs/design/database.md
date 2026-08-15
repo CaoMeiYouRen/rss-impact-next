@@ -22,27 +22,38 @@
 
 ## 2. TypeORM 配置与多数据库适配
 
+数据库层集中维护在 `server/database/` 目录：
+
+- `server/database/index.ts`：数据源配置与单例连接管理。
+- `server/database/naming-strategy.ts`：蛇形命名策略。
+- `server/database/type.ts`：跨数据库日期类型适配（`getDateType`）。
+
 ### 2.1 数据源配置
 
-使用环境变量控制数据库连接类型，并采用蛇形命名策略（SnakeCaseNamingStrategy）：
+使用环境变量控制数据库连接类型，采用蛇形命名策略，实体动态导入以避免 ESM 初始化时序问题：
 
 ```typescript
-// server/config/database.ts
+// server/database/index.ts
 import { DataSource, DataSourceOptions } from 'typeorm'
-import { SnakeCaseNamingStrategy } from '~/server/utils/naming-strategy'
-import { config } from 'dotenv'
+import { SnakeCaseNamingStrategy } from './naming-strategy'
 
-config()
+// 动态导入实体类（避免通过 index 聚合导出导致 ESM 初始化时序问题）
+const [{ User }, { Session }, { Account }] = await Promise.all([
+  import('@/server/entities/user.entity'),
+  import('@/server/entities/session.entity'),
+  import('@/server/entities/account.entity'),
+])
+const entities = [User, Session, Account]
 
-const getDatabaseConfig = (): DataSourceOptions => {
+const getDatabaseConfig = async (): Promise<DataSourceOptions> => {
   const dbType = process.env.DATABASE_TYPE || 'sqlite'
 
   const baseConfig: Partial<DataSourceOptions> = {
     namingStrategy: new SnakeCaseNamingStrategy(),
-    synchronize: process.env.DB_SYNCHRONIZE === 'true',
+    synchronize: process.env.NODE_ENV !== 'production' || process.env.DB_SYNCHRONIZE === 'true',
     logging: process.env.DB_LOGGING === 'true',
-    entities: ['server/entities/**/*.entity.ts'],
-    migrations: ['server/migrations/**/*.ts'],
+    entities,
+    migrations: [],
   }
 
   switch (dbType) {
@@ -77,41 +88,58 @@ const getDatabaseConfig = (): DataSourceOptions => {
   }
 }
 
-export const AppDataSource = new DataSource(getDatabaseConfig())
+let dataSource: DataSource | null = null
+let dataSourcePromise: Promise<DataSource> | null = null
+let cachedConfig: DataSourceOptions | null = null
+
+export async function getDataSource(): Promise<DataSource> {
+  if (dataSource?.isInitialized) {
+    return dataSource
+  }
+  if (dataSourcePromise) {
+    return dataSourcePromise
+  }
+
+  dataSourcePromise = (async () => {
+    const config = await getDatabaseConfig()
+    dataSource = new DataSource(config)
+    await dataSource.initialize()
+    return dataSource
+  })()
+
+  return dataSourcePromise
+}
+
+export async function getDatabase(): Promise<DataSource> {
+  return getDataSource()
+}
 ```
 
 ### 2.2 数据库连接初始化
 
-参考成熟方案，确保单例连接并支持初始化状态检查：
+统一通过 `server/database/index.ts` 管理单例连接与生命周期：
 
 ```typescript
-// server/utils/database.ts
-import { AppDataSource } from '~/server/config/database'
-import { consola } from 'consola'
-
-let isConnected = false
+// server/database/index.ts
+import { getDataSource } from '@/server/database'
+import { logger } from '@/server/utils/logger'
 
 export async function initializeDatabase() {
-  if (isConnected && AppDataSource.isInitialized) {
-    return AppDataSource
-  }
-
   try {
-    await AppDataSource.initialize()
-    isConnected = true
-    consola.success('Database connection established')
-    return AppDataSource
+    const ds = await getDataSource()
+    logger.success('Database connection established')
+    return ds
   } catch (error) {
-    consola.error('Database connection failed:', error)
+    logger.error('Database connection failed:', error)
     throw error
   }
 }
 
 export async function closeDatabase() {
-  if (isConnected) {
-    await AppDataSource.destroy()
-    isConnected = false
-    consola.info('Database connection closed')
+  const ds = await getDataSource()
+  if (ds.isInitialized) {
+    await ds.destroy()
+    logger.info('Database connection closed')
   }
 }
 ```
@@ -172,7 +200,7 @@ erDiagram
 // server/entities/base-entity.ts
 import 'reflect-metadata'
 import { PrimaryColumn, CreateDateColumn, UpdateDateColumn, BeforeInsert } from 'typeorm'
-import { snowflake } from '../utils/snowflake'
+import { snowflake } from '@/server/utils/snowflake'
 
 /**
  * 基础实体类
@@ -325,7 +353,7 @@ export class Account extends BaseEntity {
 ```typescript
 // server/entities/category.entity.ts (Phase 2 规划)
 import { Entity, Index, OneToMany } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Feed } from './feed.entity'
 
@@ -353,7 +381,7 @@ export class Category extends BaseEntity {
 ```typescript
 // server/entities/feed.entity.ts (Phase 2 规划)
 import { Entity, Index, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Category } from './category.entity'
 import type { ProxyConfig } from './proxy-config.entity'
@@ -425,7 +453,7 @@ export class Feed extends BaseEntity {
 ```typescript
 // server/entities/article.entity.ts (Phase 2 规划)
 import { Entity, Index, ManyToOne, JoinColumn } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Feed } from './feed.entity'
 
@@ -499,7 +527,7 @@ export class Article extends BaseEntity {
 ```typescript
 // server/entities/hook.entity.ts (Phase 4 规划)
 import { Entity, Index, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Feed } from './feed.entity'
 import type { ProxyConfig } from './proxy-config.entity'
@@ -557,7 +585,7 @@ export class Hook extends BaseEntity {
 ```typescript
 // server/entities/hook-log.entity.ts (Phase 4 规划)
 import { Entity, Index, ManyToOne, JoinColumn } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Hook } from './hook.entity'
 import type { Feed } from './feed.entity'
@@ -627,7 +655,7 @@ export class HookLog extends BaseEntity {
 ```typescript
 // server/entities/proxy-config.entity.ts (Phase 2 规划)
 import { Entity, Index } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 
 @Entity('proxy_config')
@@ -651,7 +679,7 @@ export class ProxyConfig extends BaseEntity {
 ```typescript
 // server/entities/custom-query.entity.ts (Phase 3 规划)
 import { Entity, Index, ManyToMany, JoinTable } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Category } from './category.entity'
 import type { Feed } from './feed.entity'
@@ -715,7 +743,7 @@ export class CustomQuery extends BaseEntity {
 ```typescript
 // server/entities/resource.entity.ts (Phase 5 规划)
 import { Entity, Index } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 
 export enum ResourceStatus {
@@ -761,7 +789,7 @@ export class Resource extends BaseEntity {
 ```typescript
 // server/entities/daily-count.entity.ts (Phase 5 规划)
 import { Entity, Index } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
+import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 
 @Entity('daily_count')
@@ -810,13 +838,13 @@ export class DailyCount extends BaseEntity {
 
 ```bash
 # 生成迁移文件
-pnpm typeorm migration:generate -d server/config/database.ts server/migrations/InitialSchema
+pnpm typeorm migration:generate -d server/database/index.ts server/migrations/InitialSchema
 
 # 运行迁移
-pnpm typeorm migration:run -d server/config/database.ts
+pnpm typeorm migration:run -d server/database/index.ts
 
 # 回滚迁移
-pnpm typeorm migration:revert -d server/config/database.ts
+pnpm typeorm migration:revert -d server/database/index.ts
 ```
 
 ### 4.2 初始迁移示例
@@ -987,14 +1015,14 @@ const articles = await articleRepository.find({
 
 ```typescript
 // PostgreSQL/MySQL 连接池配置
-export const AppDataSource = new DataSource({
+export const dataSourceConfig = {
   // ... 其他配置
   extra: {
     max: 20, // 最大连接数
     min: 5, // 最小连接数
     idle: 10000, // 空闲连接超时（毫秒）
   },
-})
+}
 ```
 
 ## 6. 数据安全与备份
@@ -1045,19 +1073,19 @@ DB_LOGGING=false
 
 ```bash
 # 生成迁移
-pnpm typeorm migration:generate -d server/config/database.ts server/migrations/MigrationName
+pnpm typeorm migration:generate -d server/database/index.ts server/migrations/MigrationName
 
 # 运行迁移
-pnpm typeorm migration:run -d server/config/database.ts
+pnpm typeorm migration:run -d server/database/index.ts
 
 # 回滚迁移
-pnpm typeorm migration:revert -d server/config/database.ts
+pnpm typeorm migration:revert -d server/database/index.ts
 
 # 显示迁移状态
-pnpm typeorm migration:show -d server/config/database.ts
+pnpm typeorm migration:show -d server/database/index.ts
 
 # 同步 Schema（仅开发环境）
-pnpm typeorm schema:sync -d server/config/database.ts
+pnpm typeorm schema:sync -d server/database/index.ts
 ```
 
 ## 9. 后续规划

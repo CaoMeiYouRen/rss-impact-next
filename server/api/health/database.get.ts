@@ -1,7 +1,7 @@
 import { defineEventHandler, setResponseStatus, getHeader, createError } from 'h3'
-import { getDatabase } from '../../utils/database'
-import { successResponse, errorResponse } from '../../utils/api-response'
-import { logger } from '../../utils/logger'
+import { getDatabase } from '@/server/database'
+import { successResponse, errorResponse } from '@/server/utils/api-response'
+import { logger } from '@/server/utils/logger'
 
 export default defineEventHandler(async (event) => {
     // 健康检查访问控制

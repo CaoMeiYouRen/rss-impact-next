@@ -1,7 +1,7 @@
 import { type H3Event } from 'h3'
-import { UserRole } from '../entities/user.entity'
-import { auth } from '../auth'
 import { Errors } from './errors'
+import { UserRole } from '@/server/entities/user.entity'
+import { auth } from '@/lib/auth'
 
 interface ServerSessionUser {
     id: string

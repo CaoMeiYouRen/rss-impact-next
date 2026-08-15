@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
-import { validateConfig } from '../utils/config'
-import { getDatabase } from '../utils/database'
+import { validateConfig } from '@/server/utils/config'
+import { getDatabase } from '@/server/database'
 
 // 启动时验证环境变量配置
 validateConfig()

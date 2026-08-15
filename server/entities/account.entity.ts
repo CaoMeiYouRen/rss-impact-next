@@ -1,7 +1,7 @@
 import { Entity, ManyToOne, JoinColumn, Index } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { User } from './user.entity'
+import { CustomColumn } from '@/server/decorators/custom-column'
 
 /**
  * 账户提供商枚举

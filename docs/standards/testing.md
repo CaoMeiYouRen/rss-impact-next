@@ -8,20 +8,25 @@
 
 - **测试框架**：Vitest
 - **Nuxt 测试工具**：`@nuxt/test-utils`
-- **当前测试形态**：以 API/服务端集成测试为主（见 `tests/server/api`）
+- **当前测试形态**：以 API/服务端集成测试为主（见 `server/api/*.test.ts`）
 
 ## 3. 目录与命名规范
 
 ### 3.1 测试目录
 
-- 服务端接口与流程测试：`tests/server/**`
-- 通用 mock：`tests/mocks/**`
-- 与源文件同级的纯逻辑单测（后续可逐步补齐）：`*.test.ts`
+测试按层级区分放置：
+
+- **单元测试就近放置**：与源码文件同目录，命名 `*.test.ts`（如 `server/api/test.test.ts`、`components/feed-card.test.ts`）。
+- **服务端接口与流程测试**：与对应 API 文件同目录（`server/api/**/*.test.ts`）。
+- **集成测试**：`tests/integration/**`。
+- **E2E 测试**：`tests/e2e/**`。
+- **通用 mock**：`tests/mocks/**`。
 
 ### 3.2 命名规则
 
 - 统一使用 `*.test.ts`。
 - 文件名应直接对应被测功能，如 `feed.test.ts`、`hook-engine.test.ts`。
+- 就近放置的测试文件名与被测文件同名（如 `posts/index.get.ts` 对应 `posts/index.get.test.ts`）。
 
 ## 4. 覆盖策略
 
@@ -65,6 +70,9 @@ npm run test
 
 # 覆盖率
 npm run test:coverage
+
+# 运行指定测试（就近放置示例）
+npm run test -- server/api/test.test.ts
 ```
 
 ## 7. 提交前质量要求
@@ -73,7 +81,7 @@ npm run test:coverage
 
 1. `npm run lint`
 2. `npm run typecheck`
-3. 运行受影响测试文件（如 `pnpm test -- tests/server/api/test.test.ts`）
+3. 运行受影响测试文件（如 `pnpm test -- server/api/test.test.ts`）
 
 默认仅执行与改动相关的定向测试；以下场景建议执行全量 `pnpm test`：
 

@@ -1,4 +1,4 @@
-import { authClient } from '~/utils/auth-client'
+import { authClient } from '@/lib/auth-client'
 
 const createUseAuth = () => {
     const session = authClient.useSession()

@@ -1,8 +1,8 @@
 import { Entity, OneToMany } from 'typeorm'
-import { CustomColumn } from '../decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Session } from './session.entity'
 import type { Account } from './account.entity'
+import { CustomColumn } from '@/server/decorators/custom-column'
 
 /**
  * 用户角色枚举

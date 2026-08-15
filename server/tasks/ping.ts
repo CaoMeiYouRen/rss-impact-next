@@ -1,4 +1,4 @@
-import { logger } from '../utils/logger'
+import { logger } from '@/server/utils/logger'
 
 /**
  * Ping 健康检查任务
