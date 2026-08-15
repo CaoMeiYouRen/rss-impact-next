@@ -23,5 +23,22 @@ logs
 .env.*
 !.env.example
 
+# AI session governance
+/.session
+
+# AI Agents & Skills Local Links
+.claude/agents
+.claude/skills
+.agents/agents
+.agents/skills
+.opencode/agents
+.opencode/skills
+
+# Review Gate evidence
+/artifacts
+
+# Test coverage
+/coverage
+
 
 !.nuxt/eslint.config.mjs

@@ -29,6 +29,9 @@ features:
     - title: 测试规范
       details: 明确测试目录、覆盖策略与回归触发条件。
       link: /standards/testing
+    - title: AI 协同开发
+      details: Agent-First 开发流程与 PDTFC+ 实践指南。
+      link: /guide/ai-development
     - title: 使用与配置
       details: 本地开发、Docker 运行与数据库配置约定。
       link: /usage

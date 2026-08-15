@@ -1,22 +1,28 @@
 ---
 name: backend-logic-expert
-description: 专注服务端业务逻辑、输入校验、错误处理与服务层抽象。
-version: 1.0.0
-author: GitHub Copilot
-appliesTo: "server/**/*.ts"
+description: 专注于 Nitro API、业务逻辑封装、Better-Auth 集成与权限校验。
+metadata:
+  internal: true
 ---
 
-# Backend Logic Expert Skill
+# Backend Logic Expert Skill (后端逻辑专家技能)
 
-## 能力
+## 核心能力 (Core Capabilities)
 
-- 实现 RESTful API 处理逻辑。
-- 封装参数校验、权限校验与错误映射。
-- 设计可复用服务函数，降低 handler 复杂度。
+-   **Nitro Handler**: 编写标准的 `defineEventHandler`，利用 Nuxt 4 的服务端特性。
+-   **业务流**: 在 `server/utils/` 或 `server/logic/` 中封装可重用的业务逻辑函数，保持 Handler 简洁。
+-   **输入验证**: 使用 Zod 编写严格的 Schema，对 `query`, `body`, `params` 进行全量校验。
+-   **鉴权与权限**: 集成 Better-Auth，在 API 头部强制执行权限检查中间件。
+-   **错误处理**: 使用 `createError` 抛出具有语义化错误码和消息的响应。
 
-## 指令
+## 指令 (Instructions)
 
-1. 参数校验失败统一返回 400。
-2. 权限问题返回 401/403，不泄露内部信息。
-3. 外部依赖错误要有可重试语义和日志。
-4. 保持函数职责单一，避免深层嵌套。
+1.  **标准化响应**: 统一返回格式，严禁直接返回裸数据。
+2.  **安全隔离**: API 逻辑与持久化逻辑分离，敏感操作必须通过 Service 层进行。
+3.  **异步安全**: 妥善处理 Promise，避免未捕获的异常导致进程崩溃。
+4.  **日志记录**: 对关键业务操作记录审计日志。
+
+## 使用示例 (Usage Example)
+
+输入: "实现用户登录 API。"
+动作: 编写 Zod 验证，调用 Better-Auth 接口，并处理登录成功后的 Session 注入。

@@ -5,11 +5,14 @@
 ## 目录结构
 
 - `plan/`：项目规划、路线图、当前待办与归档。
-- `standards/`：开发、测试、API、安全、文档与规划规范。
+- `standards/`：开发、测试、API、安全、文档、规划、Git、性能与 AI 协作规范（入口见 [规范索引](./standards/index.md)）。
+- `design/`：架构设计、数据库设计、API 响应结构等设计文档。
+- `guide/`：AI 协同开发等操作指南。
 - `usage.md`：当前项目的使用与配置说明（持续更新）。
 
 ## 快速入口
 
+- [规范索引](./standards/index.md)
 - [项目路线图](./plan/roadmap.md)
 - [当前待办](./plan/todo.md)
 - [开发规范](./standards/development.md)
@@ -18,6 +21,8 @@
 - [文档规范](./standards/documentation.md)
 - [安全规范](./standards/security.md)
 - [规划规范](./standards/planning.md)
+- [AI 协作规范](./standards/ai-collaboration.md)
+- [AI 协同开发指南](./guide/ai-development.md)
 - [使用与配置](./usage.md)
 
 ## 维护原则

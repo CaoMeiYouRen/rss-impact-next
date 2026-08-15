@@ -17,7 +17,8 @@ export default defineConfig({
             { text: '首页', link: '/' },
             { text: '路线图', link: '/plan/roadmap' },
             { text: '待办', link: '/plan/todo' },
-            { text: '开发规范', link: '/standards/development' },
+            { text: '规范', link: '/standards/index' },
+            { text: 'AI 开发', link: '/guide/ai-development' },
             { text: '使用说明', link: '/usage' },
             {
                 text: '关于',
@@ -47,12 +48,26 @@ export default defineConfig({
             {
                 text: '规范',
                 items: [
+                    { text: '规范索引', link: '/standards/index' },
+                    { text: 'AI 协作规范', link: '/standards/ai-collaboration' },
+                    { text: 'AI 资产治理', link: '/standards/ai-governance' },
                     { text: '开发规范', link: '/standards/development' },
                     { text: '文档规范', link: '/standards/documentation' },
                     { text: '测试规范', link: '/standards/testing' },
                     { text: 'API 规范', link: '/standards/api' },
                     { text: '安全规范', link: '/standards/security' },
                     { text: '规划规范', link: '/standards/planning' },
+                    { text: 'Git 规范', link: '/standards/git' },
+                    { text: '性能规范', link: '/standards/performance' },
+                    { text: '外部 Skills 准入', link: '/standards/external-skills-intake' },
+                ],
+            },
+            {
+                text: 'AI 协同开发',
+                items: [
+                    { text: 'AI 开发指南', link: '/guide/ai-development' },
+                    { text: 'Session Wisdom 蒸馏', link: '/design/governance/session-wisdom-distillation' },
+                    { text: 'Agent Teams', link: '/agent-teams' },
                 ],
             },
         ],

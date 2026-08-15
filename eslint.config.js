@@ -9,10 +9,22 @@ export default withNuxt(cmyrConfig)
     .append({
         ignores: [
             'docs/.vitepress/**',
+            '.opencode/**',
+            '.claude/**',
+            '.agents/**',
         ],
     })
     .append({
+        files: ['scripts/**/*.{js,mjs,ts}'],
+        rules: {
+            'no-console': 0,
+        },
+    })
+    .append({
         files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+        ignores: [
+            'scripts/**',
+        ],
         extends: [
             tseslint.configs.recommended,
             tseslint.configs.recommendedTypeChecked,
