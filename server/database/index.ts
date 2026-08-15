@@ -2,34 +2,25 @@ import { existsSync, mkdirSync } from 'fs'
 import { dirname } from 'path'
 import type { Database as BetterSqliteDatabase } from 'better-sqlite3'
 import type { DataSource, DataSourceOptions, NamingStrategyInterface } from 'typeorm'
+import { getDateType } from './type'
 import { logger } from '@/server/utils/logger'
+
+// 兼容导出：getDateType 的权威定义在 ./type（供装饰器与文档指向），此处 re-export 保持既有引用可用
+export { getDateType }
 
 let dataSource: DataSource | null = null
 let dataSourcePromise: Promise<DataSource> | null = null
 let cachedConfig: DataSourceOptions | null = null
 
 /**
- * 数据库日期类型适配
- * SQLite/MySQL 使用 datetime，PostgreSQL 使用 timestamp with time zone。
+ * 获取数据库配置（供运行时与 TypeORM CLI 共用）
  */
-export function getDateType(dbType?: string): string {
-    const actualDbType = dbType || process.env.DATABASE_TYPE || 'sqlite'
-    switch (actualDbType) {
-        case 'postgres':
-            return 'timestamp with time zone'
-        case 'sqlite':
-        case 'mysql':
-        default:
-            return 'datetime'
-    }
-}
-
-async function getDatabaseConfig(): Promise<DataSourceOptions> {
+export async function getDatabaseConfig(): Promise<DataSourceOptions> {
     if (cachedConfig) {
         return cachedConfig
     }
-    const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
     const isDev = process.env.NODE_ENV !== 'production'
+    const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
 
     // 导入必要的反射元数据
     await import('reflect-metadata')
@@ -39,19 +30,26 @@ async function getDatabaseConfig(): Promise<DataSourceOptions> {
     const namingStrategy: NamingStrategyInterface = new SnakeCaseNamingStrategy()
 
     // 动态导入实体类（避免通过 index 聚合导出导致 ESM 初始化时序问题）
-    const [{ User }, { Session }, { Account }] = await Promise.all([
+    const [{ User }, { Session }, { Account }, { Category }, { Feed }, { Article }, { ProxyConfig }] = await Promise.all([
         import('@/server/entities/user.entity'),
         import('@/server/entities/session.entity'),
         import('@/server/entities/account.entity'),
+        import('@/server/entities/category.entity'),
+        import('@/server/entities/feed.entity'),
+        import('@/server/entities/article.entity'),
+        import('@/server/entities/proxy-config.entity'),
     ])
-    const entities = [User, Session, Account]
+    const entities = [User, Session, Account, Category, Feed, Article, ProxyConfig]
 
     const baseConfig: Partial<DataSourceOptions> = {
         namingStrategy,
-        synchronize: isDev || process.env.DB_SYNCHRONIZE === 'true',
+        // schema 由迁移统一管理：仅当显式开启 DB_SYNCHRONIZE 时才同步（开发调试兜底）
+        synchronize: process.env.DB_SYNCHRONIZE === 'true',
+        // 开发环境启动时自动执行迁移，生产环境由部署流程显式 migration:run
+        migrationsRun: isDev || process.env.DB_MIGRATIONS_RUN === 'true',
         logging: process.env.DB_LOGGING === 'true',
         entities,
-        migrations: [],
+        migrations: ['server/migrations/**/*{.ts,.js}'],
     }
 
     switch (dbType) {

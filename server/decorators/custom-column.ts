@@ -40,7 +40,7 @@ export function CustomColumn(options: ColumnOptions & { index?: boolean }): Prop
         if (options.type === 'bigint') {
             options.type = 'integer'
         } else if (options.type === 'datetime') {
-            options.type = 'timestamp with time zone'
+            options.type = 'timestamp'
         }
         // PostgreSQL 不支持在 text/json 类型上设置长度
         if (

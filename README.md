@@ -150,7 +150,7 @@ Copyright © 2026 [CaoMeiYouRen](https://github.com/CaoMeiYouRen).<br />
 This project is [AGPL-3.0](https://github.com/CaoMeiYouRen/rss-impact-next/blob/master/LICENSE) licensed.
 
 ## 🏷️ 其他
->
+>                    
 >本项目的名称来自《Genshin Impact》
 
 ***

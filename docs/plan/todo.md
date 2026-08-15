@@ -7,12 +7,13 @@
 
 ### 1) 数据模型与数据库 (Data Model & Schema)
 
-- [ ] **Category / Feed / Article / ProxyConfig 实体** (Priority: High)
-  - [ ] 按 [数据库设计文档](../design/database.md#33-rss-相关实体) 实现 `Category`、`Feed`、`Article`、`ProxyConfig` TypeORM 实体（雪花 ID 主键，对齐 [迁移方案](./migration.md) 数据模型映射）。
-  - [ ] 为 `Article` 建立 GUID 索引与 `feed_id + pub_date` 复合索引。
-  - [ ] 为 `Feed` 补充采集状态字段（`last_fetched_at`、`last_error_at`、`last_error_message`）。
-  - [ ] 编写初始迁移文件并验证 SQLite/Postgres 双引擎可执行。
-  - [ ] **验收标准**: `pnpm typeorm migration:generate` 与 `pnpm typeorm migration:run` 成功，实体 CRUD 通过测试。
+- [x] **Category / Feed / Article / ProxyConfig 实体** (Priority: High)
+  - [x] 按 [数据库设计文档](../design/database.md#33-rss-相关实体) 实现 `Category`、`Feed`、`Article`、`ProxyConfig` TypeORM 实体（雪花 ID 主键，对齐 [迁移方案](./migration.md) 数据模型映射）。
+  - [x] 为 `Article` 建立 GUID 索引与 `feed_id + pub_date` 复合索引。
+  - [x] 为 `Feed` 补充采集状态字段（`last_fetched_at`、`last_error_at`、`last_error_message`）。
+  - [x] 编写初始迁移文件并验证 SQLite/Postgres 双引擎可执行。
+  - [x] **验收标准**: `pnpm typeorm migration:generate` 与 `pnpm typeorm migration:run` 成功，实体 CRUD 通过测试。
+  - [x] 附加：升级 TypeORM 至 1.x（v1.1.0），打通 ESM/TS/别名下的 CLI 迁移链路（`scripts/alias-loader.mjs` + `fix-migrations.mjs`），双引擎幂等验证通过。
 
 ### 2) RSS 采集与解析 (Harvesting & Parsing)
 

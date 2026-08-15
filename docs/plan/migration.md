@@ -80,7 +80,7 @@
 | UI 基础框架（PrimeVue、布局、暗黑模式） | Phase 1 | 已迁移 | `layouts/default.vue` 等 |
 | 后台任务骨架（Nitro Tasks + 日志） | Phase 1 | 已迁移 | `server/tasks/ping.ts` |
 | 用户/会话/账户数据模型 | Phase 1 | 已迁移 | `server/entities/*` |
-| 分类 / 订阅源 / 文章数据模型 | Phase 2 | 规划中 | |
+| 分类 / 订阅源 / 文章数据模型 | Phase 2 | 已迁移 | `server/entities/{category,feed,article,proxy-config}.entity.ts`，含采集状态字段与索引 |
 | RSS 拉取与解析（rss-parser、去重、GUID 唯一） | Phase 2 | 规划中 | |
 | 自动抓取全文（无需配置 CSS 查询器） | Phase 2 | 规划中 | 旧版 `feed.isFetchFullText` |
 | 抓取 cron 频率配置（5 分钟 ~ 每天） | Phase 2 | 规划中 | 对齐旧版 `RssCron` |

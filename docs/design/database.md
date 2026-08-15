@@ -38,22 +38,30 @@ import { DataSource, DataSourceOptions } from 'typeorm'
 import { SnakeCaseNamingStrategy } from './naming-strategy'
 
 // 动态导入实体类（避免通过 index 聚合导出导致 ESM 初始化时序问题）
-const [{ User }, { Session }, { Account }] = await Promise.all([
+const [{ User }, { Session }, { Account }, { Category }, { Feed }, { Article }, { ProxyConfig }] = await Promise.all([
   import('@/server/entities/user.entity'),
   import('@/server/entities/session.entity'),
   import('@/server/entities/account.entity'),
+  import('@/server/entities/category.entity'),
+  import('@/server/entities/feed.entity'),
+  import('@/server/entities/article.entity'),
+  import('@/server/entities/proxy-config.entity'),
 ])
-const entities = [User, Session, Account]
+const entities = [User, Session, Account, Category, Feed, Article, ProxyConfig]
 
 const getDatabaseConfig = async (): Promise<DataSourceOptions> => {
   const dbType = process.env.DATABASE_TYPE || 'sqlite'
+  const isDev = process.env.NODE_ENV !== 'production'
 
   const baseConfig: Partial<DataSourceOptions> = {
     namingStrategy: new SnakeCaseNamingStrategy(),
-    synchronize: process.env.NODE_ENV !== 'production' || process.env.DB_SYNCHRONIZE === 'true',
+    // schema 由迁移统一管理：仅当显式开启 DB_SYNCHRONIZE 时才同步（开发调试兜底）
+    synchronize: process.env.DB_SYNCHRONIZE === 'true',
+    // 开发环境启动时自动执行迁移，生产环境由部署流程显式 migration:run
+    migrationsRun: isDev || process.env.DB_MIGRATIONS_RUN === 'true',
     logging: process.env.DB_LOGGING === 'true',
     entities,
-    migrations: [],
+    migrations: ['server/migrations/**/*{.ts,.js}'],
   }
 
   switch (dbType) {
@@ -115,6 +123,11 @@ export async function getDatabase(): Promise<DataSource> {
 }
 ```
 
+> 配置入口说明：
+> - `getDatabaseConfig` 从 `server/database/index.ts` 导出，供运行时与 TypeORM CLI 共用。
+> - TypeORM CLI 使用 `server/database/data-source.ts`（导出 DataSource 实例），避免与运行时单例相互影响。
+> - 日期类型适配函数 `getDateType` 定义在 `server/database/type.ts`（详见 [2.3](#23-数据库兼容性策略)）。
+
 ### 2.2 数据库连接初始化
 
 统一通过 `server/database/index.ts` 管理单例连接与生命周期：
@@ -152,6 +165,7 @@ export async function closeDatabase() {
 |------|--------|------------|-------|----------|
 | 唯一主键 | ✅ | ✅ | ✅ | 统一使用 Snowflake ID (String/Varchar) |
 | JSON 类型 | ✅ | ✅ | ✅ | 统一使用 `CustomColumn({ type: 'json' })` |
+| 日期类型 | `datetime` | `timestamp` | `datetime` | 实体侧统一用 `getDateType()` 适配；迁移 SQL 由 `scripts/fix-migrations.mjs` 双分支化（见 [4.4](#44-多数据库迁移兼容)） |
 | 全文搜索 | 部分支持 | ✅ | ✅ | 预留扩展，初期用 LIKE |
 | 事务 | ✅ | ✅ | ✅ | 统一使用 TypeORM 事务 API |
 | 索引 | ✅ | ✅ | ✅ | 统一通过 `CustomColumn({ index: true })` 定义 |
@@ -346,12 +360,13 @@ export class Account extends BaseEntity {
 
 ### 3.3 RSS 相关实体
 
-> 说明：以下实体为 Phase 2 规划实现，字段对齐旧版 `rss-impact-server/src/db/models/*`，主键统一使用雪花 ID（`BaseEntity`），外键使用雪花 ID 字符串。
+> 说明：以下实体为已实现代码（`server/entities/*`），字段对齐旧版 `rss-impact-server/src/db/models/*`，主键统一使用雪花 ID（`BaseEntity`），外键使用雪花 ID 字符串。
+> 索引约定：`guid` 与 `pubDate` 仅使用类级命名索引（`idx_article_guid`、`idx_article_feed_pubdate`），避免与字段级匿名索引重复导致写入放大。
 
 #### 3.3.1 分类表 (category)
 
 ```typescript
-// server/entities/category.entity.ts (Phase 2 规划)
+// server/entities/category.entity.ts (已实现)
 import { Entity, Index, OneToMany } from 'typeorm'
 import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
@@ -379,13 +394,13 @@ export class Category extends BaseEntity {
 #### 3.3.2 订阅源表 (feed)
 
 ```typescript
-// server/entities/feed.entity.ts (Phase 2 规划)
-import { Entity, Index, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm'
+// server/entities/feed.entity.ts (已实现)
+import { Entity, Index, ManyToOne, JoinColumn, OneToMany } from 'typeorm'
 import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
 import type { Category } from './category.entity'
 import type { ProxyConfig } from './proxy-config.entity'
-import type { Hook } from './hook.entity'
+import type { Article } from './article.entity'
 
 @Entity('feed')
 @Index('idx_feed_user_id', ['userId'])
@@ -440,18 +455,17 @@ export class Feed extends BaseEntity {
     @JoinColumn({ name: 'proxy_config_id' })
     proxyConfig?: ProxyConfig | null
 
-    @ManyToMany('Hook', 'feeds')
-    @JoinTable()
-    hooks?: Hook[]
+    // hooks 多对多关系（feed_hooks）在 Phase 4 引入 Hook 实体后补充，
+    // 连接表建议显式指定 @JoinTable({ name: 'feed_hooks' }) 保持与旧版一致
 }
 ```
 
-> 对齐旧版 `Feed`：`url`、`title`、`description`、`imageUrl`、`cron`、`isEnabled`、`categoryId`、`isFullText`、`proxyConfigId`、`maxRetries`。新增 `lastFetchedAt` / `lastErrorAt` / `lastErrorMessage` 用于采集状态追踪。`hooks` 多对多连接表名由 SnakeCaseNamingStrategy 自动生成，实现时可显式指定 `@JoinTable({ name: 'feed_hooks' })` 保持与旧版一致。
+> 对齐旧版 `Feed`：`url`、`title`、`description`、`imageUrl`、`cron`、`isEnabled`、`categoryId`、`isFullText`、`proxyConfigId`、`maxRetries`。新增 `lastFetchedAt` / `lastErrorAt` / `lastErrorMessage` 用于采集状态追踪。`articles` 反向关系（OneToMany）在实现中补充（设计 ER 图已包含 feed→article）。
 
 #### 3.3.3 文章表 (article)
 
 ```typescript
-// server/entities/article.entity.ts (Phase 2 规划)
+// server/entities/article.entity.ts (已实现)
 import { Entity, Index, ManyToOne, JoinColumn } from 'typeorm'
 import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
@@ -468,7 +482,7 @@ export class Article extends BaseEntity {
     @CustomColumn({ type: 'varchar', length: 255, nullable: true })
     feedId?: string | null
 
-    @CustomColumn({ type: 'varchar', length: 2048, index: true })
+    @CustomColumn({ type: 'varchar', length: 2048 })
     guid: string
 
     @CustomColumn({ type: 'varchar', length: 2048, nullable: true })
@@ -489,7 +503,7 @@ export class Article extends BaseEntity {
     @CustomColumn({ type: 'text', nullable: true })
     aiSummary?: string | null
 
-    @CustomColumn({ type: 'datetime', nullable: true, index: true })
+    @CustomColumn({ type: 'datetime', nullable: true })
     pubDate?: Date | null
 
     @CustomColumn({ type: 'varchar', length: 128, nullable: true })
@@ -648,15 +662,16 @@ export class HookLog extends BaseEntity {
 
 ### 3.5 其他业务实体
 
-> 说明：以下实体对齐旧版 `custom-query.entity.ts`、`proxy-config.entity.ts`、`resource.entiy.ts`、`daily-count.entity.ts`，规划在 Phase 3~5 实现。
+> 说明：以下实体对齐旧版 `custom-query.entity.ts`、`proxy-config.entity.ts`、`resource.entiy.ts`、`daily-count.entity.ts`。`ProxyConfig` 已在 Phase 2 实现（含 feeds 反向关系），其余规划在 Phase 3~5 实现。
 
 #### 3.5.1 代理配置表 (proxy_config)
 
 ```typescript
-// server/entities/proxy-config.entity.ts (Phase 2 规划)
-import { Entity, Index } from 'typeorm'
+// server/entities/proxy-config.entity.ts（已实现）
+import { Entity, Index, OneToMany } from 'typeorm'
 import { CustomColumn } from '@/server/decorators/custom-column'
 import { BaseEntity } from './base-entity'
+import type { Feed } from './feed.entity'
 
 @Entity('proxy_config')
 @Index('idx_proxy_config_user_id', ['userId'])
@@ -669,6 +684,9 @@ export class ProxyConfig extends BaseEntity {
 
     @CustomColumn({ type: 'varchar', length: 2048 })
     url: string
+
+    @OneToMany('Feed', 'proxyConfig')
+    feeds?: Feed[]
 }
 ```
 
@@ -837,21 +855,26 @@ export class DailyCount extends BaseEntity {
 ### 4.1 迁移文件生成
 
 ```bash
-# 生成迁移文件
-pnpm typeorm migration:generate -d server/database/index.ts server/migrations/InitialSchema
+# 生成迁移文件（生成的迁移需经 scripts/fix-migrations.mjs 修正为双引擎兼容）
+pnpm typeorm migration:generate -d server/database/data-source.ts server/migrations/MigrationName
+node ./scripts/fix-migrations.mjs
 
 # 运行迁移
-pnpm typeorm migration:run -d server/database/index.ts
+pnpm typeorm migration:run -d server/database/data-source.ts
 
 # 回滚迁移
-pnpm typeorm migration:revert -d server/database/index.ts
+pnpm typeorm migration:revert -d server/database/data-source.ts
 ```
+
+> 说明：`pnpm typeorm` 已封装 Node ESM + tsconfig 路径别名（`@/`）支持（`scripts/alias-loader.mjs`），可直接加载 `.ts` 数据源与实体文件。
 
 ### 4.2 初始迁移示例
 
+> 仅为迁移结构示意（旧版 PostgreSQL 风格）：**实际迁移文件由 `migration:generate` 生成**（SQLite 语义 + `import type`），并经 `scripts/fix-migrations.mjs` 修正为双引擎分支，见 [4.4](#44-多数据库迁移兼容)。实际初始迁移见 `server/migrations/*-InitialSchema.ts`。
+
 ```typescript
-// server/migrations/1700000000000-InitialSchema.ts
-import { MigrationInterface, QueryRunner } from 'typeorm'
+// server/migrations/1700000000000-InitialSchema.ts（结构示意）
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class InitialSchema1700000000000 implements MigrationInterface {
   name = 'InitialSchema1700000000000'
@@ -931,12 +954,32 @@ export class InitialSchema1700000000000 implements MigrationInterface {
 
 | 功能 | SQLite | PostgreSQL | MySQL |
 |------|--------|------------|-------|
-| UUID 生成 | `lower(hex(randomblob(4))) \|- ...` | `gen_random_uuid()` | `UUID()` |
-| 自增主键 | `AUTOINCREMENT` | `SERIAL` | `AUTO_INCREMENT` |
-| 时间戳 | `datetime('now')` | `now()` | `NOW()` |
+| 日期类型 | `datetime` | `timestamp` | `datetime` |
+| 时间默认值 | `CURRENT_TIMESTAMP` | `now()` | `now()` |
+| boolean 默认值 | `0 / 1` | `false / true` | `0 / 1` |
+| 约束名作用域 | 表级 | schema 级 | schema 级 |
 | JSON 类型 | 支持 | 支持 | 支持 |
 
-建议为不同数据库编写独立的迁移文件，或在迁移中检测数据库类型动态生成 SQL。
+**本项目采用"单迁移文件 + 驱动分支"策略**（对齐 TypeORM 官方建议"在迁移中检测数据库类型动态生成 SQL"）：
+
+1. 迁移文件以 SQLite 语义生成（TypeORM 生成器的默认形态：`datetime`、`temporary_*` 表重建流程）。
+2. `scripts/fix-migrations.mjs` 将含跨库差异的语句改写为按 `queryRunner.dataSource.options.type` 分叉的双分支：
+   - `datetime` 列类型 → 其余引擎使用 `timestamp`；
+   - boolean 默认值 `0/1` → 其余引擎使用 `false/true`；
+   - `CURRENT_TIMESTAMP` 默认值 → 其余引擎使用 `now()`（PostgreSQL 驱动将 `CURRENT_TIMESTAMP` 归一化为 `now()` 比较，库列需存 `now()` 才可维持幂等）；
+   - temporary 重建表的 UNIQUE 约束加 `UQ_TMP_` 前缀（PostgreSQL 约束名为 schema 级作用域，避免与原表同名冲突）。
+3. 该脚本幂等，可在每次 `migration:generate` 后重复执行；`migration:run` 双引擎验证通过后，`migration:generate` 均应输出 "No changes"（幂等性保证）。
+4. SQLite 的 `temporary_*` 表重建流程（CREATE/INSERT/DROP/RENAME）为 ANSI SQL，PostgreSQL 可直接执行，无需单独处理。
+
+> 注意：MySQL 的日期类型与 boolean 默认值语义与 SQLite 相同（`datetime` / `0|1`），但约束名作用域为 schema 级（与 PostgreSQL 相同）；若需启用 MySQL 引擎，请调整 `scripts/fix-migrations.mjs` 的分支条件或使用独立迁移文件。
+
+### 4.5 开发数据库与迁移
+
+- 新环境（或空库）：`pnpm typeorm migration:run -d server/database/data-source.ts`，或直接启动 dev（`migrationsRun` 默认自动执行）。
+- **已有旧开发库**（Phase 1 synchronize 模式创建、无 `migrations` 表）：新语义下 dev 启动会因建表冲突失败，需二选一：
+  1. 删除旧库后重建（无业务数据时推荐）：`Remove-Item .data/rss-impact.db` 后重新启动。
+  2. 保留数据：先手工执行 `migration:run` 前的基线化（将现有 schema 与实体对齐后再标记迁移），或导出数据后重建。
+- `DB_SYNCHRONIZE=true` 仅作调试兜底，开启后 `migration:generate` 会因 schema 已同步而失去 diff 能力，请勿与迁移流程混用。
 
 ## 5. 索引设计与性能考虑
 
@@ -1067,31 +1110,36 @@ DB_NAME=rss_impact
 
 # 调试配置
 DB_LOGGING=false
+
+# 迁移/同步控制
+DB_SYNCHRONIZE=false       # 显式开启 TypeORM synchronize（仅调试兜底）
+DB_MIGRATIONS_RUN=false    # 显式开启启动时自动迁移（开发环境默认开启）
 ```
 
 ## 8. 开发命令
 
 ```bash
-# 生成迁移
-pnpm typeorm migration:generate -d server/database/index.ts server/migrations/MigrationName
+# 生成迁移（生成后执行 scripts/fix-migrations.mjs 修正为双引擎兼容）
+pnpm typeorm migration:generate -d server/database/data-source.ts server/migrations/MigrationName
+node ./scripts/fix-migrations.mjs
 
 # 运行迁移
-pnpm typeorm migration:run -d server/database/index.ts
+pnpm typeorm migration:run -d server/database/data-source.ts
 
 # 回滚迁移
-pnpm typeorm migration:revert -d server/database/index.ts
+pnpm typeorm migration:revert -d server/database/data-source.ts
 
 # 显示迁移状态
-pnpm typeorm migration:show -d server/database/index.ts
+pnpm typeorm migration:show -d server/database/data-source.ts
 
-# 同步 Schema（仅开发环境）
-pnpm typeorm schema:sync -d server/database/index.ts
+# 同步 Schema（仅显式设置 DB_SYNCHRONIZE=true 时生效）
+pnpm typeorm schema:sync -d server/database/data-source.ts
 ```
 
 ## 9. 后续规划
 
-- [ ] Phase 2: 实现 RSS 相关实体（Category、Feed、Article、ProxyConfig），见 [迁移方案](./migration.md)。
-- [ ] Phase 2: 实现文章去重（GUID 唯一索引）与内容存储优化。
+- [x] Phase 2: 实现 RSS 相关实体（Category、Feed、Article、ProxyConfig），见 [迁移方案](./migration.md)。
+- [ ] Phase 2: 实现文章去重（GUID 索引防重复入库）与内容存储优化（采集阶段）。
 - [ ] Phase 3: 实现 CustomQuery 实体及多对多关联。
 - [ ] Phase 4: 实现 Hook 相关实体（Hook、HookLog）及多对多关联。
 - [ ] Phase 5: 实现 Resource、DailyCount 实体与数据归档策略。

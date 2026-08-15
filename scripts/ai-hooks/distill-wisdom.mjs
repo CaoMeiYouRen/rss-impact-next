@@ -19,7 +19,7 @@
  *   --dry-run     : 仅分析不写文件
  */
 
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 

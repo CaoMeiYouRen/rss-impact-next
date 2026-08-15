@@ -15,9 +15,9 @@ export default defineEventHandler(async (event) => {
         if (token !== expectedToken) {
             // 记录未授权访问尝试
             const clientIp = getHeader(event, 'x-forwarded-for')
-                || getHeader(event, 'x-real-ip')
-                || event.node?.req?.socket?.remoteAddress
-                || 'unknown'
+                ?? getHeader(event, 'x-real-ip')
+                ?? event.node?.req?.socket?.remoteAddress
+                ?? 'unknown'
             logger.warn(`Unauthorized health check access attempt from IP: ${clientIp}`)
             throw createError({
                 statusCode: 401,
