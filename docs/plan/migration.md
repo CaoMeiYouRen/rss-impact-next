@@ -106,6 +106,8 @@
 
 ## 5. 数据模型映射
 
+> 完整字段定义、雪花 ID 策略与迁移步骤见 [数据库设计文档](../design/database.md)。
+
 | 旧版实体 | 新版实体 | 阶段 | 说明 |
 |----------|----------|------|------|
 | User | `User` | Phase 1 | 已迁移，含角色字段 |
@@ -113,14 +115,18 @@
 | Account（OAuth） | `Account` | Phase 1 | 已迁移，预留给 OIDC |
 | Category | `Category` | Phase 2 | 规划中 |
 | Feed | `Feed` | Phase 2 | 规划中，含 cron、全文抓取开关 |
-| Article | `Article` | Phase 2 | 规划中，含 GUID 唯一索引 |
-| ArticleRead / ArticleStar | `article_reads` / `article_stars` | Phase 3 | 规划中 |
-| Hook | `Hook` | Phase 4 | 规划中，type + config JSON |
-| WebhookLog | Hook 执行日志实体 | Phase 4 | 规划中 |
-| CustomQuery | `CustomQuery` | Phase 3 | 规划中 |
+| Article | `Article` | Phase 2 | 规划中，含 GUID 索引 |
 | ProxyConfig | `ProxyConfig` | Phase 2 | 规划中 |
+| ArticleRead / ArticleStar | `Article.isRead` 字段 | Phase 3 | 规划中，简化为字段 |
+| CustomQuery | `CustomQuery` | Phase 3 | 规划中 |
+| Hook | `Hook` | Phase 4 | 规划中，type + config JSON |
+| WebhookLog | `HookLog` | Phase 4 | 规划中，更名并新增 retryCount |
 | Resource | `Resource` | Phase 5 | 规划中 |
 | DailyCount | `DailyCount` | Phase 5 | 规划中 |
+| `feed_hooks` | `feed_hooks` | Phase 4 | 连接表，建议显式指定 `@JoinTable({ name })` 保持与旧版一致 |
+| `feed_custom_queries` | `feed_custom_queries` | Phase 3 | 连接表 |
+| `category_custom_queries` | `category_custom_queries` | Phase 3 | 连接表 |
+| `webhook_log_articles` | `hook_log_articles` | Phase 4 | 连接表 |
 
 ## 6. 页面路由映射
 
@@ -148,7 +154,7 @@
 
 1. **Hook 配置兼容**：旧版 6 类 Hook 的 `config` JSON 结构需在新版保持可解析，避免用户配置丢失。
 2. **自定义查询语法**：旧版自定义查询的查询条件 DSL 需在新版文档化并保持兼容。
-3. **数据库迁移**：从旧版 SQLite/MySQL 数据迁移到新版时，主键策略（自增 → Snowflake）需提供转换脚本。
+3. **数据库迁移**：从旧版 SQLite/MySQL 数据迁移到新版时，主键策略（自增 → 雪花 ID）需提供转换脚本，详见 [数据库设计文档](../design/database.md#10-旧版数据迁移)。
 4. **OIDC 兼容**：第三方登录涉及 OIDC 流程，参考旧版 `docs/oidc-compatibility.md` 的兼容性经验。
 5. **OPML 兼容**：导出格式需对齐 OPML 1.0/2.0，多级分类嵌套结构保持一致。
 

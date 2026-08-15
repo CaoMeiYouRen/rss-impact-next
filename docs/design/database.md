@@ -132,529 +132,677 @@ export async function closeDatabase() {
 
 ### 3.1 实体关系图
 
+> 实体均为单数表名（`SnakeCaseNamingStrategy` 生成），主键统一使用雪花 ID（`varchar` 字符串）。
+
 ```mermaid
 erDiagram
-    users ||--o{ sessions : "拥有"
-    users ||--o{ accounts : "关联"
-    users ||--o{ feeds : "订阅"
-    users ||--o{ categories : "组织"
-    users ||--o{ articles : "阅读"
-    users ||--o{ hooks : "配置"
-    users ||--o{ hook_executions : "触发"
+    user ||--o{ session : "拥有"
+    user ||--o{ account : "关联"
+    user ||--o{ feed : "订阅"
+    user ||--o{ category : "组织"
+    user ||--o{ article : "阅读"
+    user ||--o{ hook : "配置"
+    user ||--o{ hook_log : "触发"
+    user ||--o{ proxy_config : "配置"
+    user ||--o{ custom_query : "配置"
+    user ||--o{ resource : "下载"
+    user ||--o{ daily_count : "统计"
 
-    categories ||--o{ feeds : "包含"
-    feeds ||--o{ articles : "产生"
+    category ||--o{ feed : "包含"
+    feed ||--o{ article : "产生"
+    feed ||--o{ hook_log : "记录"
+    hook ||--o{ hook_log : "执行"
 
-    sessions }o--|| users : "属于"
-    accounts }o--|| users : "属于"
-    feeds }o--|| users : "属于"
-    feeds }o--|| categories : "归类于"
-    articles }o--|| feeds : "来自"
-    articles }o--|| users : "被阅读"
-    hooks }o--|| users : "属于"
-    hook_executions }o--|| hooks : "执行"
-    hook_executions }o--|| articles : "关联"
+    feed }o--|| proxy_config : "使用"
+    hook }o--|| proxy_config : "使用"
+
+    feed }o--o{ hook : "触发"
+    feed }o--o{ custom_query : "关联"
+    category }o--o{ custom_query : "关联"
+    hook_log }o--o{ article : "关联"
 ```
 
 ### 3.2 基础实体定义
 
-#### 3.2.1 用户表 (users)
+> 说明：以下实体为已实现代码（`server/entities/*`），所有实体继承 `BaseEntity`（雪花 ID 主键 + 审计字段），数据库字段名由 `SnakeCaseNamingStrategy` 自动转为 `snake_case`。
+
+#### 3.2.1 基础实体 (BaseEntity)
+
+```typescript
+// server/entities/base-entity.ts
+import 'reflect-metadata'
+import { PrimaryColumn, CreateDateColumn, UpdateDateColumn, BeforeInsert } from 'typeorm'
+import { snowflake } from '../utils/snowflake'
+
+/**
+ * 基础实体类
+ * 实体类字段均采用小驼峰风格，数据库字段保留下划线风格。
+ */
+export abstract class BaseEntity {
+
+    @PrimaryColumn('varchar', { length: 255 })
+    id: string
+
+    @CreateDateColumn({ type: 'datetime', name: 'created_at' })
+    createdAt: Date
+
+    @UpdateDateColumn({ type: 'datetime', name: 'updated_at' })
+    updatedAt: Date
+
+    @BeforeInsert()
+    private setId() {
+        if (!this.id) {
+            this.id = snowflake.generateId()
+        }
+    }
+}
+```
+
+#### 3.2.2 用户表 (user)
 
 ```typescript
 // server/entities/user.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-  OneToMany,
-} from 'typeorm'
-import { CustomColumn } from '~/server/decorators/custom-column'
-import { Session } from './session.entity'
-import { Account } from './account.entity'
-
 export enum UserRole {
-  ADMIN = 'admin',
-  USER = 'user',
+    ADMIN = 'admin',
+    USER = 'user',
 }
 
-@Entity('users')
-export class User {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+@Entity('user')
+export class User extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255, unique: true })
+    email: string
 
-  @CustomColumn({ type: 'varchar', length: 255, unique: true })
-  email: string
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    password?: string | null
 
-  @CustomColumn({ type: 'varchar', length: 255 })
-  password_hash: string
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    name: string | null
 
-  @CustomColumn({ type: 'varchar', length: 100, nullable: true })
-  name: string | null
+    @CustomColumn({ type: 'varchar', length: 255, default: UserRole.USER })
+    role: UserRole
 
-  @CustomColumn({
-    type: 'enum',
-    enum: UserRole,
-    default: UserRole.USER,
-  })
-  role: UserRole
+    @CustomColumn({ type: 'boolean', name: 'email_verified', default: false })
+    emailVerified: boolean
 
-  @CustomColumn({ type: 'boolean', default: true })
-  is_active: boolean
+    @CustomColumn({ type: 'text', nullable: true })
+    image?: string | null
 
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
+    @OneToMany('Session', 'user')
+    sessions?: Session[]
 
-  @UpdateDateColumn({ type: 'timestamp' })
-  updated_at: Date
-
-  // 关系
-  @OneToMany(() => Session, (session) => session.user)
-  sessions: Session[]
-
-  @OneToMany(() => Account, (account) => account.user)
-  accounts: Account[]
+    @OneToMany('Account', 'user')
+    accounts?: Account[]
 }
 ```
 
-#### 3.2.2 会话表 (sessions)
+> 与旧版 `User` 的差异：旧版 `username` + `roles[]`（多角色）+ `accessToken` + `auth0Id`，新版以 `email` 为主登录名、`role` 为单角色。旧版 `username` 迁移到 `name`，`roles` 取最高权限角色迁移到 `role`，`accessToken` 与 `auth0Id` 迁移到 `account` 表。
+
+#### 3.2.3 会话表 (session)
 
 ```typescript
 // server/entities/session.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm'
-import { CustomColumn } from '~/server/decorators/custom-column'
-import { User } from './user.entity'
+@Entity('session')
+@Index('idx_session_user_id', ['userId'])
+export class Session extends BaseEntity {
+    @CustomColumn({ type: 'datetime', name: 'expires_at' })
+    expiresAt: Date
 
-@Entity('sessions')
-export class Session {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+    @CustomColumn({ type: 'varchar', length: 255, unique: true })
+    token: string
 
-  @CustomColumn({ type: 'varchar', length: 32, index: true })
-  user_id: string
+    @CustomColumn({ type: 'varchar', length: 255, name: 'ip_address', nullable: true })
+    ipAddress?: string | null
 
-  @CustomColumn({ type: 'varchar', length: 255, unique: true })
-  token: string
+    @CustomColumn({ type: 'text', name: 'user_agent', nullable: true })
+    userAgent?: string | null
 
-  @CustomColumn({ type: 'json', nullable: true })
-  metadata: Record<string, unknown> | null
+    @CustomColumn({ type: 'varchar', length: 255, name: 'user_id' })
+    userId: string
 
-  @CustomColumn({ type: 'timestamp', index: true })
-  expires_at: Date
-
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
-
-  // 关系
-  @ManyToOne(() => User, (user) => user.sessions, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User
+    @ManyToOne('User', 'sessions', { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'user_id' })
+    user?: User
 }
 ```
 
-#### 3.2.3 账户表 (accounts)
+#### 3.2.4 账户表 (account)
 
 ```typescript
 // server/entities/account.entity.ts
-import {
-  Entity,
-  PrimaryColumn,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm'
-import { CustomColumn } from '~/server/decorators/custom-column'
-import { User } from './user.entity'
-
 export enum AccountProvider {
-  GOOGLE = 'google',
-  GITHUB = 'github',
-  EMAIL = 'email',
+    GOOGLE = 'google',
+    GITHUB = 'github',
+    EMAIL = 'email',
 }
 
-@Entity('accounts')
-export class Account {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+@Entity('account')
+@Index('idx_account_user_id', ['userId'])
+export class Account extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255, name: 'account_id' })
+    accountId: string
 
-  @CustomColumn({ type: 'varchar', length: 32, index: true })
-  user_id: string
+    @CustomColumn({ type: 'varchar', length: 255, name: 'provider_id' })
+    providerId: string
 
-  @CustomColumn({
-    type: 'enum',
-    enum: AccountProvider,
-    index: true,
-  })
-  provider: AccountProvider
+    @CustomColumn({ type: 'varchar', length: 255, name: 'user_id' })
+    userId: string
 
-  @CustomColumn({ type: 'varchar', length: 255 })
-  provider_id: string
+    @CustomColumn({ type: 'text', name: 'access_token', nullable: true })
+    accessToken?: string | null
 
-  @CustomColumn({ type: 'json', nullable: true })
-  profile_data: Record<string, unknown> | null
+    @CustomColumn({ type: 'text', name: 'refresh_token', nullable: true })
+    refreshToken?: string | null
 
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
+    @CustomColumn({ type: 'text', name: 'id_token', nullable: true })
+    idToken?: string | null
 
-  // 关系
-  @ManyToOne(() => User, (user) => user.accounts, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User
+    @CustomColumn({ type: 'datetime', name: 'access_token_expires_at', nullable: true })
+    accessTokenExpiresAt?: Date | null
+
+    @CustomColumn({ type: 'datetime', name: 'refresh_token_expires_at', nullable: true })
+    refreshTokenExpiresAt?: Date | null
+
+    @CustomColumn({ type: 'text', nullable: true })
+    scope?: string | null
+
+    @CustomColumn({ type: 'text', nullable: true })
+    password?: string | null
+
+    @ManyToOne('User', 'accounts', { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'user_id' })
+    user?: User
 }
 ```
 
-### 3.3 RSS 相关实体（规划中）
+> 说明：`account` 表兼容 Better-Auth 的 OAuth 账户模型，旧版 `user.auth0Id` 可迁移为一条 `providerId = 'auth0'` 的记录。
 
-以下实体为后续阶段设计，当前仅供参考：
+### 3.3 RSS 相关实体
 
-#### 3.3.1 分类表 (categories)
+> 说明：以下实体为 Phase 2 规划实现，字段对齐旧版 `rss-impact-server/src/db/models/*`，主键统一使用雪花 ID（`BaseEntity`），外键使用雪花 ID 字符串。
+
+#### 3.3.1 分类表 (category)
 
 ```typescript
-// server/entities/category.entity.ts (规划中)
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  OneToMany,
-} from 'typeorm'
-import { User } from './user.entity'
-import { Feed } from './feed.entity'
+// server/entities/category.entity.ts (Phase 2 规划)
+import { Entity, Index, OneToMany } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+import type { Feed } from './feed.entity'
 
-@Entity('categories')
-export class Category {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+@Entity('category')
+@Index('idx_category_user_id', ['userId'])
+export class Category extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
 
-  @Column({ type: 'varchar', length: 32 })
-  user_id: string
+    @CustomColumn({ type: 'varchar', length: 256, index: true })
+    name: string
 
-  @Column({ type: 'varchar', length: 255 })
-  name: string
+    @CustomColumn({ type: 'text', nullable: true })
+    description?: string | null
 
-  @Column({ type: 'varchar', length: 20, default: 'default' })
-  color: string
-
-  @Column({ type: 'integer', default: 0 })
-  sort_order: number
-
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
-
-  @UpdateDateColumn({ type: 'timestamp' })
-  updated_at: Date
-
-  // 关系
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User
-
-  @OneToMany(() => Feed, (feed) => feed.category)
-  feeds: Feed[]
+    @OneToMany('Feed', 'category')
+    feeds?: Feed[]
 }
 ```
 
-#### 3.3.2 订阅源表 (feeds)
+> 对齐旧版 `Category`：`name`（索引）、`description`。删除旧版与 CustomQuery 的多对多关系（Phase 3 按需补充）。
+
+#### 3.3.2 订阅源表 (feed)
 
 ```typescript
-// server/entities/feed.entity.ts (规划中)
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  OneToMany,
-} from 'typeorm'
-import { User } from './user.entity'
-import { Category } from './category.entity'
-import { Article } from './article.entity'
+// server/entities/feed.entity.ts (Phase 2 规划)
+import { Entity, Index, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+import type { Category } from './category.entity'
+import type { ProxyConfig } from './proxy-config.entity'
+import type { Hook } from './hook.entity'
 
-@Entity('feeds')
-export class Feed {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+@Entity('feed')
+@Index('idx_feed_user_id', ['userId'])
+export class Feed extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
 
-  @Column({ type: 'varchar', length: 32 })
-  user_id: string
+    @CustomColumn({ type: 'varchar', length: 2048, index: true })
+    url: string
 
-  @Column({ type: 'varchar', length: 32, nullable: true })
-  category_id: string | null
+    @CustomColumn({ type: 'varchar', length: 256, index: true })
+    title: string
 
-  @Column({ type: 'varchar', length: 255 })
-  title: string
+    @CustomColumn({ type: 'text', nullable: true })
+    description?: string | null
 
-  @Column({ type: 'varchar', length: 2048 })
-  url: string
+    @CustomColumn({ type: 'varchar', length: 2048, nullable: true })
+    imageUrl?: string | null
 
-  @Column({ type: 'varchar', length: 2048, nullable: true })
-  link: string | null
+    @CustomColumn({ type: 'varchar', length: 256, default: 'EVERY_10_MINUTES' })
+    cron: string
 
-  @Column({ type: 'text', nullable: true })
-  description: string | null
+    @CustomColumn({ type: 'boolean', default: true })
+    isEnabled: boolean
 
-  @Column({ type: 'varchar', length: 2048, nullable: true })
-  image_url: string | null
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    categoryId?: string | null
 
-  @Column({ type: 'boolean', default: true })
-  is_active: boolean
+    @CustomColumn({ type: 'boolean', default: false })
+    isFullText: boolean
 
-  @Column({ type: 'timestamp', nullable: true })
-  last_fetched_at: Date | null
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    proxyConfigId?: string | null
 
-  @Column({ type: 'timestamp', nullable: true })
-  last_error_at: Date | null
+    @CustomColumn({ type: 'integer', default: 0 })
+    maxRetries?: number
 
-  @Column({ type: 'text', nullable: true })
-  last_error_message: string | null
+    @CustomColumn({ type: 'datetime', nullable: true })
+    lastFetchedAt?: Date | null
 
-  @Column({ type: 'integer', default: 0 })
-  fetch_count: number
+    @CustomColumn({ type: 'datetime', nullable: true })
+    lastErrorAt?: Date | null
 
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
+    @CustomColumn({ type: 'text', nullable: true })
+    lastErrorMessage?: string | null
 
-  @UpdateDateColumn({ type: 'timestamp' })
-  updated_at: Date
+    @ManyToOne('Category', 'feeds', { onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'category_id' })
+    category?: Category | null
 
-  // 关系
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User
+    @ManyToOne('ProxyConfig', 'feeds', { onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'proxy_config_id' })
+    proxyConfig?: ProxyConfig | null
 
-  @ManyToOne(() => Category, (category) => category.feeds, { onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'category_id' })
-  category: Category | null
-
-  @OneToMany(() => Article, (article) => article.feed)
-  articles: Article[]
+    @ManyToMany('Hook', 'feeds')
+    @JoinTable()
+    hooks?: Hook[]
 }
 ```
 
-#### 3.3.3 文章表 (articles)
+> 对齐旧版 `Feed`：`url`、`title`、`description`、`imageUrl`、`cron`、`isEnabled`、`categoryId`、`isFullText`、`proxyConfigId`、`maxRetries`。新增 `lastFetchedAt` / `lastErrorAt` / `lastErrorMessage` 用于采集状态追踪。`hooks` 多对多连接表名由 SnakeCaseNamingStrategy 自动生成，实现时可显式指定 `@JoinTable({ name: 'feed_hooks' })` 保持与旧版一致。
+
+#### 3.3.3 文章表 (article)
 
 ```typescript
-// server/entities/article.entity.ts (规划中)
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  ManyToMany,
-  JoinTable,
-  Index,
-} from 'typeorm'
-import { Feed } from './feed.entity'
-import { User } from './user.entity'
+// server/entities/article.entity.ts (Phase 2 规划)
+import { Entity, Index, ManyToOne, JoinColumn } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+import type { Feed } from './feed.entity'
 
-@Entity('articles')
-@Index(['feed_id', 'published_at'])
-@Index(['guid'], { unique: true })
-export class Article {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+@Entity('article')
+@Index('idx_article_feed_pubdate', ['feedId', 'pubDate'])
+@Index('idx_article_guid', ['guid'])
+@Index('idx_article_user_id', ['userId'])
+export class Article extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
 
-  @Column({ type: 'varchar', length: 32 })
-  feed_id: string
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    feedId?: string | null
 
-  @Column({ type: 'varchar', length: 2048 })
-  guid: string
+    @CustomColumn({ type: 'varchar', length: 2048, index: true })
+    guid: string
 
-  @Column({ type: 'varchar', length: 500 })
-  title: string
+    @CustomColumn({ type: 'varchar', length: 2048, nullable: true })
+    link?: string | null
 
-  @Column({ type: 'text' })
-  content: string
+    @CustomColumn({ type: 'varchar', length: 256, nullable: true })
+    title?: string | null
 
-  @Column({ type: 'varchar', length: 2048 })
-  link: string
+    @CustomColumn({ type: 'text', nullable: true })
+    content?: string | null
 
-  @Column({ type: 'varchar', length: 2048, nullable: true })
-  author: string | null
+    @CustomColumn({ type: 'text', nullable: true })
+    contentSnippet?: string | null
 
-  @Column({ type: 'timestamp' })
-  published_at: Date
+    @CustomColumn({ type: 'varchar', length: 1024, nullable: true })
+    summary?: string | null
 
-  @Column({ type: 'json', nullable: true })
-  metadata: Record<string, unknown> | null
+    @CustomColumn({ type: 'text', nullable: true })
+    aiSummary?: string | null
 
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
+    @CustomColumn({ type: 'datetime', nullable: true, index: true })
+    pubDate?: Date | null
 
-  // 关系
-  @ManyToOne(() => Feed, (feed) => feed.articles, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'feed_id' })
-  feed: Feed
+    @CustomColumn({ type: 'varchar', length: 128, nullable: true })
+    author?: string | null
 
-  @ManyToMany(() => User, { onDelete: 'CASCADE' })
-  @JoinTable({
-    name: 'article_reads',
-    joinColumn: { name: 'article_id' },
-    inverseJoinColumn: { name: 'user_id' },
-  })
-  read_by: User[]
+    @CustomColumn({ type: 'json', nullable: true })
+    categories?: string[] | null
 
-  @ManyToMany(() => User, 'article_stars')
-  @JoinTable({
-    name: 'article_stars',
-    joinColumn: { name: 'article_id' },
-    inverseJoinColumn: { name: 'user_id' },
-  })
-  starred_by: User[]
+    @CustomColumn({ type: 'text', nullable: true })
+    enclosureUrl?: string | null
+
+    @CustomColumn({ type: 'varchar', length: 128, nullable: true })
+    enclosureType?: string | null
+
+    @CustomColumn({ type: 'bigint', nullable: true })
+    enclosureLength?: number | null
+
+    @CustomColumn({ type: 'boolean', default: false })
+    isRead?: boolean
+
+    @ManyToOne('Feed', 'articles', { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'feed_id' })
+    feed?: Feed | null
 }
 ```
 
-### 3.4 Hook 相关实体（规划中）
+> 对齐旧版 `Article`：`guid`（去重）、`link`、`title`、`content`、`contentSnippet`、`summary`、`aiSummary`、`pubDate`、`author`、`categories`、`enclosureUrl`、`enclosureType`、`enclosureLength`。新增 `isRead` 标记已读（旧版通过独立已读表实现，新版简化为字段 + 用户隔离）。`enclosureLengthFormat` 为派生字段不入库。
+
+### 3.4 Hook 相关实体
+
+> 说明：Phase 4 规划实现，字段对齐旧版 `hook.entity.ts`、`webhook-log.entity.ts`，新增执行日志实体。
+
+#### 3.4.1 Hook 表 (hook)
 
 ```typescript
-// server/entities/hook.entity.ts (规划中)
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  OneToMany,
-} from 'typeorm'
-import { User } from './user.entity'
-import { HookExecution } from './hook-execution.entity'
+// server/entities/hook.entity.ts (Phase 4 规划)
+import { Entity, Index, ManyToOne, JoinColumn, ManyToMany, JoinTable } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+import type { Feed } from './feed.entity'
+import type { ProxyConfig } from './proxy-config.entity'
 
-export enum HookTriggerType {
-  ARTICLE_NEW = 'article_new',
-  ARTICLE_KEYWORD = 'article_keyword',
-  SCHEDULE = 'schedule',
+export enum HookType {
+    NOTIFICATION = 'notification',
+    WEBHOOK = 'webhook',
+    DOWNLOAD = 'download',
+    BIT_TORRENT = 'bitTorrent',
+    AI_SUMMARY = 'aiSummary',
+    REGULAR = 'regular',
 }
 
-export enum HookActionType {
-  WEBHOOK = 'webhook',
-  NOTIFICATION = 'notification',
-  DOWNLOAD = 'download',
-}
+@Entity('hook')
+@Index('idx_hook_user_id', ['userId'])
+export class Hook extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
 
-@Entity('hooks')
-export class Hook {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
+    @CustomColumn({ type: 'varchar', length: 256, index: true })
+    name: string
 
-  @Column({ type: 'varchar', length: 32 })
-  user_id: string
+    @CustomColumn({ type: 'varchar', length: 128 })
+    type: HookType
 
-  @Column({ type: 'varchar', length: 255 })
-  name: string
+    @CustomColumn({ type: 'json', default: '{}' })
+    config: Record<string, unknown>
 
-  @Column({
-    type: 'enum',
-    enum: HookTriggerType,
-  })
-  trigger_type: HookTriggerType
+    @CustomColumn({ type: 'json', default: '{}' })
+    filter: Record<string, unknown>
 
-  @Column({ type: 'json' })
-  trigger_config: Record<string, unknown>
+    @CustomColumn({ type: 'json', default: '{}' })
+    filterout: Record<string, unknown>
 
-  @Column({
-    type: 'enum',
-    enum: HookActionType,
-  })
-  action_type: HookActionType
+    @CustomColumn({ type: 'boolean', default: false })
+    isReversed: boolean
 
-  @Column({ type: 'json' })
-  action_config: Record<string, unknown>
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    proxyConfigId?: string | null
 
-  @Column({ type: 'boolean', default: true })
-  is_active: boolean
+    @ManyToOne('ProxyConfig', 'hooks', { onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'proxy_config_id' })
+    proxyConfig?: ProxyConfig | null
 
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
-
-  @UpdateDateColumn({ type: 'timestamp' })
-  updated_at: Date
-
-  // 关系
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
-  user: User
-
-  @OneToMany(() => HookExecution, (execution) => execution.hook)
-  executions: HookExecution[]
-}
-
-// server/entities/hook-execution.entity.ts (规划中)
-import {
-  Entity,
-  PrimaryColumn,
-  Column,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm'
-import { Hook } from './hook.entity'
-import { Article } from './article.entity'
-
-export enum HookExecutionStatus {
-  PENDING = 'pending',
-  RUNNING = 'running',
-  SUCCESS = 'success',
-  FAILED = 'failed',
-}
-
-@Entity('hook_executions')
-export class HookExecution {
-  @PrimaryColumn({ type: 'varchar', length: 32 })
-  id: string
-
-  @Column({ type: 'varchar', length: 32 })
-  hook_id: string
-
-  @Column({ type: 'varchar', length: 32, nullable: true })
-  article_id: string | null
-
-  @Column({
-    type: 'enum',
-    enum: HookExecutionStatus,
-    default: HookExecutionStatus.PENDING,
-  })
-  status: HookExecutionStatus
-
-  @Column({ type: 'text', nullable: true })
-  error_message: string | null
-
-  @Column({ type: 'json', nullable: true })
-  response_data: Record<string, unknown> | null
-
-  @Column({ type: 'integer', default: 0 })
-  retry_count: number
-
-  @CreateDateColumn({ type: 'timestamp' })
-  created_at: Date
-
-  @Column({ type: 'timestamp', nullable: true })
-  executed_at: Date | null
-
-  // 关系
-  @ManyToOne(() => Hook, (hook) => hook.executions, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'hook_id' })
-  hook: Hook
-
-  @ManyToOne(() => Article, { onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'article_id' })
-  article: Article | null
+    @ManyToMany('Feed', 'hooks')
+    @JoinTable()
+    feeds?: Feed[]
 }
 ```
+
+> 对齐旧版 `Hook`：`name`、`type`（6 类）、`config`（JSON）、`filter`（触发条件）、`filterout`（排除规则）、`isReversed`（反转触发）、`proxyConfigId`、`feeds` 多对多。多对多关系表由旧版 `feed_hooks` 迁移为 `hook_feeds_feeds`（SnakeCaseNamingStrategy 生成）。
+
+#### 3.4.2 Hook 执行日志表 (hook_log)
+
+```typescript
+// server/entities/hook-log.entity.ts (Phase 4 规划)
+import { Entity, Index, ManyToOne, JoinColumn } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+import type { Hook } from './hook.entity'
+import type { Feed } from './feed.entity'
+
+export enum LogType {
+    NOTIFICATION = 'notification',
+    WEBHOOK = 'webhook',
+}
+
+export enum LogStatus {
+    SUCCESS = 'success',
+    FAIL = 'fail',
+    UNKNOWN = 'unknown',
+}
+
+@Entity('hook_log')
+@Index('idx_hook_log_user_id', ['userId'])
+export class HookLog extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
+
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    hookId?: string | null
+
+    @CustomColumn({ type: 'varchar', length: 255, nullable: true })
+    feedId?: string | null
+
+    @CustomColumn({ type: 'varchar', length: 16 })
+    type: LogType
+
+    @CustomColumn({ type: 'varchar', length: 16 })
+    status: LogStatus
+
+    @CustomColumn({ type: 'integer', nullable: true })
+    statusCode?: number | null
+
+    @CustomColumn({ type: 'varchar', length: 128, nullable: true })
+    statusText?: string | null
+
+    @CustomColumn({ type: 'json', nullable: true })
+    data?: unknown
+
+    @CustomColumn({ type: 'json', nullable: true })
+    headers?: Record<string, unknown>
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    retryCount?: number
+
+    @ManyToOne('Hook', 'logs', { onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'hook_id' })
+    hook?: Hook | null
+
+    @ManyToOne('Feed', 'logs', { onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'feed_id' })
+    feed?: Feed | null
+}
+```
+
+> 对齐旧版 `WebhookLog`：`type`（webhook/notification）、`status`（success/fail/unknown）、`statusCode`、`statusText`、`data`、`headers`、`feedId`、`hookId`。新增 `retryCount` 支持重试追踪，文章关联通过 `hook_log_article` 连接表实现。
+
+### 3.5 其他业务实体
+
+> 说明：以下实体对齐旧版 `custom-query.entity.ts`、`proxy-config.entity.ts`、`resource.entiy.ts`、`daily-count.entity.ts`，规划在 Phase 3~5 实现。
+
+#### 3.5.1 代理配置表 (proxy_config)
+
+```typescript
+// server/entities/proxy-config.entity.ts (Phase 2 规划)
+import { Entity, Index } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+
+@Entity('proxy_config')
+@Index('idx_proxy_config_user_id', ['userId'])
+export class ProxyConfig extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
+
+    @CustomColumn({ type: 'varchar', length: 256, index: true })
+    name: string
+
+    @CustomColumn({ type: 'varchar', length: 2048 })
+    url: string
+}
+```
+
+> 对齐旧版 `ProxyConfig`：`name`、`url`（支持 http/https/socks/socks5）。
+
+#### 3.5.2 自定义查询表 (custom_query)
+
+```typescript
+// server/entities/custom-query.entity.ts (Phase 3 规划)
+import { Entity, Index, ManyToMany, JoinTable } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+import type { Category } from './category.entity'
+import type { Feed } from './feed.entity'
+
+export enum CustomQueryScope {
+    ALL = 'all',
+    CATEGORY = 'category',
+    FEED = 'feed',
+}
+
+export enum CustomQueryFormat {
+    RSS_2_0 = 'rss2.0',
+    ATOM = 'atom',
+    JSON = 'json',
+}
+
+@Entity('custom_query')
+@Index('idx_custom_query_user_id', ['userId'])
+export class CustomQuery extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
+
+    @CustomColumn({ type: 'varchar', length: 256 })
+    name: string
+
+    @CustomColumn({ type: 'varchar', length: 32, default: 'all' })
+    scope: CustomQueryScope
+
+    @CustomColumn({ type: 'varchar', length: 32, default: 'rss2.0' })
+    format: CustomQueryFormat
+
+    @CustomColumn({ type: 'boolean', default: false })
+    useAiSummary: boolean
+
+    @CustomColumn({ type: 'boolean', default: false })
+    appendAiSummary: boolean
+
+    @CustomColumn({ type: 'varchar', length: 256, nullable: true, unique: true })
+    key: string | null
+
+    @CustomColumn({ type: 'json', default: '{}' })
+    filter: Record<string, unknown>
+
+    @CustomColumn({ type: 'json', default: '{}' })
+    filterout: Record<string, unknown>
+
+    @ManyToMany('Category', 'customQueries')
+    @JoinTable()
+    categories?: Category[]
+
+    @ManyToMany('Feed', 'customQueries')
+    @JoinTable()
+    feeds?: Feed[]
+}
+```
+
+> 对齐旧版 `CustomQuery`：`name`、`scope`（all/category/feed）、`format`（rss2.0/atom/json）、`useAiSummary`、`appendAiSummary`、`key`（访问令牌）、`filter` / `filterout`（JSON 查询条件）。`categories` / `feeds` 多对多关系通过连接表实现。
+
+#### 3.5.3 资源表 (resource)
+
+```typescript
+// server/entities/resource.entity.ts (Phase 5 规划)
+import { Entity, Index } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+
+export enum ResourceStatus {
+    SUCCESS = 'success',
+    FAIL = 'fail',
+    SKIP = 'skip',
+    UNKNOWN = 'unknown',
+}
+
+@Entity('resource')
+@Index('idx_resource_user_id', ['userId'])
+export class Resource extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 255 })
+    userId: string
+
+    @CustomColumn({ type: 'text' })
+    url: string
+
+    @CustomColumn({ type: 'varchar', length: 1024, nullable: true })
+    name?: string | null
+
+    @CustomColumn({ type: 'varchar', length: 2048, nullable: true })
+    path?: string | null
+
+    @CustomColumn({ type: 'varchar', length: 128, nullable: true })
+    type?: string | null
+
+    @CustomColumn({ type: 'integer', nullable: true })
+    size?: number | null
+
+    @CustomColumn({ type: 'varchar', length: 128, index: true })
+    hash: string
+
+    @CustomColumn({ type: 'varchar', length: 16, default: 'unknown' })
+    status: ResourceStatus
+}
+```
+
+> 对齐旧版 `Resource`：`url`、`name`、`path`、`type`、`size`、`hash`（索引）、`status`（success/fail/skip/unknown）。
+
+#### 3.5.4 日统计表 (daily_count)
+
+```typescript
+// server/entities/daily-count.entity.ts (Phase 5 规划)
+import { Entity, Index } from 'typeorm'
+import { CustomColumn } from '../decorators/custom-column'
+import { BaseEntity } from './base-entity'
+
+@Entity('daily_count')
+@Index('idx_daily_count_date', ['date'])
+export class DailyCount extends BaseEntity {
+    @CustomColumn({ type: 'varchar', length: 16, index: true })
+    date: string
+
+    @CustomColumn({ type: 'datetime', nullable: true, index: true })
+    rawDate?: Date | null
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    articleCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    resourceCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    webhookLogCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    feedCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    categoryCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    hookCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    customQueryCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    proxyConfigCount: number
+
+    @CustomColumn({ type: 'integer', default: 0 })
+    userCount: number
+}
+```
+
+> 对齐旧版 `DailyCount`：按日期统计文章/资源/日志/订阅/分类/Hook/查询/代理/用户数量，是管理员仪表盘的统计基础。
 
 ## 4. 迁移策略与版本管理
 
@@ -914,8 +1062,72 @@ pnpm typeorm schema:sync -d server/config/database.ts
 
 ## 9. 后续规划
 
-- [ ] Phase 2: 添加 RSS 相关实体（Category、Feed、Article）
-- [ ] Phase 2: 实现文章去重与内容存储优化
-- [ ] Phase 4: 添加 Hook 相关实体（Hook、HookExecution）
-- [ ] Phase 5: 考虑全文搜索集成（PostgreSQL FTS 或 Elasticsearch）
-- [ ] Phase 5: 数据分片与归档策略
+- [ ] Phase 2: 实现 RSS 相关实体（Category、Feed、Article、ProxyConfig），见 [迁移方案](./migration.md)。
+- [ ] Phase 2: 实现文章去重（GUID 唯一索引）与内容存储优化。
+- [ ] Phase 3: 实现 CustomQuery 实体及多对多关联。
+- [ ] Phase 4: 实现 Hook 相关实体（Hook、HookLog）及多对多关联。
+- [ ] Phase 5: 实现 Resource、DailyCount 实体与数据归档策略。
+- [ ] Phase 5: 考虑全文搜索集成（PostgreSQL FTS 或 Elasticsearch）。
+
+## 10. 旧版数据迁移
+
+> 本节定义从旧版 `rss-impact-server` 数据库（SQLite/MySQL/Postgres）迁移到新版的策略。旧版实体定义参考 `rss-impact-server/src/db/models/*`。
+
+### 10.1 迁移总览
+
+| 旧版表 | 新版表 | 主键策略 | 迁移方式 |
+|--------|--------|----------|----------|
+| user | `user` | 自增 ID → 雪花 ID | 转换脚本 |
+| category | `category` | 自增 ID → 雪花 ID | 转换脚本 |
+| feed | `feed` | 自增 ID → 雪花 ID | 转换脚本 |
+| article | `article` | 自增 ID → 雪花 ID | 转换脚本 |
+| hook | `hook` | 自增 ID → 雪花 ID | 转换脚本 |
+| webhook_log | `hook_log` | 自增 ID → 雪花 ID | 转换脚本 |
+| custom_query | `custom_query` | 自增 ID → 雪花 ID | 转换脚本 |
+| proxy_config | `proxy_config` | 自增 ID → 雪花 ID | 转换脚本 |
+| resource | `resource` | 自增 ID → 雪花 ID | 转换脚本 |
+| daily_count | `daily_count` | 自增 ID → 雪花 ID | 转换脚本 |
+| session（旧版无独立表） | `session` | 新建 | Better-Auth 会话 |
+| account（旧版 auth0Id 字段） | `account` | 新建 | 从 `user.auth0Id` 拆出 |
+
+### 10.2 字段映射要点
+
+| 旧版字段 | 新版字段 | 调整说明 |
+|----------|----------|----------|
+| `Base.id`（自增 number） | `BaseEntity.id`（雪花 ID string） | 主键生成改为 `snowflake.generateId()` |
+| `AclBase.userId`（bigint） | `*.userId`（varchar） | 外键类型跟随主键 |
+| `User.username` | `User.name` | 以 email 为主登录名 |
+| `User.roles[]` | `User.role` | 多角色简化为单角色，取最高权限 |
+| `User.accessToken` | `Account`（providerId=local） | 或保留为独立字段（待定） |
+| `User.auth0Id` | `Account`（providerId=auth0） | OIDC 绑定关系拆到 account 表 |
+| `Feed.categoryId` | `Feed.categoryId` | 类型 bigint → varchar |
+| `Feed.isFullText` | `Feed.isFullText` | 保持 |
+| `Article.guid` | `Article.guid` | 保持非唯一索引（避免跨用户冲突） |
+| `Hook.config`（simple-json） | `Hook.config`（json） | 类型调整 |
+| `WebhookLog` | `HookLog` | 更名，新增 retryCount |
+
+### 10.3 连接表映射
+
+> 新版多对多关系建议通过 `@JoinTable({ name })` 显式指定表名，保持与旧版一致，避免命名策略生成难以迁移的表名。
+
+| 旧版连接表 | 新版连接表 | 说明 |
+|------------|------------|------|
+| `feed_hooks` | `feed_hooks` | 显式指定表名 |
+| `feed_custom_queries` | `feed_custom_queries` | 显式指定表名 |
+| `category_custom_queries` | `category_custom_queries` | 显式指定表名 |
+| `webhook_log_articles` | `hook_log_articles` | 显式指定表名 |
+
+### 10.4 迁移步骤
+
+1. **导出**：从旧版数据库导出各表数据（SQLite 直接复制 / MySQL、Postgres 使用 `mysqldump`、`pg_dump`）。
+2. **映射**：编写一次性转换脚本（`scripts/migrate/`），完成字段映射、JSON 类型转换（`simple-json` → `json`）。
+3. **ID 重写**：为每行生成雪花 ID，并重写所有外键引用（`category_id`、`feed_id`、`hook_id` 等）。
+4. **导入**：按依赖顺序导入（user → category → proxy_config → feed → article → hook → custom_query → resource → daily_count → hook_log）。
+5. **验证**：对账各表行数与统计字段（参考旧版 `daily_count` 数据）。
+
+### 10.5 迁移脚本约定
+
+- 迁移脚本放 `scripts/migrate/`，使用 `.mjs` 或 `.ts`，导出纯函数便于测试。
+- 脚本只读旧库、写入新库，不修改旧库数据。
+- 支持 `--dry-run` 模式，先输出映射统计再实际写入。
+- 迁移完成后输出审计报告（各表成功/失败/跳过行数）。

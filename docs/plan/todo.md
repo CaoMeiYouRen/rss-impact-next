@@ -6,15 +6,12 @@
 
 ### 1) 数据模型与数据库 (Data Model & Schema)
 
-- [ ] **Category / Feed / Article 实体** (Priority: High)
-  - [ ] 编写 `Category`、`Feed`、`Article` TypeORM 实体，对齐 [迁移方案](./migration.md) 数据模型映射。
-  - [ ] 为 `Article` 建立 GUID 唯一索引与 `feed_id + published_at` 复合索引。
+- [ ] **Category / Feed / Article / ProxyConfig 实体** (Priority: High)
+  - [ ] 按 [数据库设计文档](../design/database.md#33-rss-相关实体) 实现 `Category`、`Feed`、`Article`、`ProxyConfig` TypeORM 实体（雪花 ID 主键，对齐 [迁移方案](./migration.md) 数据模型映射）。
+  - [ ] 为 `Article` 建立 GUID 索引与 `feed_id + pub_date` 复合索引。
   - [ ] 编写初始迁移文件并验证 SQLite/Postgres 双引擎可执行。
-  - [ ] **验收标准**: `pnpm typeorm migration:generate` 与 `pnpm typeorm migration:run` 成功，实体 CRUD 通过测试。
-
-- [ ] **代理配置实体 (ProxyConfig)** (Priority: Medium)
-  - [ ] 编写 `ProxyConfig` 实体，支持 HTTP/HTTPS/SOCKS 类型与用户隔离。
-  - [ ] **验收标准**: 代理配置 CRUD API 通过测试。
+  - [ ] 实现 ProxyConfig CRUD API，支持 HTTP/HTTPS/SOCKS 类型与用户隔离。
+  - [ ] **验收标准**: `pnpm typeorm migration:generate` 与 `pnpm typeorm migration:run` 成功，实体 CRUD 与代理配置 API 通过测试。
 
 ### 2) RSS 采集与解析 (Harvesting & Parsing)
 
