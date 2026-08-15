@@ -113,10 +113,10 @@
 | User | `User` | Phase 1 | 已迁移，含角色字段 |
 | Session | `Session` | Phase 1 | 已迁移 |
 | Account（OAuth） | `Account` | Phase 1 | 已迁移，预留给 OIDC |
-| Category | `Category` | Phase 2 | 规划中 |
-| Feed | `Feed` | Phase 2 | 规划中，含 cron、全文抓取开关 |
-| Article | `Article` | Phase 2 | 规划中，含 GUID 索引 |
-| ProxyConfig | `ProxyConfig` | Phase 2 | 规划中 |
+| Category | `Category` | Phase 2 | 已迁移 |
+| Feed | `Feed` | Phase 2 | 已迁移，含 cron、全文抓取开关 |
+| Article | `Article` | Phase 2 | 已迁移，含 GUID 索引 |
+| ProxyConfig | `ProxyConfig` | Phase 2 | 已迁移 |
 | ArticleRead / ArticleStar | `Article.isRead` 字段 | Phase 3 | 规划中，简化为字段 |
 | CustomQuery | `CustomQuery` | Phase 3 | 规划中 |
 | Hook | `Hook` | Phase 4 | 规划中，type + config JSON |
@@ -162,6 +162,7 @@
 
 - [路线图](./roadmap.md)：阶段划分与里程碑
 - [当前待办](./todo.md)：当前迭代任务
+- [积压待办](./backlog.md)：未进入当前迭代的待办池
 - [待办归档](./todo-archive.md)：历史归档
 - [数据库设计](../design/database.md)：新版数据模型
 - [认证设计](../design/authentication.md)：新版认证架构

@@ -40,7 +40,7 @@
 
 ### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中）
 
-- [ ] 数据模型：建立 `Category` (分类), `Feed` (订阅源), `Article` (文章) 模型。
+- [x] 数据模型：建立 `Category` (分类), `Feed` (订阅源), `Article` (文章) 模型（含 `ProxyConfig`，提交 `9d9ae70`）。
 - [ ] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。
 - [ ] 智能去重：设计基于内容哈希或 GUID 的防重复入库机制。
 - [ ] 内容清理：集成 `DOMPurify` / `jsdom` 进行正文提取与 XSS 过滤。
@@ -97,3 +97,9 @@
 - 旧版 Hook 配置、自定义查询 DSL、OPML 格式等需保持兼容，避免用户数据与配置丢失。
 - 第三方服务（AI、Webhook、BitTorrent、push-all-in-one）稳定性与安全性需要专门治理。
 - 数据模型演进需兼顾 SQLite 与 MySQL/Postgres 的兼容策略。
+
+## 6. 相关文档
+
+- [当前待办](./todo.md)：当前迭代任务
+- [积压待办](./backlog.md)：未进入当前迭代的待办池
+- [待办归档](./todo-archive.md)：历史归档

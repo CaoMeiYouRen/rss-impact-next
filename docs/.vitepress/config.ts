@@ -43,6 +43,7 @@ export default defineConfig({
                     { text: '路线图', link: '/plan/roadmap' },
                     { text: '迁移方案', link: '/plan/migration' },
                     { text: '当前待办', link: '/plan/todo' },
+                    { text: '积压待办', link: '/plan/backlog' },
                     { text: '待办归档', link: '/plan/todo-archive' },
                 ],
             },
