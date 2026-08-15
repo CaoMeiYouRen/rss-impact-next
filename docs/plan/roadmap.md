@@ -14,9 +14,11 @@
 
 ## 2. 当前状态（2026-08）
 
-- 已完成：项目初始化、工程基础设施（统一响应/校验/错误处理）、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架。
-- 进行中：文档与规范体系建设、迁移方案完善。
-- 未开始：RSS 业务模块迁移与核心功能实现。
+- 已完成：Phase 0（基础骨架）、Phase 1（工程基础设施）。
+  - 工程基础设施：统一响应/校验/错误处理、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架、用户/会话/账户实体。
+  - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
+- 进行中：Phase 2（RSS 核心引擎），待办见 [当前待办](./todo.md)。
+- 未开始：Phase 3~6（阅读体验、Hook 引擎、AI 扩展、发布交付）。
 
 ## 3. 阶段规划
 
@@ -26,7 +28,7 @@
 - [x] 配置 ESLint、Vitest、Husky、Commitizen。
 - [x] 建立最小可运行页面与示例 API。
 
-### Phase 1：工程基础设施（进行中）
+### Phase 1：工程基础设施（已完成）
 
 - [x] 环境与配置：实现多环境环境变量校验 (`zod` + `consola`)。
 - [x] 数据库层：引入 TypeORM，配置多数据库适配（SQLite 开发/PostgreSQL 生产/MySql 生产）。
@@ -34,8 +36,9 @@
 - [x] 认证系统：集成 Better-Auth，提供基础 Email/Password 与扩展鉴权能力。
 - [x] UI 与组件：整合 PrimeVue 4，建立基础布局与交互标准。
 - [x] 后台任务骨架：Nitro Tasks + 结构化日志。
+- [x] 工程结构：数据库层集中 `server/database/`、库代码 `lib/`、路由分层 `server/routes/`、`@/` 别名规范。
 
-### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)
+### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中）
 
 - [ ] 数据模型：建立 `Category` (分类), `Feed` (订阅源), `Article` (文章) 模型。
 - [ ] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。
@@ -83,7 +86,7 @@
 
 ## 4. 里程碑定义
 
-- **M1**：完成 Phase 1，形成稳定开发骨架。
+- **M1**：完成 Phase 1，形成稳定开发骨架。（✅ 已达成 2026-08）
 - **M2**：完成 Phase 2~3，具备基础 RSS 可用能力（含自定义查询转 RSS）。
 - **M3**：完成 Phase 4，恢复项目核心竞争力（Hook 自动化，含反转触发与正则替换）。
 - **M4**：完成 Phase 5~6，达到生产可部署标准。

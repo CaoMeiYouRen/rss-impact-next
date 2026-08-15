@@ -18,5 +18,6 @@
 - [x] UI 与组件：PrimeVue 4 + Aura 主题，基础布局与暗黑模式。
 - [x] 后台任务骨架：Nitro Tasks + 结构化日志（`server/tasks/ping.ts`）。
 - [x] 用户 / 会话 / 账户实体（`server/entities/*`）。
+- [x] 工程结构优化（参考 momei）：数据库层集中 `server/database/`、库代码 `lib/`、路由分层 `server/routes/`、测试就近放置、`@/` 路径别名统一。
 
-> 归档说明：Phase 1 为工程基础设施阶段，目标为“可运行 + 可认证 + 可调度”。详细迁移对照见 [迁移方案](./migration.md)。
+> 归档说明：Phase 1 为工程基础设施阶段，目标为"可运行 + 可认证 + 可调度"。详细迁移对照见 [迁移方案](./migration.md)。
