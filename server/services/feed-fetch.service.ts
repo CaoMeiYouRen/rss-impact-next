@@ -36,6 +36,15 @@ const FULL_TEXT_CONCURRENCY = 5
 /** 数据库分批大小（SQLite 参数上限 999，取安全余量） */
 const DB_BATCH_SIZE = 500
 
+/**
+ * 模块级共享 in-flight 注册表（审计 RG-W02 处置：跨实例防重复入库）
+ *
+ * 调度器与 API 路由各自 new FeedFetchService()（每请求/每 tick 新实例），
+ * 锁必须挂在模块级才能跨实例生效：同一订阅源的并发抓取（手动刷新 vs 调度 tick、
+ * 并发刷新、tick 重叠）复用同一 Promise，避免 check-then-insert 重复入库窗口。
+ */
+const inflightRegistry = new Map<string, Promise<FeedFetchResult>>()
+
 export class FeedFetchService {
     private readonly fullTextQueue = new PQueue({ concurrency: FULL_TEXT_CONCURRENCY })
 
@@ -49,12 +58,30 @@ export class FeedFetchService {
     }
 
     /**
-     * 抓取单个订阅源并入库
+     * 抓取单个订阅源并入库（模块级 in-flight 锁）
+     *
+     * 同一订阅源的跨实例并发调用共享同一抓取任务：手动刷新与调度 tick 重叠、
+     * 并发刷新时不会产生重复入库窗口。
      *
      * @param feed 订阅源（内部按需重新加载 proxyConfig 关系，调用方无需预加载）
      * @param options.rss 已解析的 Feed（快速创建订阅时复用，避免重复拉取）
      */
-    async fetchFeed(feed: Feed, options: { rss?: ParsedFeed } = {}): Promise<FeedFetchResult> {
+    fetchFeed(feed: Feed, options: { rss?: ParsedFeed } = {}): Promise<FeedFetchResult> {
+        const existing = inflightRegistry.get(feed.id)
+        if (existing) {
+            return existing
+        }
+        const promise = this.doFetchFeed(feed, options)
+        inflightRegistry.set(feed.id, promise)
+        // 无论成功失败都释放锁（同时避免 finally 链产生未处理拒绝）
+        promise.then(
+            () => inflightRegistry.delete(feed.id),
+            () => inflightRegistry.delete(feed.id),
+        )
+        return promise
+    }
+
+    private async doFetchFeed(feed: Feed, options: { rss?: ParsedFeed } = {}): Promise<FeedFetchResult> {
         const feedId = feed.id
         const feedTitle = feed.title
         const result: FeedFetchResult = { feedId, feedTitle, ok: false, newArticleCount: 0, skippedCount: 0 }
@@ -90,8 +117,11 @@ export class FeedFetchService {
                 parsed = await parseFeed(xml)
             }
 
-            // 元信息兜底：description / imageUrl 为空时从 Feed 元数据补齐
+            // 元信息兜底：title / description / imageUrl 为空时从 Feed 元数据补齐
             const metadataPatch: Partial<Feed> = {}
+            if (!loadedFeed.title && parsed.title) {
+                metadataPatch.title = parsed.title
+            }
             if (!loadedFeed.description && parsed.description) {
                 metadataPatch.description = parsed.description
             }
