@@ -30,6 +30,10 @@ export default defineNuxtConfig({
         experimental: {
             tasks: true,
         },
+        // rss-fetch 每 5 分钟轮询一次，按订阅源 cron 频率筛选到期项（对齐旧版 RssCron）
+        scheduledTasks: {
+            '*/5 * * * *': ['rss-fetch'],
+        },
         esbuild: {
             options: {
                 target: 'esnext',

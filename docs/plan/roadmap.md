@@ -41,13 +41,13 @@
 ### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中）
 
 - [x] 数据模型：建立 `Category` (分类), `Feed` (订阅源), `Article` (文章) 模型（含 `ProxyConfig`，提交 `9d9ae70`）。
-- [ ] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。
-- [ ] 智能去重：设计基于内容哈希或 GUID 的防重复入库机制。
-- [ ] 内容清理：集成 `DOMPurify` / `jsdom` 进行正文提取与 XSS 过滤。
-- [ ] 自动抓取全文：对齐旧版 `isFetchFullText` 能力，无需配置 CSS 查询器。
-- [ ] 抓取频率配置：支持按订阅源配置 cron（5 分钟 ~ 每天，对齐旧版 `RssCron`）。
+- [x] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。
+- [x] 智能去重：设计基于内容哈希或 GUID 的防重复入库机制。
+- [x] 内容清理：集成 `DOMPurify` / `jsdom` 进行正文提取与 XSS 过滤。
+- [x] 自动抓取全文：对齐旧版 `isFetchFullText` 能力，无需配置 CSS 查询器。
+- [x] 抓取频率配置：支持按订阅源配置 cron（5 分钟 ~ 每天，对齐旧版 `RssCron`）。
 - [ ] 代理配置管理：`ProxyConfig` 模块与页面，供抓取与 Hook 复用。
-- [ ] 任务调度：利用 Nitro Tasks 实现高可靠的后台抓取轮询。
+- [x] 任务调度：利用 Nitro Tasks 实现高可靠的后台抓取轮询。
 
 ### Phase 3：阅读与管理交互 (Reader Experience)
 

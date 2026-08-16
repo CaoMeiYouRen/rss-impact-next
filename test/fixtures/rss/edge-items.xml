@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>边界用例订阅源</title>
+    <link>https://example.com</link>
+    <description>覆盖 GUID 优先级与时间校验的边界用例</description>
+    <item>
+      <!-- guid 非 URL（如 freshrss 时间戳），link 为 URL → guid 取 link -->
+      <title>时间戳 guid 文章</title>
+      <link>https://example.com/edge/1</link>
+      <guid>1720000000</guid>
+      <pubDate>Fri, 15 Aug 2026 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <!-- 无 guid，仅 link -->
+      <title>无 guid 文章</title>
+      <link>https://example.com/edge/2</link>
+      <pubDate>Fri, 15 Aug 2026 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <!-- 无 guid 无 link → 内容哈希兜底 -->
+      <title>纯内容文章</title>
+      <description>只有描述没有链接的文章内容</description>
+      <pubDate>Fri, 15 Aug 2026 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <!-- 未来时间（超过当前 5 分钟）→ 归一化为当前时间 -->
+      <title>未来时间文章</title>
+      <link>https://example.com/edge/4</link>
+      <guid>https://example.com/edge/4</guid>
+      <pubDate>Fri, 15 Aug 2999 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <!-- 远古时间（1970 之前）→ pubDate 置空 -->
+      <title>远古时间文章</title>
+      <link>https://example.com/edge/5</link>
+      <guid>https://example.com/edge/5</guid>
+      <pubDate>Fri, 15 Aug 1950 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <!-- torrent 链接且无 enclosure → 自动补充 application/x-bittorrent -->
+      <title>种子文章</title>
+      <link>https://nyaa.example.com/download/1.torrent</link>
+      <guid>https://nyaa.example.com/download/1.torrent</guid>
+      <pubDate>Fri, 15 Aug 2026 08:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

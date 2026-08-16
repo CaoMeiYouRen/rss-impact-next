@@ -1,0 +1,329 @@
+import { readFileSync } from 'node:fs'
+import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import { DataSource } from 'typeorm'
+import { FeedFetchService } from './feed-fetch.service'
+import { FeedSchedulerService } from './feed-scheduler.service'
+import { SnakeCaseNamingStrategy } from '@/server/database/naming-strategy'
+import { Category } from '@/server/entities/category.entity'
+import { Feed } from '@/server/entities/feed.entity'
+import { Article } from '@/server/entities/article.entity'
+import { ProxyConfig } from '@/server/entities/proxy-config.entity'
+
+let ds: DataSource
+let server: Server
+let baseUrl: string
+
+const basicRss = readFileSync(new URL('../../test/fixtures/rss/basic-rss.xml', import.meta.url), 'utf-8')
+const articleHtml = readFileSync(new URL('../../test/fixtures/html/article-page.html', import.meta.url), 'utf-8')
+
+function startServer(): Promise<{ server: Server, baseUrl: string }> {
+    const srv = createServer((req: IncomingMessage, res: ServerResponse) => {
+        const url = req.url ?? ''
+        if (url === '/feed.xml') {
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(basicRss)
+            return
+        }
+        if (url === '/fulltext.xml') {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>全文测试源</title>
+    <link>${baseUrl}</link>
+    <description>全文测试源</description>
+    <item>
+      <title>全文文章</title>
+      <link>${baseUrl}/article/1</link>
+      <guid>${baseUrl}/article/1</guid>
+      <description>短摘要</description>
+    </item>
+  </channel>
+</rss>`
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(xml)
+            return
+        }
+        if (url === '/hash.xml') {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>哈希兜底源</title>
+    <link>${baseUrl}</link>
+    <description>哈希兜底源</description>
+    <item>
+      <title>无标识文章</title>
+      <description>只有描述没有链接的文章内容</description>
+      <pubDate>Fri, 15 Aug 2026 08:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>`
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(xml)
+            return
+        }
+        if (url === '/article/1') {
+            res.writeHead(200, { 'content-type': 'text/html' })
+            res.end(articleHtml)
+            return
+        }
+        if (url === '/broken') {
+            res.writeHead(500, { 'content-type': 'text/plain' })
+            res.end('Internal Server Error')
+            return
+        }
+        res.writeHead(404, { 'content-type': 'text/plain' })
+        res.end('Not Found')
+    })
+    return new Promise((resolve) => {
+        srv.listen(0, '127.0.0.1', () => {
+            const address = srv.address()
+            const port = typeof address === 'object' && address ? address.port : 0
+            resolve({ server: srv, baseUrl: `http://127.0.0.1:${port}` })
+        })
+    })
+}
+
+beforeAll(async () => {
+    ds = new DataSource({
+        type: 'better-sqlite3',
+        database: ':memory:',
+        namingStrategy: new SnakeCaseNamingStrategy(),
+        synchronize: true,
+        entities: [Category, Feed, Article, ProxyConfig],
+    })
+    await ds.initialize()
+    const setup = await startServer()
+    server = setup.server
+    baseUrl = setup.baseUrl
+})
+
+afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve))
+    await ds?.destroy()
+})
+
+describe('FeedFetchService', () => {
+    it('主链路：拉取 → 解析 → 入库 → 更新采集状态', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: `${baseUrl}/feed.xml`,
+            title: '测试源',
+        }))
+
+        const service = new FeedFetchService(ds)
+        const result = await service.fetchFeed(feed)
+
+        expect(result.ok).toBe(true)
+        expect(result.newArticleCount).toBe(2)
+        expect(result.skippedCount).toBe(0)
+
+        // 文章入库且字段正确
+        const articles = await articleRepo.find()
+        expect(articles).toHaveLength(2)
+        const first = articles.find((a) => a.guid === 'https://example.com/posts/1')
+        expect(first?.userId).toBe('user-1')
+        expect(first?.feedId).toBe(feed.id)
+        expect(first?.title).toBe('第一篇文章')
+        expect(first?.content).toBe('<p>这是正文内容 <b>加粗</b></p>')
+        expect(first?.enclosureUrl).toBe('https://example.com/files/1.torrent')
+
+        // 采集状态更新
+        const updated = await feedRepo.findOneBy({ id: feed.id })
+        expect(updated?.lastFetchedAt).toBeInstanceOf(Date)
+        expect(updated?.description).toBe('用于单元测试的示例订阅源')
+        expect(updated?.imageUrl).toBe('https://example.com/logo.png')
+    })
+
+    it('GUID 去重：重复抓取不重复入库', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-2',
+            url: `${baseUrl}/feed.xml`,
+            title: '去重源',
+        }))
+
+        const service = new FeedFetchService(ds)
+        const first = await service.fetchFeed(feed)
+        expect(first.newArticleCount).toBe(2)
+
+        const second = await service.fetchFeed(feed)
+        expect(second.ok).toBe(true)
+        expect(second.newArticleCount).toBe(0)
+        expect(second.skippedCount).toBe(2)
+
+        const count = await articleRepo.count({ where: { userId: 'user-2' } })
+        expect(count).toBe(2)
+    })
+
+    it('失败链路：记录 lastErrorAt / lastErrorMessage', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: `${baseUrl}/broken`,
+            title: '坏源',
+        }))
+
+        const service = new FeedFetchService(ds)
+        const result = await service.fetchFeed(feed)
+
+        expect(result.ok).toBe(false)
+        expect(result.error).toContain('500')
+
+        const updated = await feedRepo.findOneBy({ id: feed.id })
+        expect(updated?.lastErrorAt).toBeInstanceOf(Date)
+        expect(updated?.lastErrorMessage).toContain('500')
+    })
+
+    it('全文抓取：isFullText=true 时用抓取正文填充 content', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: `${baseUrl}/fulltext.xml`,
+            title: '全文源',
+            isFullText: true,
+        }))
+
+        const service = new FeedFetchService(ds)
+        const result = await service.fetchFeed(feed)
+        expect(result.ok).toBe(true)
+        expect(result.newArticleCount).toBe(1)
+
+        const article = await articleRepo.findOneBy({ feedId: feed.id })
+        expect(article?.content).toContain('第一段正文内容')
+        expect(article?.content).not.toContain('<script')
+        // 全文中的 meta 信息兜底
+        expect(article?.author).toBe('全文作者')
+        expect(article?.summary).toBe('全文摘要描述')
+        expect(article?.contentSnippet).toContain('第一段正文内容')
+    })
+
+    it('全文抓取失败时保留原文并继续入库', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        // item link 指向本地 404 页面；直接传入已解析 RSS，避免依赖 feed.url 可访问
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>失败源</title><link>${baseUrl}</link><description>失败源</description>
+<item><title>抓不到全文</title><link>${baseUrl}/missing-page</link><guid>${baseUrl}/missing-page</guid><description>原文内容</description></item>
+</channel></rss>`
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: 'https://unused.invalid/feed.xml',
+            title: '全文失败源',
+            isFullText: true,
+        }))
+
+        const { parseFeed } = await import('@/lib/rss/parser')
+        const parsed = await parseFeed(xml)
+        const service = new FeedFetchService(ds)
+        const result = await service.fetchFeed(feed, { rss: parsed })
+        expect(result.ok).toBe(true)
+
+        const article = await articleRepo.findOneBy({ feedId: feed.id })
+        expect(article?.content).toBe('原文内容')
+    })
+
+    it('内容哈希兜底：无 URL 标识的文章重复抓取不重复入库', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-3',
+            url: `${baseUrl}/hash.xml`,
+            title: '哈希源',
+        }))
+
+        const service = new FeedFetchService(ds)
+        const first = await service.fetchFeed(feed)
+        expect(first.newArticleCount).toBe(1)
+        const article = await articleRepo.findOneBy({ feedId: feed.id })
+        expect(article?.guid).toMatch(/^hash:/)
+
+        const second = await service.fetchFeed(feed)
+        expect(second.newArticleCount).toBe(0)
+        expect(second.skippedCount).toBe(1)
+        expect(await articleRepo.count({ where: { feedId: feed.id } })).toBe(1)
+    })
+})
+
+describe('FeedSchedulerService', () => {
+    let schedulerDs: DataSource
+
+    beforeAll(async () => {
+        // 独立内存库，避免与 FeedFetchService 测试的数据互相污染
+        schedulerDs = new DataSource({
+            type: 'better-sqlite3',
+            database: ':memory:',
+            namingStrategy: new SnakeCaseNamingStrategy(),
+            synchronize: true,
+            entities: [Category, Feed, Article, ProxyConfig],
+        })
+        await schedulerDs.initialize()
+    })
+
+    afterAll(async () => {
+        await schedulerDs?.destroy()
+    })
+
+    it('isDue：未抓取到期、刚抓取未到期、超间隔到期、禁用不到期', () => {
+        const scheduler = new FeedSchedulerService({ dataSource: schedulerDs })
+        const now = new Date('2026-08-16T12:00:00.000Z')
+        const base = { isEnabled: true, cron: 'EVERY_10_MINUTES', lastFetchedAt: null as Date | null }
+
+        expect(scheduler.isDue({ ...base, lastFetchedAt: null }, now)).toBe(true)
+        expect(scheduler.isDue({ ...base, lastFetchedAt: new Date('2026-08-16T11:55:00.000Z') }, now)).toBe(false)
+        expect(scheduler.isDue({ ...base, lastFetchedAt: new Date('2026-08-16T11:40:00.000Z') }, now)).toBe(true)
+        expect(scheduler.isDue({ ...base, isEnabled: false, lastFetchedAt: null }, now)).toBe(false)
+    })
+
+    it('fetchAllDue：仅抓取到期订阅源并汇总统计', async () => {
+        const feedRepo = schedulerDs.getRepository(Feed)
+        const articleRepo = schedulerDs.getRepository(Article)
+        // 到期源（从未抓取）
+        const dueFeed = await feedRepo.save(feedRepo.create({
+            userId: 'user-4',
+            url: `${baseUrl}/feed.xml`,
+            title: '到期源',
+        }))
+        // 未到期源（刚抓取过）
+        await feedRepo.save(feedRepo.create({
+            userId: 'user-4',
+            url: `${baseUrl}/feed.xml`,
+            title: '未到期源',
+            lastFetchedAt: new Date(),
+        }))
+
+        const scheduler = new FeedSchedulerService({ dataSource: schedulerDs })
+        const stats = await scheduler.fetchAllDue()
+
+        expect(stats.total).toBe(2)
+        expect(stats.dueCount).toBe(1)
+        expect(stats.successCount).toBe(1)
+        expect(stats.failedCount).toBe(0)
+        expect(stats.newArticleCount).toBe(2)
+
+        const dueArticles = await articleRepo.count({ where: { feedId: dueFeed.id } })
+        expect(dueArticles).toBe(2)
+    })
+
+    it('fetchAllDue：失败订阅源计入 failedCount 与错误明细', async () => {
+        const feedRepo = schedulerDs.getRepository(Feed)
+        await feedRepo.save(feedRepo.create({
+            userId: 'user-5',
+            url: `${baseUrl}/broken`,
+            title: '失败源',
+        }))
+
+        const scheduler = new FeedSchedulerService({ dataSource: schedulerDs })
+        const stats = await scheduler.fetchAllDue()
+
+        expect(stats.dueCount).toBe(1)
+        expect(stats.failedCount).toBe(1)
+        expect(stats.errors[0]).toBeDefined()
+        expect(stats.errors[0]!.feedTitle).toBe('失败源')
+        expect(stats.errors[0]!.message).toContain('500')
+    })
+})

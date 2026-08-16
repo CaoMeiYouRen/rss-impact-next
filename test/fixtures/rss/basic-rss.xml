@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>测试订阅源</title>
+    <link>https://example.com</link>
+    <description>用于单元测试的示例订阅源</description>
+    <image>
+      <url>https://example.com/logo.png</url>
+      <title>测试订阅源</title>
+      <link>https://example.com</link>
+    </image>
+    <item>
+      <title>第一篇文章</title>
+      <link>https://example.com/posts/1</link>
+      <guid>https://example.com/posts/1</guid>
+      <pubDate>Fri, 15 Aug 2026 10:30:00 GMT</pubDate>
+      <author>author@example.com (测试作者)</author>
+      <category>技术</category>
+      <category>AI</category>
+      <description>这是摘要</description>
+      <content:encoded><![CDATA[<p>这是正文内容 <b>加粗</b></p>]]></content:encoded>
+      <enclosure url="https://example.com/files/1.torrent" length="1024" type="application/x-bittorrent"/>
+    </item>
+    <item>
+      <title>第二篇文章</title>
+      <link>https://example.com/posts/2</link>
+      <guid>https://example.com/posts/2</guid>
+      <pubDate>Fri, 15 Aug 2026 09:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

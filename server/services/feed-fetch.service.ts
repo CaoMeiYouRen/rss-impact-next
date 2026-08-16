@@ -1,0 +1,208 @@
+/**
+ * RSS 采集服务（对齐旧版 TasksService.getRssContent 主链路）
+ *
+ * 流程：拉取 → 解析 → 元信息兜底 → GUID 去重 → 全文抓取（可选）→ 批量入库 → 更新采集状态
+ */
+
+import { In, type DataSource } from 'typeorm'
+import PQueue from 'p-queue'
+import { getDataSource } from '@/server/database'
+import { Feed } from '@/server/entities/feed.entity'
+import { Article } from '@/server/entities/article.entity'
+import { logger } from '@/server/utils/logger'
+import { fetchUrl } from '@/lib/rss/fetcher'
+import { parseFeed } from '@/lib/rss/parser'
+import { retryBackoff } from '@/lib/rss/retry'
+import { getFullText } from '@/lib/rss/fulltext'
+import { htmlToSnippet } from '@/lib/rss/sanitize'
+import { rssItemToArticleInput } from '@/lib/rss/article-mapper'
+import type { ArticleInput, ParsedFeed } from '@/lib/rss/types'
+
+export interface FeedFetchResult {
+    feedId: string
+    feedTitle: string
+    ok: boolean
+    newArticleCount: number
+    skippedCount: number
+    error?: string
+}
+
+/** RSS 拉取默认超时（对齐旧版 60s） */
+const FETCH_TIMEOUT_MS = 60 * 1000
+
+/** 全文抓取并发上限（防止对目标站点瞬时打满并发） */
+const FULL_TEXT_CONCURRENCY = 5
+
+/** 数据库分批大小（SQLite 参数上限 999，取安全余量） */
+const DB_BATCH_SIZE = 500
+
+export class FeedFetchService {
+    private readonly fullTextQueue = new PQueue({ concurrency: FULL_TEXT_CONCURRENCY })
+
+    /**
+     * @param dataSource 可注入的数据源（测试使用内存库）；未提供时使用应用默认数据源
+     */
+    constructor(private readonly dataSource?: DataSource) {}
+
+    private async getSource(): Promise<DataSource> {
+        return this.dataSource ?? getDataSource()
+    }
+
+    /**
+     * 抓取单个订阅源并入库
+     *
+     * @param feed 订阅源（内部按需重新加载 proxyConfig 关系，调用方无需预加载）
+     * @param options.rss 已解析的 Feed（快速创建订阅时复用，避免重复拉取）
+     */
+    async fetchFeed(feed: Feed, options: { rss?: ParsedFeed } = {}): Promise<FeedFetchResult> {
+        const feedId = feed.id
+        const feedTitle = feed.title
+        const result: FeedFetchResult = { feedId, feedTitle, ok: false, newArticleCount: 0, skippedCount: 0 }
+        try {
+            const dataSource = await this.getSource()
+            const feedRepository = dataSource.getRepository(Feed)
+            const articleRepository = dataSource.getRepository(Article)
+
+            // 加载代理配置关系（对齐旧版 proxyConfig 复用）
+            const loadedFeed = await feedRepository.findOne({
+                where: { id: feedId },
+                relations: { proxyConfig: true },
+            })
+            if (!loadedFeed) {
+                throw new Error(`订阅源不存在（id: ${feedId}）`)
+            }
+            const proxyUrl = loadedFeed.proxyConfig?.url ?? null
+
+            // 拉取 + 解析（指数退避重试，对齐旧版 maxRetries 语义）
+            let parsed: ParsedFeed
+            if (options.rss) {
+                parsed = options.rss
+            } else {
+                const maxRetries = loadedFeed.maxRetries ?? 0
+                const xml = await retryBackoff(
+                    () => fetchUrl(loadedFeed.url, { proxyUrl, timeoutMs: FETCH_TIMEOUT_MS }),
+                    {
+                        maxRetries,
+                        initialInterval: 10 * 1000,
+                        maxInterval: 5 * 60 * 1000,
+                    },
+                )
+                parsed = await parseFeed(xml)
+            }
+
+            // 元信息兜底：description / imageUrl 为空时从 Feed 元数据补齐
+            const metadataPatch: Partial<Feed> = {}
+            if (!loadedFeed.description && parsed.description) {
+                metadataPatch.description = parsed.description
+            }
+            if (!loadedFeed.imageUrl && parsed.imageUrl) {
+                metadataPatch.imageUrl = parsed.imageUrl
+            }
+            if (Object.keys(metadataPatch).length > 0) {
+                await feedRepository.update({ id: feedId }, metadataPatch)
+            }
+
+            const items = parsed.items
+            if (items.length === 0) {
+                result.ok = true
+                result.skippedCount = 0
+                await feedRepository.update({ id: feedId }, { lastFetchedAt: new Date() })
+                return result
+            }
+
+            // GUID 去重（用户隔离：按 userId + guid 过滤已入库文章；分批查询避免 SQLite 参数上限）
+            const guids = items.map((item) => item.guid)
+            const existingGuidSet = new Set<string>()
+            for (let i = 0; i < guids.length; i += DB_BATCH_SIZE) {
+                const chunk = guids.slice(i, i + DB_BATCH_SIZE)
+                const existing = await articleRepository.find({
+                    where: { userId: loadedFeed.userId, guid: In(chunk) },
+                    select: { guid: true },
+                })
+                for (const article of existing) {
+                    existingGuidSet.add(article.guid)
+                }
+            }
+            let inputs: ArticleInput[] = items
+                .filter((item) => !existingGuidSet.has(item.guid))
+                .map((item) => rssItemToArticleInput(item, parsed.author))
+
+            result.skippedCount = items.length - inputs.length
+            if (inputs.length === 0) {
+                result.ok = true
+                await feedRepository.update({ id: feedId }, { lastFetchedAt: new Date() })
+                return result
+            }
+
+            // 自动抓取全文（对齐旧版 isFullText；仅当抓取内容不比原文短时采用，避免劣质全文覆盖原文）
+            if (loadedFeed.isFullText) {
+                inputs = await this.fetchFullTextForArticles(inputs, proxyUrl)
+            }
+
+            // 批量入库（分批避免超大事务）
+            const articles = inputs.map((input) => articleRepository.create({
+                ...input,
+                userId: loadedFeed.userId,
+                feedId,
+            }))
+            for (let i = 0; i < articles.length; i += DB_BATCH_SIZE) {
+                await articleRepository.save(articles.slice(i, i + DB_BATCH_SIZE))
+            }
+
+            // 更新采集状态
+            await feedRepository.update({ id: feedId }, { lastFetchedAt: new Date() })
+
+            result.ok = true
+            result.newArticleCount = articles.length
+            return result
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error)
+            logger.error(`订阅源抓取失败（${feedTitle}）: ${message}`)
+            try {
+                const dataSource = await this.getSource()
+                await dataSource.getRepository(Feed).update(
+                    { id: feedId },
+                    { lastErrorAt: new Date(), lastErrorMessage: message.slice(0, 1024) },
+                )
+            } catch (dbError) {
+                logger.error(`订阅源失败状态写入异常（id: ${feedId}）:`, dbError)
+            }
+            result.ok = false
+            result.error = message
+            return result
+        }
+    }
+
+    /**
+ * 为文章批量抓取全文（p-queue 并发限制，单篇失败回退原文，不阻断其他文章）
+ */
+    private fetchFullTextForArticles(inputs: ArticleInput[], proxyUrl: string | null): Promise<ArticleInput[]> {
+        return Promise.all(inputs.map((input) => this.fullTextQueue.add(async () => this.fetchFullTextForArticle(input, proxyUrl))))
+    }
+
+    private async fetchFullTextForArticle(input: ArticleInput, proxyUrl: string | null): Promise<ArticleInput> {
+        if (!input.link) {
+            return input
+        }
+        try {
+            const fullText = await getFullText(input.link, { proxyUrl })
+            const content = fullText.content
+            if (content && content.length >= (input.content?.length ?? 0)) {
+                input.content = content
+                const snippet = htmlToSnippet(content)
+                input.contentSnippet = snippet !== '' ? snippet : input.contentSnippet
+                input.author = input.author ?? fullText.author ?? null
+                input.summary = input.summary ?? fullText.excerpt ?? null
+                if (!input.pubDate && fullText.datePublished) {
+                    const date = new Date(fullText.datePublished)
+                    if (!Number.isNaN(date.getTime())) {
+                        input.pubDate = date
+                    }
+                }
+            }
+        } catch (error) {
+            logger.warn(`全文抓取失败，保留原文（${input.title ?? input.link}）: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        return input
+    }
+}
