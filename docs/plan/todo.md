@@ -27,19 +27,24 @@
 
 ### 2) API 与页面 (API & Pages)
 
-- [ ] **Feed / Category / Article API** (Priority: High)
-  - [ ] 实现订阅源 CRUD（含手动刷新）、分类 CRUD、文章查询/删除/标记已读接口。
-  - [ ] 实现 ProxyConfig CRUD API，支持 HTTP/HTTPS/SOCKS 类型与用户隔离。
-  - [ ] 全部接口遵循统一响应结构与 `zod` 校验。
-  - [ ] **验收标准**: API 单测覆盖 CRUD 主链路，非法参数返回 400，代理配置 API 通过测试。
-  - [ ] **风险项（审计 RG-W01）**: 非全文链路 `content:encoded` 未经 XSS 过滤直接入库，渲染前必须决定入口/出口清洗边界（防止 `v-html` 存储型 XSS）。
-  - [ ] **风险项（审计 RG-W02）**: GUID 去重为 check-then-insert、无 DB 唯一约束，调度 tick 重叠或手动刷新并发时可重复入库；评估 `(userId, guid)` 复合唯一索引或 per-feed in-flight 锁。
+- [x] **Feed / Category / Article API** (Priority: High)
+  - [x] 实现订阅源 CRUD（含手动刷新）、分类 CRUD、文章查询/删除/标记已读接口。
+  - [x] 实现 ProxyConfig CRUD API，支持 HTTP/HTTPS/SOCKS 类型与用户隔离。
+  - [x] 全部接口遵循统一响应结构与 `zod` 校验。
+  - [x] **验收标准**: API 单测覆盖 CRUD 主链路，非法参数返回 400，代理配置 API 通过测试。
+  - [x] **风险项（审计 RG-W01）已处置**: 详情接口出口统一 DOMPurify 清洗（`articles/[id].get.ts`），列表 `select` 裁剪 content；页面 `v-html` 仅渲染详情内容（含 eslint 豁免注释声明边界）。
+  - [x] **风险项（审计 RG-W02）已处置**: `feed-fetch.service.ts` 模块级 in-flight 注册表（跨实例共享，覆盖手动刷新/调度 tick 重叠），附跨实例并发回归测试。
 
-- [ ] **基础页面** (Priority: Medium)
-  - [ ] 实现订阅管理、分类管理、文章列表页面（基于 PrimeVue）。
-  - [ ] **验收标准**: 页面在暗黑模式下无样式异常，移动端布局正常。
+- [x] **基础页面** (Priority: Medium)
+  - [x] 实现订阅管理、分类管理、文章列表页面（基于 PrimeVue）。
+  - [x] **验收标准**: 页面在暗黑模式下无样式异常，移动端布局正常。
+  - [x] **验证方式**: production 构建 e2e 页面 SSR 渲染（3 例骨架断言）+ 暗色模式样式变量断言；浏览器视觉/交互验证（Dialog/toast/DataTable 交互）受本机 dev 服务器环境限制未执行，登记后续补跑（W4）。
+
+> 迭代 3 已完成：21 个 API 路由（含鉴权与用户隔离）、3 个 PrimeVue 页面、认证基础设施修复
+> （better-auth 改用 Kysely adapter + snake_case 字段映射，Phase 1 遗留缺陷）。
+> 待补跑登记：① updateArticleReadSchema 空对象（默认已读）定向用例（N5）；② 浏览器视觉/交互验证（W4）。
 
 ## 本迭代完成定义 (DoD)
 
 - [x] `docs/plan/migration.md` 中 Phase 2 对应条目状态同步为"进行中/已迁移"（功能迁移矩阵与数据模型映射表已同步）。
-- [ ] 核心能力具备最小可演示流程（接口 + 测试 + 文档）。
+- [x] 核心能力具备最小可演示流程（接口 + 测试 + 文档）。

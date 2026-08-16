@@ -81,6 +81,8 @@
 | 后台任务骨架（Nitro Tasks + 日志） | Phase 1 | 已迁移 | `server/tasks/ping.ts` |
 | 用户/会话/账户数据模型 | Phase 1 | 已迁移 | `server/entities/*` |
 | 分类 / 订阅源 / 文章数据模型 | Phase 2 | 已迁移 | `server/entities/{category,feed,article,proxy-config}.entity.ts`，含采集状态字段与索引 |
+| 订阅源 / 分类 / 文章 API（CRUD、手动刷新、已读） | Phase 2 | 已迁移 | `server/api/{feeds,categories,articles}/`，统一响应 + zod 校验 + 用户隔离 |
+| 代理配置 API（HTTP/HTTPS/SOCKS 类型） | Phase 2 | 已迁移 | `server/api/proxy-configs/`，协议白名单校验 |
 | RSS 拉取与解析（rss-parser、去重、GUID 唯一） | Phase 2 | 已迁移 | `lib/rss/` 解析/去重（GUID URL 优先 + 内容哈希兜底） |
 | 自动抓取全文（无需配置 CSS 查询器） | Phase 2 | 已迁移 | `lib/rss/fulltext.ts`（jsdom 提取 + DOMPurify XSS 过滤） |
 | 抓取 cron 频率配置（5 分钟 ~ 每天） | Phase 2 | 已迁移 | `lib/rss/constants.ts` 对齐旧版 `RssCron`，`server/services/feed-scheduler.service.ts` |
