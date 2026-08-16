@@ -247,6 +247,47 @@ describe('FeedFetchService', () => {
         expect(second.skippedCount).toBe(1)
         expect(await articleRepo.count({ where: { feedId: feed.id } })).toBe(1)
     })
+
+    it('跨实例并发抓取同一订阅源：共享抓取任务防重复入库', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-6',
+            url: `${baseUrl}/feed.xml`,
+            title: '并发源',
+        }))
+
+        // 两个独立实例并发抓取（模拟手动刷新与调度 tick 重叠的跨实例场景）
+        const serviceA = new FeedFetchService(ds)
+        const serviceB = new FeedFetchService(ds)
+        const [resultA, resultB] = await Promise.all([
+            serviceA.fetchFeed(feed),
+            serviceB.fetchFeed(feed),
+        ])
+
+        // 模块级注册表保证共享同一抓取任务
+        expect(resultA).toBe(resultB)
+        expect(resultA.ok).toBe(true)
+        // 只入库一次，无重复窗口
+        const count = await articleRepo.count({ where: { feedId: feed.id } })
+        expect(count).toBe(2)
+    })
+
+    it('标题兜底：创建时未提供标题，抓取后从 Feed 元数据填充', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-7',
+            url: `${baseUrl}/feed.xml`,
+            title: '',
+        }))
+
+        const service = new FeedFetchService(ds)
+        const result = await service.fetchFeed(feed)
+        expect(result.ok).toBe(true)
+
+        const updated = await feedRepo.findOneBy({ id: feed.id })
+        expect(updated?.title).toBe('测试订阅源')
+    })
 })
 
 describe('FeedSchedulerService', () => {

@@ -4,6 +4,14 @@ import { setup, $fetch } from '@nuxt/test-utils/e2e'
 describe('API test', async () => {
     await setup({
         server: true,
+        setupTimeout: 600000,
+        teardownTimeout: 120000,
+        env: {
+            DATABASE_TYPE: 'sqlite',
+            DB_PATH: 'test/.tmp/basic-api-test.db',
+            DB_MIGRATIONS_RUN: 'true',
+            BETTER_AUTH_SECRET: 'rss-impact-next-basic-test-secret-0123456789',
+        },
     })
 
     it('GET /api/test', async () => {
