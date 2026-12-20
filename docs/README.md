@@ -27,9 +27,10 @@
 - [AI 协同开发指南](./guide/ai-development.md)
 - [使用与配置](./usage.md)
 
-## 规划草案（未立项，待用户裁定）
+## 规划草案（方向已采纳，具体方案待确认）
 
-- [新定位下的下一阶段规划候选（2026-12-20）](./plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)
+- [新定位下的下一阶段规划候选（2026-12-20，方向已采纳）](./plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)
+- [四阶段实施方案（caomei-ui 1.9.0 接入与阶段 1 细化，2026-12-20）](./plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)
 - [UI/UX 与 caomei-ui 迁移方案（2026-12-20）](./design/drafts/2026-12-20-ui-experience-redesign.md)
 
 ## 维护原则

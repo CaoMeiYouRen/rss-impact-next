@@ -1,14 +1,14 @@
 # RSS Impact Next UI/UX 与 caomei-ui 迁移方案（草案，2026-12-20）
 
-> **状态：草案，未立项。** 本文只用于用户审查与后续实现依据，不构成启动授权：未写入 `todo.md` / `roadmap.md`，未修改运行代码。定位、分期与决策点以 [新定位下的下一阶段规划候选（草案）](../../plan/drafts/2026-12-20-repositioning-next-phase-candidates.md) 为准；本文提供 UI/体验范围、组件迁移策略与验收口径。
+> **状态：方向已由用户采纳（2026-12-20），具体实施方案待确认，未立项执行。** 用户已采纳 4 阶段顺序与“先引入 caomei-ui 1.9.0，再逐步推进 UI 重构”的方向；更细的切片、文件映射与验收方案见 [四阶段实施方案（草案）](../../plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)。本文件只用于用户审查与后续实现依据：未写入可执行实施任务（仅在 `todo.md` 登记前置确认项）、未修改 `roadmap.md` 现行阶段状态、未修改运行代码。
 >
-> **关联**：[新定位规划候选](../../plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)、[UI 框架设计（现状，仍为 PrimeVue 口径）](../ui-framework.md)、[迁移方案](../../plan/migration.md)、[旧版功能分析](../../plan/migration.md#_3-旧版能力清单)。
+> **关联**：[四阶段实施方案（草案）](../../plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[新定位规划候选](../../plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)、[UI 框架设计（现状，仍为 PrimeVue 口径）](../ui-framework.md)、[迁移方案](../../plan/migration.md)、[旧版功能分析](../../plan/migration.md#_3-旧版能力清单)。
 
 ## 0. 结论摘要
 
 - **目标**：把 `rss-impact-next` 从“管理后台式 PrimeVue CRUD 骨架”改造成承接旧版能力的**面向终端用户的现代全站应用**；管理功能保留但仅管理员可见。
-- **组件库**：`caomei-ui@1.8.0` 为唯一基础组件库，精确锁定版本；在阶段 1 一次性替换现有 3 个 CRUD 页 + 布局并移除 PrimeVue，不引入长期双库并存。当前仅约 74 个 PrimeVue 组件标签、24 处 toast 调用，迁移成本处于最低窗口。
-- **必须避免的坑（来自 momei / dependfix / caomei-auth 的 1.8.0 适配记录）**：`Select` 不接受 `null`/空串选项值（“全部/未分类”用哨兵值）；`Dialog` 宽度用 `--caomei-dialog-width` 而非 inline style；`Dialog` 未实现 `maximizable`；`DataTable` 无 `<Column>`/`size`，改用 `columns` + `#cell-{key}` + `lazy/manualSorting/rowKey`；`Toast`/`ConfirmDialog` 需要在根部放 Provider 并显式 import composable；`FormItem` 间距用 token；1.8.0 自动浮层堆栈不要叠旧手动 `zIndex`；`MultiSelect` 宽度需同时覆盖 `--caomei-multi-select-max-width`；图标改用 `@lucide/vue` 组件并直接声明依赖。
+- **组件库**：`caomei-ui@1.9.0` 为唯一基础组件库，精确锁定版本；在阶段 1 先接入 1.9.0 并按页面白名单逐步替换现有 3 个 CRUD 页 + 布局，阶段 1 收口时移除 PrimeVue（短期允许按页面隔离的共存，不做长期双库）。当前仅约 74 个 PrimeVue 组件标签、24 处 toast 调用，迁移成本处于最低窗口。
+- **必须避免的坑（来自 caomei-ui 1.9.0 迁移文档 / 升级指南与下游 1.8.0 记录）**：`Select` / `MultiSelect` 不渲染 `null`/`undefined` 选项值；“全部/未分类”用 `''` + `allowEmptyValue` 并在 API 边界映射回 `null`；`Select`/`AutoComplete` 1.9.0 新增 `required` 可与 FormItem 插槽绑定；`Dialog` 1.9.0 支持 `maximizable`，宽度用 `--caomei-dialog-width` 而非 inline style；`DataTable` 无 `<Column>`/`size`，改用 `columns` + `#cell-{key}` + `lazy/manualSorting/rowKey`；`Toast`/`ConfirmDialog` 需要在根部放 Provider 并显式 import composable；`FormItem` 间距用 `--caomei-form-item-message-gap` 且不写负 margin；1.8.0 起自动浮层堆栈、1.9.0 新增 `--caomei-z-global: 2000` 供应用级常驻浮层；1.9.0 已修复 MultiSelect 宽度根默认声明问题；`registerLocale()` 1.9.0 支持运行期更新但仍建议渲染前 `await` 注册；图标改用 `@lucide/vue` 组件并直接声明依赖；Node `>=22`。
 - **体验基线**：移动优先（390/768/桌面）、`zh-CN` + `en-US` i18n、浅色/深色/跟随系统无闪烁、WCAG 2.1 AA a11y、空/加载/错误三态、结构化 CRUD 表单与阅读体验；阶段 1（候选）起建立浏览器视觉/交互/a11y 测试基线。
 - **管理端**：`/admin/users`、`/admin/system`、`/admin/daily-count` 仅管理员可见与可访问（路由 middleware + 服务端 `requireAdmin` 双层）；普通用户页面严格按用户隔离（管理员是否可看全量数据见主草案决策点 4）。
 
@@ -26,7 +26,7 @@
 | 方面 | 现状 | 问题 |
 | :--- | :--- | :--- |
 | 页面数量 | `pages/` 仅 index/feeds/categories/articles/about；无登录/注册/个人中心/管理端/Hook/自定义查询等 | 无法承接旧版完整使用路径，首页还是健康检查+API 列表 |
-| 组件库 | PrimeVue 4.5.4 + Aura；`plugins/primevue.ts` 仅注册 6 个组件，页面使用的 DataTable/Column/Dialog/Select 等未注册；`primeicons` 未声明；`@primevue/auto-import-resolver` 闲置 | 页面交互/图标存在不可用风险；与新版 caomei-ui 方向冲突 |
+| 组件库 | PrimeVue 4.5.4 + Aura；`plugins/primevue.ts` 仅注册 5 个组件 + 1 个 `tooltip` 指令，页面使用的 DataTable/Column/Dialog/Select 等未注册；`primeicons` 未声明；`@primevue/auto-import-resolver` 闲置 | 页面交互/图标存在不可用风险；与新版 caomei-ui 1.9.0 方向冲突 |
 | 样式/主题 | `assets/css/main.css` 自定义少量 `--primary-color` 等变量；`useTheme` 仅 light/dark 两态、`onMounted` 初始化 | 无 token 体系、无暗色/系统三态、可能首屏闪烁；未接 caomei-ui 主题 |
 | 移动端 | 只有 3 个页面简单媒体查询；表格横向溢出风险；无移动导航 | 端到端移动体验未设计/未验证 |
 | i18n | 无 `@nuxtjs/i18n`，全部文案硬编码中文 | 无法切换语言，错误提示/表单/页面文案耦合 |
@@ -126,33 +126,34 @@
 - `/admin/daily-count`：日期范围/天数选择、统计表格与图表（可选 `CaomeiChart`，需要兼容 `echarts`/`vue-echarts` optional peer，不强行引入）、重新统计危险确认与结果刷新；移动端表格转卡片或横向滚动容器。
 - 管理端视觉与普通端共用设计系统，不另起后台风格；编辑/新建使用同样的表单校验与错误体验。
 
-## 5. caomei-ui 1.8.0 迁移策略与组件覆盖评估
+## 5. caomei-ui 1.9.0 迁移策略与组件覆盖评估
 
 ### 5.1 版本与接入基线
 
 | 项 | 结论 |
 | :--- | :--- |
-| 目标版本 | `caomei-ui` **1.8.0**（2026-12-19 发布；1.8.0 无破坏性 API，有默认外观/焦点/浮层变化，详见上游 1.8.0 升级指南）；迁移期精确锁定 `1.8.0`，升级按上游 CHANGELOG 与升级指南逐项复核 |
-| Node / Vue | `caomei-ui` 要求 Node `>=22`、Vue `>=3.5.22`；本项目需将 `engines.node` 与 CI/Docker 镜像对齐到 ≥22；Vue 3.5.x 当前满足 |
-| 接入方式 | `nuxt.config.ts` 增加 `modules: ['caomei-ui/nuxt']`，`caomeiUI: { prefix: 'Caomei', darkMode: 'class', injectStyles: true }`；不手写第二个样式入口；移除 `plugins/primevue.ts` 与 PrimeVue 依赖 |
-| 图标 | 使用 `@lucide/vue` 组件（需在项目直接声明依赖，满足 pnpm 严格解析）；用 `CaomeiButton` `#icon` 插槽或 `CaomeiIcon`；全量清除 `pi pi-*` 与 PrimeVue 图标类；不再引入 `primeicons` |
-| 样式 | SCSS/BEM + CSS variables；只走 `--caomei-*` token 或未分层覆盖；不写 `@layer` 内覆盖 caomei-ui 同名声明（会被压制，来自 momei 经验） |
-| composable | 显式从 `caomei-ui` import `useToast` / `useConfirm` / `useTheme`（避免自动导入歧义与下游约定）；根布局放置 `CaomeiToastProvider`、`CaomeiConfirmDialog`、`CaomeiTooltipProvider` 一次 |
-| 文案 | `CaomeiConfigProvider` + `plugins/caomei-locale.ts`：`zh-CN`/`en-US` 预注册，其他语言用 `caomei-ui/locale/<code>` 子路径注册；非预注册语言需在 Provider 首次求值前注册（参考 caomei-auth / momei 插件实现）；首期仅 zh-CN/en-US |
-| 迁移方式 | 现有 UI 很小且不完整：**直接替换 3 个页面 + 布局**，不为旧页面建长期桥接层；新页面直接基于 caomei-ui 编写；阶段 1 收口时 PrimeVue 依赖清零并加残留检查 |
+| 目标版本 | `caomei-ui` **1.9.0**（2026-12-20 发布；1.9.0 无破坏性 API，含默认外观/焦点/浮层/文档变化，详见上游 1.9.0 升级指南与 PrimeVue 迁移页）；迁移期精确锁定 `1.9.0`，升级按上游 CHANGELOG 与升级指南逐项复核 |
+| Node / Vue | `caomei-ui` 1.9.0 要求 Node `>=22`、Vue `>=3.5.22`；本项目需将 `engines.node` 与 CI/Docker 镜像对齐到 ≥22；Vue 3.5.x 当前满足 |
+| 接入方式 | `nuxt.config.ts` 增加 `modules: ['caomei-ui/nuxt']`，`caomeiUI: { prefix: 'Caomei', darkMode: 'class', injectStyles: true }`；不手写第二个样式入口；先按页面白名单与 PrimeVue 共存，阶段 1 收口时移除 `plugins/primevue.ts` 与 PrimeVue 依赖 |
+| 图标 | 使用 `@lucide/vue` 组件（需在项目直接声明依赖，满足 pnpm 严格解析，与 caomei-ui 1.9.0 的 `^1.48.0` 依赖范围对齐）；用 `CaomeiButton` `#icon` 插槽或 `CaomeiIcon`；全量清除 `pi pi-*` 与 PrimeVue 图标类；不再引入 `primeicons` |
+| 样式 | SCSS/BEM + CSS variables；只走 `--caomei-*` token 或未分层覆盖；不写 `@layer` 内覆盖 caomei-ui 同名声明（会被压制，来自 momei 经验）；覆盖 token 优先写在 `html:root` / `html:root.dark` 或与预设同元素 |
+| composable | 显式从 `caomei-ui` import `useToast` / `useConfirm` / `useTheme`（避免自动导入歧义与下游约定）；根布局放置 `CaomeiToastProvider`、`CaomeiConfirmDialog`、`CaomeiTooltipProvider`、`CaomeiConfigProvider` 一次 |
+| 文案 | `CaomeiConfigProvider` + `plugins/caomei-locale.ts`：`zh-CN`/`en-US` 预注册，其他语言用 `caomei-ui/locale/<code>` 子路径注册；1.9.0 `registerLocale()` 支持运行期更新已创建 provider 与 `LanguageSwitcher`，但仍建议在 Provider 渲染前 `await` 注册以避免首帧回落；首期仅 zh-CN/en-US |
+| 迁移方式 | 现有 UI 很小且不完整：先接入 1.9.0 基座与主题，按“登录/应用壳 → /feeds → 分类/文章/首页/代理 → 清理 PrimeVue”的页面白名单逐步替换，不为旧页面建长期桥接层；新页面直接基于 caomei-ui 编写；阶段 1 收口时 PrimeVue 依赖清零并加残留检查 |
 
-### 5.2 1.8.0 下游适配经验清单（必须在接线时逐项核对）
+### 5.2 1.9.0 迁移文档与下游适配经验清单（必须在接线时逐项核对）
 
-- **浮层堆栈**：1.8.0 起 Dialog/Drawer/ConfirmDialog 按打开顺序自动分层（第 2 层 1100/1101 起），Toast/Image 顶层；不要为“浮层遮挡”手写 `z-index` 除非明确需要高级覆盖；先验证嵌套弹窗/Toast/浮层实际命中（参考 caomei-auth 1.8 记录，自动层可能高于自定义全局浮层，需统一定层级策略）。
-- **焦点表达**：文本录入控件的焦点改为中性边框加深 + 中性微光（不再品牌色焦点框）；若有自定义 `--caomei-focus-ring-color` / `--caomei-focus-glow`，按设计确认是否保留；视觉基线按 1.8.0 预期更新。
-- **FormItem 间距**：1.8.0 拆开 label/message 间距并新增 `--caomei-form-item-message-gap`；旧项目用负 margin 压缩错误提示的桥接会变成反向溢出（caomei-auth 实证），本仓库新项目不要写负 margin 补偿。
-- **Select/MultiSelect**：`Select` / `MultiSelect` 选项值必须是字符串或数字；`null`/`undefined`/布尔/空串（默认）选项不渲染/告警——本项目“全部订阅源/全部状态/未分类”等必须改为哨兵值（例如 `'__all__'` / `'__uncategorized__'`，提交前映射回不传参/`null`）或使用 `showClear` + placeholder；需要空串选项时显式 `allow-empty-value`；**表单内控件全宽**需覆盖 `--caomei-select-max-width: none` / `--caomei-multi-select-max-width: 100%`（momei 1.8 实证：1.8 在 `:root` 新增 `--caomei-multi-select-max-width` 默认继承 20rem，只改 select token 会截断 MultiSelect）。
-- **Dialog**：`v-model:visible`→`v-model:open`，`header`→`title`；宽度用 `size` / `breakpoints` 或 CSS 钩子 `--caomei-dialog-width`，**不要** inline `:style="{width}"`（会压过 breakpoints 使窄屏失效，dependfix checklist）；`maximizable`/`draggable` 未实现——文章详情阅读需改为独立页/全屏 Drawer 或自定义全屏按钮，不在 Dialog 上传 `maximizable`。
-- **DataTable**：没有 `<Column>` 子组件与模板 `#body="{data}"`；用 `data` + `columns`（`key/header/accessor/cell/width/minWidth/align/sortable/frozen`）+ `#cell-{key}` 插槽；无 `size` prop，密度用 `--caomei-data-table-cell-padding-*` token；服务端分页用 `lazy` + `totalRecords` + 受控 `page`（1 基）+ 必填 `rowKey`；服务端排序显式 `manualSorting`；客户端/服务端分页与全选语义注意 `selectAllScope`（默认当前页）；`selection` 受控时要在 `update:selection` 回写。
+- **浮层堆栈与全局层**：1.8.0 起 Dialog/Drawer/ConfirmDialog 按打开顺序自动分层（第 2 层 1100/1101 起），Toast/Image 顶层；1.9.0 新增 `--caomei-z-global: 2000` 供应用级常驻浮层位于自动模态堆栈之上（累计层号 ≤9 的边界见上游设计规范）。不要为“浮层遮挡”手写 `z-index`，除非作为有记录的例外；嵌套弹窗/Toast/全局浮层需真实浏览器验证。
+- **焦点表达**：1.8.0 起文本录入控件改为中性边框加深 + 中性微光（不再品牌色焦点框）；若有自定义 `--caomei-focus-ring-color` / `--caomei-focus-glow`，按设计确认是否保留；视觉基线按 1.8.0+ 预期建立。
+- **FormItem 间距**：1.8.0 拆开 label/message 间距并新增 `--caomei-form-item-label-gap` / `--caomei-form-item-message-gap`；旧项目用负 margin 压缩错误提示的桥接会变成反向溢出（caomei-auth 实证），本仓库新项目不要写负 margin 补偿。
+- **Select/MultiSelect/AutoComplete**：选项值必须是字符串或数字；`null`/`undefined`/布尔/空串（默认）选项不渲染/告警——本项目“全部订阅源/全部状态/未分类”等必须改为 `''` 哨兵 + `allowEmptyValue`（模型未选择为 `null`），在 API 边界把 `''` 映射回 `null`；`Select`/`AutoComplete` 1.9.0 新增 `required` 与 `aria-required`（`allowEmptyValue` 下原生校验不生效，需提交前校验）；表单内控件全宽只需覆盖 `--caomei-select-max-width`（1.9.0 已移除 `--caomei-multi-select-max-width` 根/触摸派生声明，MultiSelect 直接继承；1.8.0 的双变量临时写法可按需移除）。
+- **Dialog**：`v-model:visible`→`v-model:open`，`header`→`title`；宽度用 `size` / `breakpoints` 或 CSS 钩子 `--caomei-dialog-width`，**不要** inline `:style="{width}"`（会压过 breakpoints 使窄屏失效，dependfix checklist）；1.9.0 新增 `maximizable` / `maximizeLabel` / `restoreLabel` 与 `maximize` / `unmaximize` 事件，PrimeVue 的 `:maximizable="true"` 可直接映射；头部新增 `.caomei-dialog__actions` 包裹层，避免依赖旧直接子选择器。
+- **DataTable**：没有 `<Column>` 子组件与模板 `#body="{data}"`；用 `data` + `columns`（`key/header/accessor/cell/width/minWidth/align/sortable/frozen`）+ `#cell-{key}` 插槽；无 `size` prop，密度用 `--caomei-data-table-cell-padding-*` token；1.9.0 新增 `tableStyle` prop 绑定内层 `<table>`；服务端分页用 `lazy` + `totalRecords` + 受控 `page`（1 基）+ 必填 `rowKey`；服务端排序显式 `manualSorting`；客户端/服务端分页与全选语义注意 `selectAllScope`（默认当前页）；`selection` 受控时要在 `update:selection` 回写。
 - **Paginator**：单独使用或交给 DataTable；`first`(0 基) → `page`(1 基)，`rows`→`itemsPerPage`，`totalRecords`→`total`；空表不渲染分页（`total > 0` 条件）。
 - **Toast/Confirm**：根布局放 `CaomeiToastProvider` / `CaomeiConfirmDialog`，后代使用 `useToast().show({ title, description, tone, duration })`（`severity`→`tone`：`warn`→`warning`、`error`→`danger`、`info`→`primary`、`secondary`→`neutral`）；`useConfirm().confirm({ title, description, tone: 'danger', confirmLabel, cancelLabel })` 返回 `Promise<boolean>`，不用旧回调 `require`；Provider 必须在调用方祖先，否则运行时报错。
 - **Input/Textarea/Switch/Tag**：`InputText`→`CaomeiInput`（`@keyup.enter`→`@enter`；默认 100% 宽）；`Textarea`→`CaomeiTextarea`；`InputSwitch`→`CaomeiSwitch`；`Tag` 的 `value`→默认插槽、`severity`→`tone`（有损近似，`info`→`primary`）；`Button` 的 `text`→`variant="ghost"`、`outlined`→`variant="secondary"`、`severity`→`tone`、纯图标按钮必须 `iconOnly` + `label`。
-- **Card/Tooltip**：`Card` 的 `#content`→默认插槽；`v-tooltip`→`CaomeiTooltip` 组合或 `CaomeiButton tooltip`（1.8 已有内建提示与 24px 命中区）；不要同时依赖原生 `title` 与内建 tooltip 双显。
+- **Card/Tooltip**：`Card` 的 `#content`→默认插槽；`v-tooltip`→`CaomeiTooltip` 组合或 `CaomeiButton tooltip`（1.8+ 已有内建提示与 24px 命中区）；不要同时依赖原生 `title` 与内建 tooltip 双显。
+- **Node/图标依赖**：Node `>=22` 先升级；`@lucide/vue` 在消费方 `package.json` 直接声明，不依赖传递安装。
 
 ### 5.3 现有 PrimeVue 用法 → caomei-ui 映射（迁移清单）
 
@@ -161,24 +162,24 @@
 | `useToast().add`（24 处）+ `<Toast>` | `useToast().show` + `<CaomeiToastProvider>` | `severity/summary/detail/life` → `tone/title/description/duration`；根布局 Provider |
 | `<Button>`（21 处，`icon="pi pi-*"`） | `<CaomeiButton>` | Lucide 图标组件；`text`→`ghost`；`severity`→`tone`；图标按钮 `iconOnly`+`label` |
 | `<DataTable>` + `<Column>`（3 表 / 18 列） | `<CaomeiDataTable :data :columns>` + `#cell-{key}` | 全部列定义重写；`value`→`data`；`striped-rows`→`striped`；`loading` 支持；无 `size`；加 `rowKey`；分页迁移到 `lazy`/内置 paginator |
-| `<Dialog>`（3 处） | `<CaomeiDialog>` | `visible`→`open`、`header`→`title`、宽度 token/size；移除 `:maximizable`（文章详情改页/Drawer） |
-| `<Select>`（4 处） | `<CaomeiSelect>` | `option-label/value`→`optionLabel/optionValue`；**空值选项改哨兵值**；全宽覆盖 token |
+| `<Dialog>`（3 处） | `<CaomeiDialog>` | `visible`→`open`、`header`→`title`、宽度 token/size；1.9.0 支持 `maximizable`，文章详情可直接映射 `:maximizable="true"` |
+| `<Select>`（4 处） | `<CaomeiSelect>` | `option-label/value`→`optionLabel/optionValue`；**空值选项改 `''` 哨兵 + `allowEmptyValue`**（API 边界转 `null`）；`required` 可用（1.9.0）；全宽覆盖 `--caomei-select-max-width` |
 | `<InputText>`（4 处）/ `<Textarea>`（1 处） | `<CaomeiInput>` / `<CaomeiTextarea>` | `@keyup.enter`→`@enter`；默认全宽；错误态 `invalid` |
 | `<InputSwitch>`（3 处） | `<CaomeiSwitch>` | `v-model` 布尔；`change` 载荷为布尔（非原生事件） |
 | `<Tag>`（9 处） | `<CaomeiTag>` | `value` 改插槽；`severity`→`tone` |
 | `<InputText>` / `Select` / `Paginator` / `ProgressSpinner` / `Card` / `ConfirmDialog` | `CaomeiInput/Select/Paginator/ProgressSpinner/Card/ConfirmDialog` | `Paginator` 1 基 page；`ConfirmDialog` Promise API；`Card` 默认插槽；`ProgressSpinner` size 档位/token |
 | `v-tooltip`（1 处） | `CaomeiTooltip` 或 `CaomeiButton tooltip` | 声明式，无指令 |
 
-### 5.4 新页面所需组件覆盖核对（caomei-ui 1.8.0）
+### 5.4 新页面所需组件覆盖核对（caomei-ui 1.9.0）
 
 现有组件目录已覆盖本方案所需基础件（106 个组件目录），关键对应如下：
 
 | 场景 | 可用组件 | 备注 / 需自建或适配 |
 | :--- | :--- | :--- |
 | 布局/导航 | `CaomeiPageHeader`、`CaomeiNavBar`、`CaomeiDrawer`、`CaomeiBreadcrumb`、`CaomeiMenu`/`DropdownMenu`、`CaomeiActionSheet`、`CaomeiTabbar` | 移动端底部导航/抽屉按设计选用；`PageHeader` 1.7.0 新增 |
-| 表单/校验 | `CaomeiForm`、`CaomeiFormItem`、`CaomeiInput`、`CaomeiTextarea`、`CaomeiPassword`、`CaomeiSelect`、`CaomeiMultiSelect`、`CaomeiAutoComplete`、`CaomeiSwitch`、`CaomeiCheckbox`、`CaomeiInputNumber`、`CaomeiInputGroup`、`CaomeiMessage`/`Alert` | 校验仍由项目 `useForm`/Zod 承担；必填 a11y 用 FormItem 插槽 `required`/`aria-required`；Select 搜索用 `AutoComplete`（不提供 filter） |
+| 表单/校验 | `CaomeiForm`、`CaomeiFormItem`、`CaomeiInput`、`CaomeiTextarea`、`CaomeiPassword`、`CaomeiSelect`、`CaomeiMultiSelect`、`CaomeiAutoComplete`、`CaomeiSwitch`、`CaomeiCheckbox`、`CaomeiInputNumber`、`CaomeiInputGroup`、`CaomeiMessage`/`Alert` | 校验仍由项目 `useForm`/Zod 承担；1.9.0 `Select`/`AutoComplete` 支持 `required`，可与 FormItem 插槽 `required`/`aria-required` 配合；Select 搜索用 `AutoComplete`（不提供 filter） |
 | 数据/列表 | `CaomeiDataTable`、`CaomeiPaginator`、`CaomeiSkeleton`、`CaomeiEmpty`、`CaomeiList`、`CaomeiInfiniteScroll`、`CaomeiVirtualList`、`CaomeiInfiniteScroll` | 文章长列表可选 `VirtualList`/`InfiniteScroll`；`DataTable` 无 `Column`、分页 `lazy` 必填 `rowKey` |
-| 浮层/反馈 | `CaomeiDialog`、`CaomeiDrawer`、`CaomeiToast`（Provider）、`CaomeiConfirmDialog`、`CaomeiTooltip`、`CaomeiPopover`、`CaomeiBadge`、`CaomeiTag` | 1.8.0 自动浮层堆栈；Toast 需根 Provider；Dialog 无 `maximizable` |
+| 浮层/反馈 | `CaomeiDialog`、`CaomeiDrawer`、`CaomeiToast`（Provider）、`CaomeiConfirmDialog`、`CaomeiTooltip`、`CaomeiPopover`、`CaomeiBadge`、`CaomeiTag` | 1.8.0 自动浮层堆栈 + 1.9.0 `--caomei-z-global`；Toast 需根 Provider；1.9.0 Dialog 支持 `maximizable` |
 | 内容/阅读 | `CaomeiCard`、`CaomeiImage`、`CaomeiTabs`、`CaomeiDivider`、`CaomeiCollapsible`、`CaomeiSticky`、`CaomeiResult` | 正文 HTML 由服务端 DOMPurify 清洗后渲染；Markdown 渲染如需可在后续评估 `markdown-it` 渲染管线（非组件库职责） |
 | 文件/导入 | `CaomeiFileUpload`、`CaomeiButton`、`CaomeiMessage` | OPML 上传前/后校验类型/大小；是否用组件封装可按交互需要决定 |
 | 管理端 | `CaomeiDataTable`、`CaomeiDescriptions`、`CaomeiStatistic`、`CaomeiChart`（可选 peer `echarts`/`vue-echarts`）、`CaomeiTabs`、`CaomeiConfirmDialog` | `Chart` 为可选 peer，是否用于日统计图表需先评估包体与依赖；不做图表时可只用表格/统计 |
@@ -187,27 +188,27 @@
 
 ### 5.5 迁移成本与约束
 
-- 现有 3 个 CRUD 页 + 布局迁移估计 **2–4 人日**（组件/API 改写 + 浏览器验证，来自本仓库静态盘点；不含新页面设计实现）。
+- 现有 3 个 CRUD 页 + 布局迁移估计 **2–4 人日**（组件/API 改写 + 浏览器验证，来自本仓库静态盘点；1.9.0 支持 `maximizable`/`required` 等减少部分补丁，但新页面设计实现不计入此数）。
 - 新 UI 页面（登录/注册/个人/首页/Proxy/OPML/阅读增强等）与体验重做按主草案阶段 1 估算 15–22 人日。
 - 迁移前置：确认 Node ≥22 与 CI/Docker 基础镜像；确认 i18n 路由策略；确认管理端权限边界；为 UI 建立 Playwright/视觉/a11y 初始基线（当前仓库无）。
-- 主要风险：`caomei-ui@1.8.0` 较新（2026-12-19），上游已知限制（真机 iOS `dvh`/触摸惯性/捏合/拖拽等无设备证据；`Rating` 半星间距；部分组件能力边界）需在阶段 1 用浏览器验证并登记；若出现阻塞，按主草案放弃条件处理，不混入第二套 UI 库。
+- 主要风险：`caomei-ui@1.9.0` 较新（2026-12-20），上游已知限制（真机 iOS `dvh`/触摸惯性/捏合/拖拽等无设备证据；`Select` 不渲染 `null` 选项；`dialog.maximize` / `dialog.restore` 部分语言文案待母语复核）与未在本仓库验证的 Nuxt 4.3 兼容性需在阶段 1 用浏览器验证并登记；若出现阻塞，按主草案放弃条件处理，不混入第二套 UI 库。
 
 ## 6. 移动端体验方案
 
 - **断点与测试视口**：设计以 390px 为移动基线，覆盖 390/768/1440；关键页面纳入移动端视觉/E2E 断言（无横向滚动、主操作可见、表单可用）。
 - **导航**：桌面固定/可折叠侧栏；移动端汉堡按钮打开 `CaomeiDrawer` 侧栏或底部导航；当前页高亮有文字/语义 `aria-current`。
 - **表格与卡片**：≤768px 将 DataTable 数据页面（feeds/categories/articles/hooks/自定义查询/日志/admin）转为卡片列表，保留字段、状态、主操作与批量操作；列表分页/加载更多；桌面表格不变（参考 caomei-auth 移动会话表与 momei 管理端移动策略）。
-- **触控与排版**：主要触控目标 ≥44×44px（caomei-ui 1.8 提供 24px 最小命中区，但项目主要按钮/导航应更大）；输入框字号 ≥16px 避免 iOS 自动放大（caomei touch density 可辅助）；正文行高 1.6–1.8、代码块/表格横向滚动容器、图片 `max-width:100%`；长 URL/长标题 `overflow-wrap:anywhere`。
+- **触控与排版**：主要触控目标 ≥44×44px（caomei-ui 1.8+ 提供 24px 最小命中区，但项目主要按钮/导航应更大）；输入框字号 ≥16px 避免 iOS 自动放大（caomei touch density 可辅助）；正文行高 1.6–1.8、代码块/表格横向滚动容器、图片 `max-width:100%`；长 URL/长标题 `overflow-wrap:anywhere`。
 - **交互**：不依赖 hover 显示关键操作（悬停仅辅助）；抽屉/底部操作适配安全区；移动端筛选使用 Drawer/ActionSheet；Toast 位置不遮挡底部操作。
 - **验收**：390/768 视口关键流程无横向溢出；移动端 E2E/视觉基线；真实浏览器检查（CSS/计算样式/触控目标尺寸）；记录 caomei-ui 上游未做真机验证的边界。
 
 ## 7. 国际化（i18n）方案
 
-- **技术栈（候选）**：`@nuxtjs/i18n` 10.x + `vue-i18n` 11.x（与 momei/caomei-auth 同代际经验）；`nuxt.config.ts` 配置 `strategy`、locale 列表、懒加载模块；`plugins/caomei-locale.ts` 同步 `CaomeiConfigProvider` 语言。
-- **语言范围**：首发 `zh-CN`（默认）+ `en-US`；其余语言（旧版无 i18n，无需兼容 17 语）在词条稳定、有审校资源后按需追加；暂不开启 15+ 语机翻扩散。
+- **技术栈（推荐）**：`@nuxtjs/i18n` 10.x + `vue-i18n` 11.x（与 momei/caomei-auth 同代际经验）；`nuxt.config.ts` 配置 `strategy: 'prefix_except_default'`、locale 列表、懒加载模块；`plugins/caomei-locale.ts` 同步 `CaomeiConfigProvider` 语言（`zh-CN`/`en-US` 由 caomei-ui 预注册，其他语言按子路径注册；1.9.0 支持运行期注册响应，仍建议渲染前 `await` 注册）。
+- **语言范围（推荐）**：首发 `zh-CN`（默认）+ `en-US`；其余语言（旧版无 i18n，无需兼容 17 语）在词条稳定、有审校资源后按需追加；暂不开启 15+ 语机翻扩散。
 - **目录与模块**：`i18n/config/locale-registry.ts`（语言定义、默认语言、回退链、路由前缀、可切换/可索引状态）与 `i18n/locales/{zh-CN,en-US}/{common,app,auth,feeds,articles,hooks,queries,admin,errors}.json`（模块按页面域拆分，按路由懒加载；key 命名稳定、避免复用不同概念的文案）；参考 momei/caomei-auth 的 registry/modules 分层。
 - **路由策略（待决策点 3）**：推荐 `prefix_except_default`（`zh-CN` 无前缀、`/en-US/...` 带前缀），保留旧根路径重定向；备选 `no_prefix`（cookie/用户偏好切换，URL 不变，更少 SEO 需求）。切换语言保存 cookie，登录用户可选保存到用户偏好（需扩展 better-auth 用户字段，后续阶段）。
-- **组件库文案**：`zh-CN`/`en-US` 已由 caomei-ui 预注册，其他语言用子路径注册；Provider 必须在根布局首次求值前确定 locale；`useLocale`/`useI18n` 联动日期/数字格式（dayjs locale 同步）。
+- **组件库文案**：`zh-CN`/`en-US` 已由 caomei-ui 预注册，其他语言用子路径注册；1.9.0 `registerLocale()` 会更新已创建的 provider，但仍建议在根布局首次渲染前 `await` 注册；`useLocale`/`useI18n` 联动日期/数字格式（dayjs locale 同步）。
 - **服务端/错误文案**：前端 UI 文案先落地；API 稳定错误码（`code`/`error` 类型）与 `Accept-Language` 本地化在阶段 1/3 逐步补齐；校验消息尽量通过前端 Zod 本地化（服务端仍校验），禁止服务端/前端各自维护两份不一致文案（可共享 key）。
 - **门禁**：脚本校验各 locale 文件 key parity、禁止新增硬编码中文/英文界面字符串（白名单例外）；CI 中执行 `i18n` 相关检查；页面视觉测试覆盖中英文长文案不溢出。
 - **验收**：界面全部文案（导航、表单、错误、空态、Toast/Confirm、无障碍名）在 zh-CN/en-US 均可切换；切换语言不丢失当前页状态；`<html lang>` 跟随；未出现 raw key；服务器渲染与客户端水合一致（避免 hydration mismatch）。
@@ -220,7 +221,7 @@
   - 监听 `prefers-color-scheme` 变更（system 模式下实时切换）；修改 `color-scheme` 元信息与浏览器主题色；
   - 统一 token：页面/组件只用 `--caomei-*` 与项目语义变量；浅/深两套对比度按 a11y 要求验证；不在 scoped 样式中硬编码十六进制主色。
 - **验证**：关键页面浅/深截图基线、表单聚焦/错误态、表格/卡片/抽屉/Toast/图表（若用）、登录/空态/加载态；切换无闪烁、刷新持久化。
-- **风险**：caomei-ui 1.8 焦点/表面状态变化、上游默认 dark 预设与项目品牌色映射需按主题文档显式覆盖；第三方内容（用户文章内嵌图片/iframe 不在控制范围，需容器样式约束）。
+- **风险**：caomei-ui 1.8+ 焦点/表面状态变化、上游默认 dark 预设与项目品牌色映射需按主题文档显式覆盖；第三方内容（用户文章内嵌图片/iframe 不在控制范围，需容器样式约束）。
 
 ## 9. 无障碍（a11y）方案
 
@@ -270,7 +271,7 @@
 
 - 本方案中的页面范围基于旧版文档/路由/字段静态分析，未与旧版用户确认其实际高频使用路径；若旧用户主要使用少数 Hook/自定义查询，可裁剪页面深度。
 - 当前 next 的 PrimeVue 页面未在本次任务启动运行验证，“组件未注册/图标缺失”为静态检查结论（`plugins/primevue.ts` 与 `.nuxt/components.d.ts`）；实施时需以浏览器实测确认。
-- `caomei-ui@1.8.0` 在 Nuxt 4.3 的兼容性、图标/主题/浮层表现与 Node 22+ 构建需在阶段 1 实测；本文引用下游经验来自 momei/dependfix/caomei-auth 本地记录，非本仓库实证。
+- `caomei-ui@1.9.0` 在 Nuxt 4.3 的兼容性、图标/主题/浮层表现、Dialog 最大化与 Node 22+ 构建需在阶段 1 实测；本文引用下游经验来自 momei/dependfix/caomei-auth 本地 1.8.0 记录及 caomei-ui 1.9.0 文档，非本仓库实证。
 - 移动端真机（iOS `dvh`/软键盘/触摸惯性/拖拽/捏合）上游无设备证据，本仓库也只能先用浏览器视口模拟；不能以模拟代替真机验收，必要时记录未覆盖边界。
 - i18n 首发语言若用户需要更多语种，将影响词条与翻译审校成本；本草案默认仅 zh-CN/en-US。
 - 管理端是否保留旧版 admin 跨用户操作语义、demo 账号/角色是否迁移未决（主草案决策点 4）。

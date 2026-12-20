@@ -8,6 +8,30 @@
 >
 > 条目状态以来源文件为准；由 `@product-manager` 评估后，按优先级进入 [当前待办](./todo.md)。
 
+## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，具体方案待确认）
+
+> 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”。
+> 状态：**具体实施方案待用户确认，未立项执行**；尚未写入 roadmap 新阶段状态、未分配阶段编号。
+> 方案文档：[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
+> 以下条目按用户已采纳的 4 阶段顺序保留为待确认候选；确认后按 [规划规范](../standards/planning.md) 拆迭代进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
+
+- [ ] **阶段 1：caomei-ui 1.9.0 接入 + UI/UX 基线 + 现有 RSS 核心重做**（估算 15–22 人日）
+  - 切片：S1.0 预检与 1.9.0 基座 → S1.1 应用壳/登录/注册/主题/暗色/i18n/a11y → S1.2 `/feeds` 样板页（含 OPML/预览 API）→ S1.3 分类/文章/首页/代理页 → S1.4 移除 PrimeVue/文档/收口。
+  - 前置：用户确认本方案与阶段 1 切片；Node >=22 与 CI/Docker 验证；首批决策（i18n、admin 边界等）。
+  - 验收：见实施方案 §3 与 S1.0–S1.4 验收标准；浏览器 E2E/a11y/视觉基线、独立 Review Gate。
+  - 风险/放弃：见实施方案 §3.9；caomei-ui 阻塞可按切片暂停回退，不引入第二套长期 UI 库。
+- [ ] **阶段 2：Hook 与自定义查询承接**（估算 20–32 人日）
+  - 切片：2A 实体/迁移 → 2B Hook 执行引擎（6 类/过滤排除/反转触发/日志重试）→ 2C 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2D 页面（hooks/custom-queries/resources/hook-logs）。
+  - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估。
+  - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate。
+- [ ] **阶段 3：管理端 + 旧库迁移 + 交付**（估算 12–20 人日）
+  - 切片：3A admin-only 用户/系统/日统计 → 3B OIDC/账号补齐 → 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量 → 3D Docker/CI/文档/首个发布。
+  - 前置：阶段 1/2 实体与页面；旧库样本；决策点（迁移/URL/API、admin/demo）确认。
+  - 验收：非管理员不可访问管理端；迁移 dry-run/样本验证与回滚；旧 CustomQuery URL 兼容；单 Docker 应用可用。
+- [ ] **阶段 4：AI 友好增强（可选，后置）**（估算 5–10 人日）
+  - 候选：4A 阅读页摘要/翻译入口；4B 自然语言规则草稿（预览确认、不自动保存/执行）；旧 AI Hook 已在阶段 2 承接；不做工作流/Agent 套件。
+  - 前置：阶段 2 AI 配置/调用封装；用户明确选择才启动。
+
 ## Phase 3 阅读与管理交互 (Reader Experience)
 
 > 来源：[路线图 Phase 3](./roadmap.md#phase-3阅读与管理交互-reader-experience)、[迁移方案 §4 功能迁移矩阵](./migration.md#4-功能迁移矩阵)

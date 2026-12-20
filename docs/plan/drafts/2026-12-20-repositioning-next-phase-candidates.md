@@ -1,21 +1,21 @@
 # RSS Impact Next 新定位下的下一阶段规划候选（2026-12-20）
 
-> **状态：草案，未立项。** 本文件只用于供用户审查、取舍与授权，不构成启动授权：未写入 `todo.md`、未分配阶段编号、未修改 `roadmap.md` 现行阶段状态、未改动运行代码。用户选定后，再按 [规划规范](../../standards/planning.md) 登记阶段并同步 `todo.md` / `roadmap.md` / `.session/`。
+> **状态：方向已由用户采纳（2026-12-20），具体实施方案待确认，未立项执行。** 用户已采纳本文件提出的 4 阶段顺序与范围，以及“第一步先引入 caomei-ui 1.9.0，再逐步推进 UI 重构”的方向；更细的切片方案见 [四阶段实施方案（草案）](./2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)。在具体方案确认前，不写入可执行实施任务（仅在 `todo.md` 登记前置确认项）、不分配阶段编号、不修改 `roadmap.md` 现行阶段状态、不改动运行代码。经确认后再按 [规划规范](../../standards/planning.md) 登记阶段并同步 `todo.md` / `roadmap.md` / `.session/`。
 >
 > **背景**：用户 2026-12-20 明确新定位——`rss-impact-next` 主要目的是承接 `rss-impact-server` / `rss-impact-web`，做成完整全站项目，不再定位为与其他 RSS 项目竞争；重点转向现有能力的现代化承接，并优化终端用户体验、移动端、国际化、暗色模式、无障碍、仅管理员可见的管理端及 AI 友好体验。
 >
-> **关联文档**：[UI/UX 与 caomei-ui 迁移方案（草案）](../../design/drafts/2026-12-20-ui-experience-redesign.md)、[路线图](../roadmap.md)、[迁移方案](../migration.md)、[当前待办](../todo.md)、[积压待办](../backlog.md)、[数据库设计](../../design/database.md)、[认证设计](../../design/authentication.md)、[UI 框架设计](../../design/ui-framework.md)。
+> **关联文档**：[四阶段实施方案（草案）](./2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../../design/drafts/2026-12-20-ui-experience-redesign.md)、[路线图](../roadmap.md)、[迁移方案](../migration.md)、[当前待办](../todo.md)、[积压待办](../backlog.md)、[数据库设计](../../design/database.md)、[认证设计](../../design/authentication.md)、[UI 框架设计](../../design/ui-framework.md)。
 
 ## 0. 结论摘要
 
 - **定位收敛**：next 作为 `rss-impact-server` + `rss-impact-web` 的下一代一体化承接版本（Nuxt 4 全栈、单应用部署）；功能清单以旧版存量能力为边界，**不做通用 RSS 竞品、不重建 AI/工作流套件、不堆叠新品类功能**。
 - **现状底座可用但远未完成**：next 已有 Nuxt 4 / TypeORM 多引擎 / Better-Auth / RSS 抓取解析与定时任务 / Feed、Category、Article、ProxyConfig API 与 3 个基础 CRUD 页面；但旧版核心的 Hook 引擎、自定义查询、资源/日志/日统计、管理端页面、OPML 导入导出、OIDC、用户管理等都尚未迁移；当前前端仍是 PrimeVue 骨架，且存在组件未注册与图标依赖缺失风险。
 - **推荐分期**：
-  1. **阶段 1（UI/UX 基线 + 现有 RSS 核心重做）**：接入 `caomei-ui@1.8.0`、删除 PrimeVue，建设 i18n / 暗色 / 移动端 / a11y 基线、登录注册与应用壳，重做订阅/分类/文章与 OPML、阅读体验；**推荐最先做**。
+  1. **阶段 1（UI/UX 基线 + 现有 RSS 核心重做）**：先接入 `caomei-ui@1.9.0`，再逐步重做 UI（删除 PrimeVue），建设 i18n / 暗色 / 移动端 / a11y 基线、登录注册与应用壳，重做订阅/分类/文章与 OPML、阅读体验；**推荐最先做**。
   2. **阶段 2（Hook 与自定义查询承接）**：补 Hook/HookLog/CustomQuery/Resource/DailyCount 数据模型与执行引擎，承接旧版 6 类 Hook、过滤器/排除规则、反转触发、自定义查询 RSS/Atom/JSON 输出与对应页面；推荐在阶段 1 设计系统稳定后推进。
   3. **阶段 3（管理端与旧版迁移交付）**：admin-only 用户/系统/日统计页面、旧数据库迁移 CLI（含 dry-run/回滚/兼容 URL）、旧路由与环境变量映射、Docker/CI/文档与首个可用发布。
   4. **阶段 4（AI 友好体验，可选）**：在阶段 2 恢复旧 AI Hook 能力的基础上，按价值评估引入“自然语言生成过滤/规则草稿”“阅读页摘要/翻译入口”等辅助能力；不纳入工作流编排或自主 Agent 套件。
-- **PrimeVue → caomei-ui**：因为现有 UI 只有 3 个 CRUD 页 + 基础布局，且当前页面本来就存在未注册组件/无 `primeicons` 的隐患，**建议在阶段 1 一次性迁移并移除 PrimeVue**，不做长期双库并存；详细映射、1.8.0 适配要点与组件覆盖见 [UI/UX 与 caomei-ui 迁移方案（草案）](../../design/drafts/2026-12-20-ui-experience-redesign.md)。
+- **PrimeVue → caomei-ui**：因为现有 UI 只有 3 个 CRUD 页 + 基础布局，且当前页面本来就存在未注册组件/无 `primeicons` 的隐患，**建议在阶段 1 先接入 `caomei-ui@1.9.0`，按页面白名单逐步替换，阶段 1 收口时移除 PrimeVue**（详见四阶段实施方案）；详细映射、1.9.0 适配要点与组件覆盖见 [UI/UX 与 caomei-ui 迁移方案（草案）](../../design/drafts/2026-12-20-ui-experience-redesign.md)。
 - **建议第一步**：先批准阶段 1，并以 **登录页 + 应用壳 + `/feeds` 订阅管理样板页** 作为首个垂直切片（同时验证 caomei-ui、i18n、暗色、移动端、a11y 与 CRUD 体验），再把同一套组件/交互模式复制到分类、文章及其他页面。
 
 ## 1. 当前状态取证（2026-12-20）
@@ -24,13 +24,13 @@
 
 | 项 | 事实 | 证据 |
 | :--- | :--- | :--- |
-| Git 状态 | `master` @ `60c4278`（2026-08-18 21:08:48 +0800），工作区干净；距 2026-12-20 约 124 天无新提交 | `git log -1`、`git status`（本次调研只读核对） |
+| Git 状态 | **调研时基线**：`master` @ `60c4278`（2026-08-18 21:08:48 +0800），工作区干净；距 2026-12-20 约 124 天无新提交（当前方案基线 `731e888` 见四阶段实施方案 §1.1） | `git log -1`、`git status`（本次调研只读核对） |
 | 技术栈 | Nuxt 4.3.1 + Vue 3.5 + TypeScript + Nitro；TypeORM 1.1（SQLite/MySQL/Postgres）；Better-Auth 1.5；Zod 4；Vitest；无 `@nuxtjs/i18n`、无 `caomei-ui`、无 `@lucide/vue`、无 Playwright | `package.json`、`nuxt.config.ts` |
 | 代码规模 | 非测试源码约 5,724 行、测试约 2,019 行 / 11 个 `*.test.ts`（口径：`git ls-files` 过滤 `.test.ts` 后对 `lib/`、`server/`、`pages/`、`components/`、`layouts/`、`plugins/`、`composables/`、`utils/` 统计 `wc -l`）；25 个 API 路由文件（含示例 `server/api/test.ts`，统计口径 `server/api/**/*.ts` 排除 `*.test.ts`）；页面 5 个（`pages/*.vue`：feeds 447、articles 480、categories 233、index 209、about 5） | `git ls-files`、`wc -l`、`server/api/**` |
 | 已实现能力 | 实体与迁移（User/Session/Account/Category/Feed/Article/ProxyConfig）；RSS 拉取/解析/去重/全文/代理/重试；`rss-fetch` 定时任务；Feeds/Categories/Articles/ProxyConfigs/Health API；Better-Auth 基础认证；3 个 PrimeVue CRUD 页面 | `server/`、`lib/rss/`、`pages/`、`docs/plan/todo.md` |
 | 未实现能力 | Hook 引擎与 6 类 Hook、自定义查询→RSS/Atom/JSON、OPML 导入导出、ProxyConfig 页面、Resource、Hook/Webhook 日志、DailyCount、用户/系统管理页面、OIDC/Auth0、Redis 缓存、下载/BitTorrent/AI Hook、登录/注册/个人中心页面、应用壳管理端路由与权限 UI | `docs/plan/roadmap.md`、`docs/plan/migration.md` §4、`docs/plan/backlog.md` |
 | 前端隐患 | PrimeVue 4.5.4 已声明，但 `plugins/primevue.ts` 仅注册 Button/Card/ConfirmDialog/Tag/Toast/Tooltip；`DataTable/Column/Dialog/Select/InputText/Textarea/InputSwitch/ProgressSpinner/Paginator` 未注册且未配置自动导入；未声明 `primeicons`；`@primevue/auto-import-resolver` 闲置 | `plugins/primevue.ts`、`.nuxt/components.d.ts`、`package.json` |
-| 文档现状 | `docs/design/ui-framework.md` 仍以 PrimeVue 为技术选型；`roadmap.md` 以旧版全量迁移为主线但未包含新定位的 UI/i18n/移动端/a11y/管理端体验目标；`docs/plan/` 尚无 `drafts/` 目录（本次新增） | `docs/plan/`、`docs/design/` |
+| 文档现状 | 调研时 `docs/design/ui-framework.md` 仍以 PrimeVue 为技术选型；`roadmap.md` 以旧版全量迁移为主线但未包含新定位的 UI/i18n/移动端/a11y/管理端体验目标；`docs/plan/` 当时尚无 `drafts/` 目录（2026-12-20 已新增草案） | `docs/plan/`、`docs/design/` |
 
 ### 1.2 旧版资产现状（只读核对）
 
@@ -89,7 +89,7 @@
 ### 3.2 方向要求摘要
 
 - **UI 友好/CRUD 编辑体验**：告别 Avue 式“配置生成表单”的僵硬感，改为面向任务的结构化表单/抽屉/向导；即时校验、字段说明、危险操作二次确认、保存中/禁用、失败重试；不默认暴露原始 JSON（高级模式可选）。
-- **caomei-ui 全面迁移**：按 [UI 草案](../../design/drafts/2026-12-20-ui-experience-redesign.md) 在阶段 1 接入 `caomei-ui@1.8.0`（精确锁定），替换现有 PrimeVue 并最终卸载 PrimeVue；遵守 1.8.0 下游适配经验（Select 空值哨兵、Dialog 宽度 token、浮层自动层级、FormItem 间距、Toast/Confirm Provider 等）。
+- **caomei-ui 全面迁移**：按 [UI 草案](../../design/drafts/2026-12-20-ui-experience-redesign.md) 与 [四阶段实施方案](../../plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) 在阶段 1 接入 `caomei-ui@1.9.0`（精确锁定），按页面白名单替换现有 PrimeVue 并在阶段 1 收口时卸载；遵守 1.9.0 迁移文档与下游 1.8.0 适配经验（Select 空值哨兵、Dialog 宽度 token/最大化、浮层自动层级与 `--caomei-z-global`、FormItem 间距、Toast/Confirm Provider、Select required、`registerLocale` 等）。
 - **移动端优先适配**：所有核心用户流程在 390px 窄屏可用；表格在 ≤768px 退化为卡片列表；抽屉/底部操作/触摸目标 ≥44px；避免横向溢出与 hover-only 交互。
 - **i18n**：接入 `@nuxtjs/i18n`（10.x 代际，与 momei/caomei-auth 同栈）；首发 `zh-CN`（默认）+ `en-US`；按模块拆分 JSON 词条，`CaomeiConfigProvider` + `plugins/caomei-locale.ts` 同步组件内建文案；禁止新增硬编码界面文案；API 错误码/校验信息国际化后续阶段补齐。
 - **暗色模式**：三态（浅色/深色/跟随系统），SSR 安全持久化、避免首屏闪烁；统一使用 `--caomei-*` 语义 token 与项目 token 桥接；浅/深对比度都纳入验证。
@@ -103,14 +103,14 @@
 
 | 模块 | 现有 next 可复用 | 缺口 / 需要重构 | 旧版可复用来源（移植/参考） |
 | :--- | :--- | :--- | :--- |
-| 工程与数据层 | Nuxt 4 / TypeScript / ESLint / Vitest / TypeORM 多引擎 / 迁移基础设施 / 雪花 ID / 统一响应 / Zod 校验 / Better-Auth | Node `engines` 仍为 `>=20`（caomei-ui 1.8 要求 `>=22`）；无 i18n/Playwright/视觉回归/文档门禁脚本；PrimeVue 依赖需清理 | 旧版 `app.config.ts`、多数据库配置、健康检查、限流/安全修复文档 |
+| 工程与数据层 | Nuxt 4 / TypeScript / ESLint / Vitest / TypeORM 多引擎 / 迁移基础设施 / 雪花 ID / 统一响应 / Zod 校验 / Better-Auth | Node `engines` 仍为 `>=20`（caomei-ui 1.9.0 要求 `>=22`）；无 i18n/Playwright/视觉回归/文档门禁脚本；PrimeVue 依赖需清理 | 旧版 `app.config.ts`、多数据库配置、健康检查、限流/安全修复文档 |
 | 认证与用户 | Better-Auth Email/Password、User.role（admin/user）、`requireAuth`/`requireAdmin`、Account 表 | 缺少登录/注册/个人中心/管理用户页面；旧 `username`/`roles[]`/`accessToken`/`auth0Id`/`demo` 兼容策略待定；OIDC/Auth0 未接；无路由 middleware/admin 导航 | `rss-impact-server/src/controllers/auth`、`services/auth`、`services/oidc`、`docs/oidc-compatibility.md`、`src/controllers/user` |
 | RSS 采集/阅读 | `lib/rss/`（fetch/parse/fulltext/sanitize/retry/proxy）、`feed-fetch.service`、`feed-scheduler.service`、`rss-fetch` 任务、Feeds/Categories/Articles API 与 e2e | 缺快速添加预览、OPML 导入导出、阅读页/视图、文章批量操作完善、分类/订阅关联展示、抓取错误重试边界与 hooks 触发 | 旧版 `services/tasks/tasks.service.ts`、`utils/rss-helper.ts`、`controllers/feed`（OPML/quickCreate） |
 | Hook 引擎 | 当前仅存在实体注释占位，无 Hook 实体/服务 | 新增 Hook/HookLog 实体与迁移、6 类配置校验（Zod 替代 class-validator）、filter/filterout 语义、执行队列/并发/超时/重试、反向触发、日志与保留策略、页面与编辑体验 | 旧版 `db/models/hook.entity.ts`、`models/*-config.ts`、`filter*.dto.ts`、`tasks.service.ts` 的 `triggerHooks/webhook/notification/download/bitTorrent/aiHook/regularHook` |
 | 自定义查询 | 无 | CustomQuery 实体与多对多关联、filter 查询构建、RSS 2.0/Atom/JSON Feed 输出、key 访问 URL、缓存策略、页面与 URL 兼容 | 旧版 `custom-query.entity.ts`、`controllers/custom-query`、`views/{rss,atom,json}.ts`、`utils/rss-helper` |
 | 代理/资源/日志/统计 | ProxyConfig API 已有，无页面 | ProxyConfig 页面；Resource 实体/文件管理/清理任务/页面；WebhookLog/HookLog 实体/查询页面；DailyCount 实体/统计任务/管理员页面 | 旧版 `proxy-config`、`resource`、`webhook-log`、`daily-count` 与 `tasks.service` 清理/统计逻辑 |
 | 管理端 | `requireAdmin` 已有，无页面/UI 权限 | 用户管理、系统信息/危险操作、日统计页面；仅管理员可见导航与路由；管理端 UX/移动端/i18n/a11y | 旧版 `controllers/system`、`controllers/user`、`rss-impact-web/src/views/admin/*` |
-| 前端体验 | 基础布局、主题 composable、3 个 CRUD 页（需重做） | 全站重新设计信息架构与页面；caomei-ui 迁移；i18n；三态主题；移动端；a11y；错误/空/加载态；测试基线 | 旧版页面清单/字段需求；`momei` / `caomei-auth` / `dependfix` 的 caomei-ui 1.8.0 接入经验（本地仓库只读参考） |
+| 前端体验 | 基础布局、主题 composable、3 个 CRUD 页（需重做） | 全站重新设计信息架构与页面；caomei-ui 1.9.0 迁移；i18n；三态主题；移动端；a11y；错误/空/加载态；测试基线 | 旧版页面清单/字段需求；`momei` / `caomei-auth` / `dependfix` 的 caomei-ui 1.8.0 接入经验（本地仓库只读参考）与 caomei-ui 1.9.0 迁移文档 |
 | 迁移与交付 | Dockerfile、docker-compose（尚待验证）、release workflow 骨架 | 旧库迁移 CLI、ID/关系/配置映射、旧 URL/环境变量兼容、Docker/Compose 验证、CI 质量门、文档/使用手册、首个发布 | 旧版 `docs/deploy.md`、`docs/usage.md`、数据库/部署配置 |
 
 ### 4.2 技术架构与模块边界（候选）
@@ -146,7 +146,7 @@
 ### 4.3 关键风险
 
 - 旧版能力面很大（Hook 6 类 + 查询 + 资源 + 管理 + OIDC + 迁移），若按旧 roadmap 逐条平推容易再次停滞；必须按本草案切片、每阶段可演示可验收。
-- `caomei-ui` 1.8.0 为较新版本（2026-12-19 发布），下游经验显示存在选择器/浮层/表单间距等消费方差异；需要精确锁定版本、按升级指南逐项核对并建立视觉/交互回归。
+- `caomei-ui` 1.9.0 为较新版本（2026-12-20 发布），无破坏性 API，但仍存在默认外观/浮层/表单间距/Select 空值等消费方差异；需要精确锁定版本、按 1.9.0 升级指南与迁移文档逐项核对并建立视觉/交互回归。
 - 旧数据迁移涉及 ID、多对多、JSON 配置与密码哈希，风险最高；必须先 dry-run 和真实样本验证，不能以“迁移脚本写完”代替验证。
 - 旧用户可能只使用其中部分功能（阅读/推送/下载/BT），当前未做用户访谈；若按“全量承接”投入但需求集中，需在阶段 2 前抽检旧 issues/用户反馈。
 - 新引入 i18n/移动端/a11y 会拉长每页开发时间；若不先立设计系统与验收模板，后续页面会重复返工。
@@ -157,9 +157,9 @@
 
 ### 阶段 1：现代 UI/UX 基线 + 现有 RSS 核心重做（推荐优先）
 
-- **目标**：用 `caomei-ui@1.8.0` 建立面向终端用户的现代应用基座，一次性完成现有 RSS 核心页面的体验重做，并落地 i18n、暗色、移动端与 a11y 基线。
+- **目标**：先接入 `caomei-ui@1.9.0`，再逐步用其建立面向终端用户的现代应用基座，完成现有 RSS 核心页面的体验重做，并落地 i18n、暗色、移动端与 a11y 基线。
 - **范围**：
-  1. 依赖与工程基线：接入 `caomei-ui@1.8.0`（精确锁定）、`@lucide/vue` 直接依赖、`@nuxtjs/i18n` 10.x、移除 PrimeVue 依赖/插件/样式；Node engines 更新到 `>=22`（检验 CI/Docker 基础镜像）；升级 `docs/design/ui-framework.md` 为 caomei-ui 口径（随实现任务）。
+  1. 依赖与工程基线：接入 `caomei-ui@1.9.0`（精确锁定）、`@lucide/vue` 直接依赖、`@nuxtjs/i18n` 10.x、按页面白名单替换 PrimeVue 并在阶段 1 收口时移除其依赖/插件/样式；Node engines 更新到 `>=22`（检验 CI/Docker 基础镜像）；升级 `docs/design/ui-framework.md` 为 caomei-ui 口径（随实现任务）。
   2. 应用壳与认证页面：`layouts/default.vue` + 响应式导航（桌面侧栏/移动抽屉或底部导航）、登录/注册/个人中心、路由中间件、未登录跳转；暗色三态（SSR 防闪烁）、i18n 语言切换、全局 Toast/Confirm Provider。
   3. 现有核心页面重做：`/feeds`（快速添加 + 编辑/新建抽屉 + 启用/刷新/删除 + 分类/错误状态 + OPML 导入导出）、`/categories`（卡片/列表 + 新建编辑删除）、`/articles`（列表筛选/批量已读/详情阅读抽屉/响应式）、`/`（用户工作台替代健康检查页）；补 ProxyConfig 页面（已有 API）作为配置类页面样板可放阶段 1 末尾或阶段 2 开始。
   4. 体验与可访问性：空/加载/错误/骨架屏三态、危险操作确认、表单 Zod/字段校验与错误关联、键盘/焦点/可访问名、移动端 390/768 视口适配、浅/深对比度检查；建立 i18n zh-CN/en-US 词条与 key parity 检查。
@@ -171,10 +171,10 @@
   - zh-CN / en-US 全量 UI 文案可切换，无硬编码新增文案（检查通过）；caomei-ui 内建文案随语言切换（非预注册语言注册正确）；
   - 图标按钮有可访问名、表单 label/错误关联、焦点环与键盘操作通过检查；关键页面 axe 无严重违规或已登记例外；
   - 现有 `lint` / `typecheck` / `test` / `build` 与新增检查通过，独立 Review Gate Pass。
-- **依赖/前置**：确认新定位、i18n 路由/语言范围、管理端权限边界、Node >=22 环境；现有 Feed/Category/Article API 与认证服务；caomei-ui 1.8.0 文档/迁移映射。
-- **工作量估算**：约 15–22 人日（3–4 周，按 1 名全栈开发估算）；建议拆 3 个迭代：基座+登录+应用壳（5–7 人日）→ `/feeds`+`/categories`（5–7 人日）→ `/articles`+OPML+体验/测试收口（5–8 人日）。
+- **依赖/前置**：确认具体实施方案、i18n 路由/语言范围、管理端权限边界、Node >=22 环境；现有 Feed/Category/Article API 与认证服务；caomei-ui 1.9.0 文档/迁移映射。
+- **工作量估算**：约 15–22 人日（3–4 周，按 1 名全栈开发估算）；切片顺序与优先级以 [四阶段实施方案](./2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) §3.1 的 S1.0–S1.4 为准（本草案不再另立 3 迭代拆分）。
 - **风险与放弃条件**：
-  - 若 caomei-ui 1.8.0 在关键页面出现无法绕过的组件能力缺口（如 DataTable/Select/Dialog 交互 blocker），暂停该页迁移并登记上游/替代方案，**不引入第二套长期 UI 库**；先以 `momei`/`caomei-auth`/`dependfix` 的已验证模式定位；
+  - 若 caomei-ui 1.9.0 在关键页面出现无法绕过的组件能力缺口（如 DataTable/Select/Dialog 交互 blocker），暂停该页迁移并登记上游/替代方案，**不引入第二套长期 UI 库**；先以 `momei`/`caomei-auth`/`dependfix` 的已验证模式定位；
   - 若移动端/无障碍/i18n 范围导致单个迭代超载，优先保证核心页面（feeds/articles）质量，其余页面按同一规范排后续迭代，不降低验收标准；
   - 若 Node >=22 与现有部署镜像/CI 冲突且短期无法解决，先固定本地/CI 版本策略再开工，避免中途返工。
 
@@ -271,7 +271,7 @@
 
 ## 8. 建议第一步
 
-1. **先落设计基线与组件验证**（阶段 1 第 1 个迭代）：在独立分支/迭代中接入 `caomei-ui@1.8.0`、`@lucide/vue`、`@nuxtjs/i18n`，按 1.8.0 下游经验搭建主题 token、应用壳、Toast/Confirm/Tooltip Provider、i18n locale registry/语言切换、暗色三态与全局样式；删除 PrimeVue 的最终时间点定在该批迁移完成后。
+1. **先落设计基线与组件验证**（阶段 1 第 1 个迭代）：在独立分支/迭代中接入 `caomei-ui@1.9.0`、`@lucide/vue`、`@nuxtjs/i18n`，按 1.9.0 迁移文档与 1.8.0 下游经验搭建主题 token、应用壳、Toast/Confirm/Tooltip Provider、i18n locale registry/语言切换、暗色三态与全局样式；按页面白名单逐步替换 PrimeVue，阶段 1 收口时删除 PrimeVue。
 2. **以 `/feeds` 订阅管理作为首个全链路样板页**：实现列表（桌面表格/移动卡片）、快速添加（URL 预览）、新建/编辑抽屉、启用/停用/刷新/删除、OPML 导入导出、空/加载/错误/骨架屏、确认弹窗、i18n、暗色、移动端与 a11y；完成后用浏览器验证（桌面/390/768、浅/深、键盘/axe）与测试作为验收证据。
 3. **样板页通过独立 Review Gate 后**，把同一套模式复制到 `/categories`、`/articles`（阅读列表/详情）与 `/proxy-configs`，再按阶段 2 进入 Hook/自定义查询。
 
@@ -280,8 +280,8 @@
 - **旧用户真实需求未采样**：本次只读仓库与文档，未访问旧版 issue/用户访谈；若旧用户主要只用订阅阅读或仅用个别 Hook，阶段 2/3 的范围需据此调整。
 - **密码哈希/OIDC 兼容性未实测**：旧版 bcrypt 哈希能否被 Better-Auth 直接验证、旧 Auth0/OIDC 身份如何映射到 Better-Auth Account、旧 `accessToken`/`demo` 角色兼容方案需在阶段 3 做技术 spike 验证，当前不作“必然兼容”承诺。
 - **ID/迁移方案未验证**：保留旧 ID 与雪花 ID 的取舍需用旧库样本验证约束冲突；`legacy_id` 映射对旧 UI 路由/API/第三方 CustomQuery 订阅者的影响需在阶段 3 细化。
-- **caomei-ui 1.8.0 适配经验来自下游本地仓库只读核对**（momei / dependfix / caomei-auth 文档记录）：本仓库尚无真实接入运行证据；需在阶段 1 按升级指南逐项验证（尤其 `Select` 空值选项限制、`DataTable` 无 `Column`/无 `size`、`Dialog` 无 `maximizable`、`ToastProvider` 根位置、Node >=22、FormItem 间距、浮层自动层级、MultiSelect 宽度 token）。
-- **Node >=22 与部署基线的实际影响未验证**：caomei-ui 1.8.0 `engines.node >= 22` 与当前 `package.json` `>=20`、Docker/CI 镜像的差异需在阶段 1 验证。
+- **caomei-ui 适配经验来自本地下游 1.8.0 记录与 caomei-ui 1.9.0 文档只读核对**（momei / dependfix / caomei-auth 文档记录与 `caomei-ui` 1.9.0 升级指南/PrimeVue 迁移页）：本仓库尚无真实接入运行证据；需在阶段 1 按 1.9.0 文档逐项验证（尤其 `Select` 空值选项限制与 `required`、`DataTable` 无 `Column`/无 `size`、`Dialog` 最大化/宽度与 `--caomei-z-global`、`ToastProvider` 根位置、Node >=22、FormItem 间距、浮层自动层级、MultiSelect 宽度 1.9.0 修复、`registerLocale`、`@lucide/vue` 直接依赖）。
+- **Node >=22 与部署基线的实际影响未验证**：caomei-ui 1.9.0 `engines.node >= 22` 与当前 `package.json` `>=20`、Docker/CI 镜像的差异需在阶段 1 验证。
 - **工作量估算为静态分析估算**：未包含完整测试/视觉基线首次建设的波动、外部服务调试（OIDC/AI/qBittorrent/推送）和用户审批等待；按阶段拆迭代并在每个迭代末重新估算。
 - **AI 功能价值未验证**：阶段 4 候选仅评分，不代表用户愿意使用或模型输出质量达标；必须由用户选择并设放弃条件。
 - **文档/质量门现状**：本仓库目前仅配置 `lint-md` 与 `vitepress build` 等基础文档检查，尚无下游项目那种 i18n/视觉/a11y 自动门禁；阶段 1 需按本草案补齐，不能假设现有门禁可覆盖。
@@ -290,7 +290,7 @@
 
 - 本仓库：`package.json`、`nuxt.config.ts`、`plugins/primevue.ts`、`.nuxt/components.d.ts`、`server/entities/*`、`server/api/**`、`lib/rss/**`、`pages/*.vue`、`layouts/default.vue`、`composables/{use-auth,use-theme}.ts`、`docs/plan/{roadmap,migration,todo,backlog}.md`、`docs/design/{database,authentication,ui-framework}.md`、`docs/standards/{planning,documentation,development,git,ai-collaboration}.md`。
 - 旧版参考（只读）：`/root/projects/rss-impact-server`（`src/db/models/*.entity.ts`、`src/models/*.ts`、`src/controllers/**`、`src/services/tasks/tasks.service.ts`、`src/utils/check.ts`、`src/constants/**`、`docs/*.md`）、`/root/projects/rss-impact-web`（`src/router/index.ts`、`src/views/**`、`src/components/{CrudList,CrudForm}.vue`、`package.json`）。
-- 下游 caomei-ui 接入参考（只读）：`/root/projects/caomei-ui`（`CHANGELOG.md`、`docs/release-notes/1.8.0-upgrade.md`、`docs/guide/primevue-migration.md`、`docs/components/**`）、`/root/projects/momei`、`/root/projects/caomei-auth`、`/root/projects/dependfix` 的 1.8.0 升级记录与 UI/i18n/a11y 规范文档。
-- 外部版本事实：`caomei-ui` 1.8.0（2026-12-19 发布，`https://github.com/CaoMeiYouRen/caomei-ui/blob/master/CHANGELOG.md`、`https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/release-notes/1.8.0-upgrade.md`）；下游 `momei`/`dependfix`/`caomei-auth` 本地记录均标注 caomei-ui 1.8.0 升级于 2026-12-19 完成。
+- 下游 caomei-ui 接入参考（只读）：`/root/projects/caomei-ui`（`CHANGELOG.md`、`docs/release-notes/1.9.0-upgrade.md`、`docs/release-notes/1.8.0-upgrade.md`、`docs/guide/primevue-migration.md`、`docs/guide/vuetify-migration.md`、`docs/components/**`）、`/root/projects/momei`、`/root/projects/caomei-auth`、`/root/projects/dependfix` 的 1.8.0 升级记录与 UI/i18n/a11y 规范文档。
+- 外部版本事实：`caomei-ui` 1.9.0（2026-12-20 发布，`https://github.com/CaoMeiYouRen/caomei-ui/blob/master/CHANGELOG.md`、`https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/release-notes/1.9.0-upgrade.md`）；上游 1.9.0 无破坏性 API，新增 Select/AutoComplete `required`、Dialog `maximizable`、`registerLocale()` 运行期响应、MultiSelect 宽度修复、`--caomei-z-global`、DataTable `tableStyle` 等。下游 `momei`/`dependfix`/`caomei-auth` 本地记录仍为 1.8.0 升级经验（2026-12-19），1.9.0 尚未有下游升级实证。
 
 > 后续动作：用户按 §7 裁定后，另开任务将选定的阶段登记为正式规划（更新 `roadmap.md` / `todo.md` / 必要的设计文档，视需要更新 `.session/`），并由实现任务按 PDTFC+ 推进；本草案不自行启动实现。
