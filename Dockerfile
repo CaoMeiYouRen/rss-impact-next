@@ -1,9 +1,11 @@
-FROM caomeiyouren/alpine-nodejs:latest AS nodejs
+# Node 24 + Alpine 3.23（docker-builder 基线）：caomei-ui 要求 >=22，当前 better-sqlite3 12.6.2 未验证 Node 26
+# 升级基座 tag 前须确认 better-sqlite3/bcrypt 支持目标 Node 与 Alpine，并复跑 pnpm run test 与构建
+FROM caomeiyouren/alpine-nodejs:alpine3.23-node24.18 AS nodejs
 
 # RUN npm config set registry https://registry.npmmirror.com && \
 #     pnpm config set registry https://registry.npmmirror.com
 
-FROM caomeiyouren/alpine-nodejs-minimize:latest AS runtime
+FROM caomeiyouren/alpine-nodejs-minimize:alpine3.23-node24.18 AS runtime
 
 # 阶段一：构建阶段
 FROM nodejs AS builder
