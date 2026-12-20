@@ -5,7 +5,19 @@ export default defineNuxtConfig({
 
     modules: [
         '@nuxt/eslint',
+        'caomei-ui/nuxt',
     ],
+
+    caomeiUI: {
+        prefix: 'Caomei',
+        darkMode: 'class',
+        injectStyles: true,
+        theme: {
+            primary: '#10b981',
+            'primary-foreground': '#0b0b0d',
+            'primary-solid': '#10b981',
+        },
+    },
 
     eslint: {
         config: {

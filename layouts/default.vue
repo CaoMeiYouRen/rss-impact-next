@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useTheme } from '~/composables/use-theme'
+import { useAppTheme } from '~/composables/use-theme'
 
-const { initTheme } = useTheme()
+const { initTheme } = useAppTheme()
 const sidebarCollapsed = ref(false)
 
 // 初始化主题

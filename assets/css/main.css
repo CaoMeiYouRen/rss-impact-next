@@ -1,27 +1,29 @@
-/* 主样式文件 */
+/* 主样式文件：项目兼容变量桥接（caomei-ui 1.9.0 主题 token） */
 
 :root {
-    /* 亮色主题变量 */
-    --primary-color: #10b981;
+    /* 项目语义变量：桥接到 caomei-ui 主题 token，由 --caomei-* 自动适配明暗 */
+    --primary-color: var(--caomei-color-primary);
     --primary-color-hover: #059669;
-    --background-color: #ffffff;
-    --surface-color: #f9fafb;
-    --text-color: #1f2937;
-    --text-color-secondary: #6b7280;
-    --border-color: #e5e7eb;
-    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+    --background-color: var(--caomei-color-bg);
+    --surface-color: var(--caomei-color-bg-elevated);
+    --surface-hover-color: var(--caomei-color-bg-hover);
+    --text-color: var(--caomei-color-text);
+    --text-color-secondary: var(--caomei-color-text-muted);
+    --border-color: var(--caomei-color-border);
+    --shadow: var(--caomei-shadow-sm);
 }
 
-.dark {
-    /* 暗色主题变量 */
-    --primary-color: #34d399;
+html:root {
+    /* 品牌状态文字（避免 caomei-ui 默认蓝色状态文字残留；与暗色规则同特异性） */
+    --caomei-color-primary-text: #047857;
+}
+
+html:root.dark {
     --primary-color-hover: #10b981;
-    --background-color: #111827;
-    --surface-color: #1f2937;
-    --text-color: #f9fafb;
-    --text-color-secondary: #9ca3af;
-    --border-color: #374151;
-    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.5);
+    --caomei-color-primary: #34d399;
+    --caomei-color-primary-foreground: #0b0b0d;
+    --caomei-color-primary-solid: #10b981;
+    --caomei-color-primary-text: #34d399;
 }
 
 * {

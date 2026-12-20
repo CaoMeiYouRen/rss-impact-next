@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useTheme } from '~/composables/use-theme'
+import { useAppTheme } from '~/composables/use-theme'
 
-const { isDark, toggleTheme } = useTheme()
+const { isDark, toggleTheme } = useAppTheme()
 const emit = defineEmits<{
     (e: 'toggle-sidebar'): void
 }>()

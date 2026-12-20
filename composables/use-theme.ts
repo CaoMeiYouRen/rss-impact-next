@@ -10,7 +10,7 @@ interface UseThemeReturn {
 /**
  * 主题切换 Composable
  */
-export function useTheme(): UseThemeReturn {
+export function useAppTheme(): UseThemeReturn {
     const isDark = useState('theme-dark', () => false)
 
     // 初始化主题
