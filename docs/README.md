@@ -31,6 +31,7 @@
 
 - [新定位下的下一阶段规划候选（2026-12-20，方向已采纳）](./plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)
 - [四阶段实施方案（caomei-ui 1.9.0 接入与阶段 1 细化，2026-12-20）](./plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)
+- [决策细化与 S1.0 / S1.1 实施就绪计划（2026-12-21）](./plan/drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)
 - [UI/UX 与 caomei-ui 迁移方案（2026-12-20）](./design/drafts/2026-12-20-ui-experience-redesign.md)
 
 ## 维护原则

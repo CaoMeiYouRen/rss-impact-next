@@ -122,7 +122,7 @@
   - `CustomQuery`（`name`、`scope`、`categories`/`feeds` 多对多、`format`、`useAiSummary`、`appendAiSummary`、`key`、`filter`/`filterout`）；
   - `Resource`、`DailyCount`；连接表名称对齐旧版语义（`feed_hooks` / `feed_custom_queries` / `category_custom_queries` / `hook_log_articles`，具体由迁移与实体约束确定）；
   - User 兼容字段/策略：保留 Better-Auth 主模型，评估 `username` 映射到 `name`、`role` 映射、`accessToken` 兼容表/字段、OIDC `account` 映射；不破坏 Better-Auth schema。
-- **认证/授权**：服务端所有业务 API 继续 `requireAuth` + 资源归属校验；管理端 API 使用 `requireAdmin`；新增页面中间件 `middleware/auth.ts`、`middleware/admin.ts`；导航按用户角色渲染；`checkAuth` 式归属检查统一封装（不能散落字符串判断）。旧的 admin 跨用户访问能力是否保留见决策点 4。
+- **认证/授权**：服务端所有业务 API 继续 `requireAuth` + 资源归属校验；管理端 API 使用 `requireAdmin`；新增页面中间件 `middleware/auth.ts`、`middleware/admin.ts`；导航按用户角色渲染；`checkAuth` 式归属检查统一封装（不能散落字符串判断）。旧的 admin 跨用户访问能力是否保留见决策细化文档 §2.3 决策 ③。
 - **后台任务与 Hook 执行**：在现有 Nitro `scheduledTasks` + `feed-scheduler` 基础上增加：
   - Hook 执行队列（`p-queue` 按类型/用户并发上限，超时、指数退避、失败日志、重试）；
   - 清理任务（旧版资源/日志/文章保留天数、SQLite vacuum、禁用空订阅）；

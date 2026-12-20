@@ -12,7 +12,7 @@
 
 > 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”。
 > 状态：**具体实施方案待用户确认，未立项执行**；尚未写入 roadmap 新阶段状态、未分配阶段编号。
-> 方案文档：[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
+> 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
 > 以下条目按用户已采纳的 4 阶段顺序保留为待确认候选；确认后按 [规划规范](../standards/planning.md) 拆迭代进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
 - [ ] **阶段 1：caomei-ui 1.9.0 接入 + UI/UX 基线 + 现有 RSS 核心重做**（估算 15–22 人日）

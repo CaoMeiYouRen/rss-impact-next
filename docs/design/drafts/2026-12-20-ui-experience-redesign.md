@@ -2,7 +2,7 @@
 
 > **状态：方向已由用户采纳（2026-12-20），具体实施方案待确认，未立项执行。** 用户已采纳 4 阶段顺序与“先引入 caomei-ui 1.9.0，再逐步推进 UI 重构”的方向；更细的切片、文件映射与验收方案见 [四阶段实施方案（草案）](../../plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)。本文件只用于用户审查与后续实现依据：未写入可执行实施任务（仅在 `todo.md` 登记前置确认项）、未修改 `roadmap.md` 现行阶段状态、未修改运行代码。
 >
-> **关联**：[四阶段实施方案（草案）](../../plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[新定位规划候选](../../plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)、[UI 框架设计（现状，仍为 PrimeVue 口径）](../ui-framework.md)、[迁移方案](../../plan/migration.md)、[旧版功能分析](../../plan/migration.md#_3-旧版能力清单)。
+> **关联**：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](../../plan/drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](../../plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[新定位规划候选](../../plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)、[UI 框架设计（现状，仍为 PrimeVue 口径）](../ui-framework.md)、[迁移方案](../../plan/migration.md)、[旧版功能分析](../../plan/migration.md#_3-旧版能力清单)。
 
 ## 0. 结论摘要
 
@@ -10,7 +10,7 @@
 - **组件库**：`caomei-ui@1.9.0` 为唯一基础组件库，精确锁定版本；在阶段 1 先接入 1.9.0 并按页面白名单逐步替换现有 3 个 CRUD 页 + 布局，阶段 1 收口时移除 PrimeVue（短期允许按页面隔离的共存，不做长期双库）。当前仅约 74 个 PrimeVue 组件标签、24 处 toast 调用，迁移成本处于最低窗口。
 - **必须避免的坑（来自 caomei-ui 1.9.0 迁移文档 / 升级指南与下游 1.8.0 记录）**：`Select` / `MultiSelect` 不渲染 `null`/`undefined` 选项值；“全部/未分类”用 `''` + `allowEmptyValue` 并在 API 边界映射回 `null`；`Select`/`AutoComplete` 1.9.0 新增 `required` 可与 FormItem 插槽绑定；`Dialog` 1.9.0 支持 `maximizable`，宽度用 `--caomei-dialog-width` 而非 inline style；`DataTable` 无 `<Column>`/`size`，改用 `columns` + `#cell-{key}` + `lazy/manualSorting/rowKey`；`Toast`/`ConfirmDialog` 需要在根部放 Provider 并显式 import composable；`FormItem` 间距用 `--caomei-form-item-message-gap` 且不写负 margin；1.8.0 起自动浮层堆栈、1.9.0 新增 `--caomei-z-global: 2000` 供应用级常驻浮层；1.9.0 已修复 MultiSelect 宽度根默认声明问题；`registerLocale()` 1.9.0 支持运行期更新但仍建议渲染前 `await` 注册；图标改用 `@lucide/vue` 组件并直接声明依赖；Node `>=22`。
 - **体验基线**：移动优先（390/768/桌面）、`zh-CN` + `en-US` i18n、浅色/深色/跟随系统无闪烁、WCAG 2.1 AA a11y、空/加载/错误三态、结构化 CRUD 表单与阅读体验；阶段 1（候选）起建立浏览器视觉/交互/a11y 测试基线。
-- **管理端**：`/admin/users`、`/admin/system`、`/admin/daily-count` 仅管理员可见与可访问（路由 middleware + 服务端 `requireAdmin` 双层）；普通用户页面严格按用户隔离（管理员是否可看全量数据见主草案决策点 4）。
+- **管理端**：`/admin/users`、`/admin/system`、`/admin/daily-count` 仅管理员可见与可访问（路由 middleware + 服务端 `requireAdmin` 双层）；普通用户页面严格按用户隔离（管理员是否可看全量数据见 [决策细化文档 §2.3 决策 ③](../../plan/drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)）。
 
 ## 1. 设计目标与原则
 
@@ -73,7 +73,7 @@
 
 - 登录：邮箱+密码，字段级错误提示（`aria-describedby`/`aria-invalid`）、密码可见切换（`CaomeiPassword`）、提交 loading/禁用、失败原因（不泄露账号是否存在）、成功后跳转 `redirect` 参数或 `/`；OIDC 入口在阶段 3 按配置显示。
 - 注册：按后端返回的注册开关动态展示；邮箱/密码/昵称（映射旧 username）、密码强度提示；成功后自动登录或引导登录（实现时按 better-auth 行为）。
-- 个人中心：资料编辑（名称/邮箱）、修改密码（旧密码/新密码/确认）、API Token（若保留旧 accessToken 兼容，阶段 3）、语言/主题偏好入口；demo 模式限制按决策点 4。
+- 个人中心：资料编辑（名称/邮箱）、修改密码（旧密码/新密码/确认）、API Token（若保留旧 accessToken 兼容，阶段 3）、语言/主题偏好入口；demo 模式限制按决策细化文档 §2.3 决策 ③。
 
 ### 4.2 订阅管理 `/feeds`
 
@@ -236,7 +236,7 @@
 ## 10. 管理端（admin-only）方案
 
 - **可见性**：`/admin/**` 路由在 `middleware/admin.ts` 校验会话角色；非管理员访问跳转 403/首页；侧栏/菜单/移动导航按 `role === 'admin'` 条件渲染；页面头部可显示管理员标识。
-- **服务端保护**：所有管理 API 使用现有 `requireAdmin`；用户/系统/日统计不依赖前端隐藏作为安全边界；普通用户资源 API 继续校验 `userId`（若保留旧版 admin 全量访问则需专门测试与审计，见主草案决策点 4）。
+- **服务端保护**：所有管理 API 使用现有 `requireAdmin`；用户/系统/日统计不依赖前端隐藏作为安全边界；普通用户资源 API 继续校验 `userId`（若保留旧版 admin 全量访问则需专门测试与审计，见决策细化文档 §2.3 决策 ③）。
 - **功能范围**：用户管理（旧版 CRUD/角色/密码重置/accessToken 策略）、系统信息与危险操作（SQLite vacuum、禁用空订阅、数据库/OS 信息）、日统计（查看/重算/图表可选）；旧版 `/admin/*` 路由跳转新路径。
 - **体验**：管理端使用同一套 caomei-ui 表单/表格/三态/移动端卡片策略；危险操作使用 `useConfirm` 明确后果；删除用户等操作需清楚影响范围；不暴露密钥/密码/Token 明文（仅必要掩码/复制一次）。
 - **验收**：普通用户导航无管理入口；直接访问 `/admin/*` 与调用管理 API 均被拒绝（测试覆盖）；管理员页面在桌面/移动、浅/深、zh-CN/en-US 下可用且 a11y 检查通过。
@@ -274,4 +274,4 @@
 - `caomei-ui@1.9.0` 在 Nuxt 4.3 的兼容性、图标/主题/浮层表现、Dialog 最大化与 Node 22+ 构建需在阶段 1 实测；本文引用下游经验来自 momei/dependfix/caomei-auth 本地 1.8.0 记录及 caomei-ui 1.9.0 文档，非本仓库实证。
 - 移动端真机（iOS `dvh`/软键盘/触摸惯性/拖拽/捏合）上游无设备证据，本仓库也只能先用浏览器视口模拟；不能以模拟代替真机验收，必要时记录未覆盖边界。
 - i18n 首发语言若用户需要更多语种，将影响词条与翻译审校成本；本草案默认仅 zh-CN/en-US。
-- 管理端是否保留旧版 admin 跨用户操作语义、demo 账号/角色是否迁移未决（主草案决策点 4）。
+- 管理端是否保留旧版 admin 跨用户操作语义、demo 账号/角色是否迁移未决（决策细化文档 §2.3 决策 ③）。
