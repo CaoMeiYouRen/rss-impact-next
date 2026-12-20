@@ -1,5 +1,7 @@
 # UI 框架设计文档
 
+> **2026-12-21 S1.0 状态**：`caomei-ui@1.9.0` 已作为新 UI 基座接入（`caomei-ui/nuxt` 模块 + `assets/css/main.css` token 桥接）；现有页面与 PrimeVue 继续按页面白名单共存至 S1.2/S1.3，S1.4 移除 PrimeVue 后重写本文件。新页面组件、共存白名单与 UI 验证要求见 [UI 规范](../standards/ui.md)；下方 PrimeVue 章节为迁移前现状记录。
+
 ## 1. 概述
 
 本文档定义 RSS Impact Next 的 UI 框架技术栈、组件架构与样式规范。
@@ -54,8 +56,8 @@ PrimeVue Aura 主题提供两种预设：`Aura`（浅色）和 `AuraDark`（暗�
 import Aura from '@primevue/themes/aura'
 import AuraDark from '@primevue/themes/aura-dark'
 
-// 主题切换 Composable
-export const useTheme = () => {
+// 主题切换 Composable（S1.0 起为避免与 caomei-ui 自动导入冲突，导出名为 useAppTheme）
+export const useAppTheme = () => {
   const isDark = useDark({
     valueDark: 'dark',
     valueLight: 'light',
@@ -81,7 +83,7 @@ export const useTheme = () => {
 ```vue
 <!-- components/theme/ThemeSwitcher.vue -->
 <script setup lang="ts">
-const { isDark, toggleTheme } = useTheme()
+const { isDark, toggleTheme } = useAppTheme()
 </script>
 
 <template>
@@ -98,8 +100,8 @@ const { isDark, toggleTheme } = useTheme()
 ### 3.2 主题持久化
 
 ```typescript
-// composables/useTheme.ts
-export const useTheme = () => {
+// composables/use-theme.ts
+export const useAppTheme = () => {
   const colorMode = useCookie('color-mode', {
     default: () => 'light',
     maxAge: 60 * 60 * 24 * 365, // 1 year

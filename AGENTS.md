@@ -11,7 +11,7 @@
 - **运行时**: Nitro (Server/API)
 - **包管理器**: PNPM
 - **质量约束**: ESLint + Stylelint + Vitest + Conventional Commits
-- **当前阶段**: Phase 1 工程基础设施（见 `docs/plan/todo.md`）
+- **当前阶段**: 新定位承接 · 阶段 1（S1.0 caomei-ui 1.9.0 基座已接入；S1.1+ UI 重构待后续任务，见 `docs/plan/todo.md`）
 
 ## 3. 核心协作准则
 
@@ -22,6 +22,7 @@ AI 在修改任何代码前，必须先读取并遵循（入口见 [项目规范
 - `docs/standards/ai-collaboration.md`（PDTFC+ 工作流、搜索优先、验证矩阵）
 - `docs/standards/development.md`
 - `docs/standards/api.md`
+- `docs/standards/ui.md`（caomei-ui 接入、PrimeVue 共存白名单与 UI 验证口径）
 - `docs/standards/testing.md`
 - `docs/standards/security.md`
 - `docs/standards/planning.md`

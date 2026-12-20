@@ -8,7 +8,7 @@
 
 ### 2.1 依赖要求
 
-- Node.js >= 20
+- Node.js >= 22（当前 CI/Docker 使用 Node 24；锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前需先升级原生依赖）
 
 ### 2.2 安装与启动
 
@@ -76,6 +76,7 @@ npm run build
 ## 5. 功能状态说明
 
 - 已可用：Nuxt 基础页面、统一 API 响应与校验、TypeORM 数据库连接、Better-Auth 认证（注册/登录/会话）、PrimeVue 基础布局、Nitro Tasks 后台任务骨架。
+- UI 基座（S1.0，2026-12-21）：已接入 `caomei-ui@1.9.0` + `@lucide/vue`（Nuxt 模块、主题 token 桥接与暗色品牌 token）；现有主要页面仍保留 PrimeVue 按页面白名单共存，S1.1+ 逐步迁移，S1.4 移除 PrimeVue。
 - 规划中：RSS 管理、自定义查询转 RSS、Hook 引擎（通知 / Webhook / 下载 / BitTorrent / AI / 正则替换）、代理配置、资源管理、管理员功能迁移。
 
 详情请参考：

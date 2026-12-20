@@ -12,13 +12,13 @@
 
 > 旧版能力迁移的完整对照与实施依据见 [迁移方案](./migration.md)。
 
-## 2. 当前状态（2026-08）
+## 2. 当前状态（2026-12）
 
 - 已完成：Phase 0（基础骨架）、Phase 1（工程基础设施）。
   - 工程基础设施：统一响应/校验/错误处理、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架、用户/会话/账户实体。
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
-- 进行中：Phase 2（RSS 核心引擎），待办见 [当前待办](./todo.md)。
-- 未开始：Phase 3~6（阅读体验、Hook 引擎、AI 扩展、发布交付）。
+- 进行中：新定位承接 · 阶段 1（S1.0 caomei-ui 1.9.0 基座已完成，S1.1–S1.4 待推进，见[当前待办](./todo.md)与[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)）。
+- 未开始：Phase 2 剩余项、Phase 3~6（阅读体验、Hook 引擎、AI 扩展、发布交付）。
 
 ## 3. 阶段规划
 
@@ -37,6 +37,14 @@
 - [x] UI 与组件：整合 PrimeVue 4，建立基础布局与交互标准。
 - [x] 后台任务骨架：Nitro Tasks + 结构化日志。
 - [x] 工程结构：数据库层集中 `server/database/`、库代码 `lib/`、路由分层 `server/routes/`、`@/` 别名规范。
+
+### 新定位承接 · 阶段 1：UI 重构与多用户基础（进行中）
+
+- [x] **S1.0 预检与 caomei-ui 1.9.0 基座**：Node `>=22`（CI/Docker Node 24）、`caomei-ui@1.9.0` + `@lucide/vue`、Nuxt 模块与主题 token 桥接、PrimeVue 白名单共存（验收证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`）。
+- [ ] **S1.1 应用壳 + 登录/注册 + 主题/i18n/a11y 基线**：根 Provider、响应式应用壳、登录/注册、三态主题、zh-CN/en-US、路由守卫与浏览器/axe 初始基线。
+- [ ] **S1.2 `/feeds` 样板页**：列表/移动卡片、快速添加预览、编辑/新建抽屉、启用/刷新/删除、OPML 导入导出、Toast/Confirm。
+- [ ] **S1.3 分类/文章/首页/代理配置页重做**：categories、articles（列表/详情/批量已读）、首页工作台、proxy-configs、个人中心基础。
+- [ ] **S1.4 清理 PrimeVue 与阶段收口**：移除 PrimeVue 依赖/插件/图标类、文档同步、残留检查、全量门禁与独立复审。
 
 ### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中）
 

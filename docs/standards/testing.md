@@ -8,7 +8,7 @@
 
 - **测试框架**：Vitest
 - **Nuxt 测试工具**：`@nuxt/test-utils`
-- **当前测试形态**：以 API/服务端集成测试为主（见 `server/api/*.test.ts`）
+- **当前测试形态**：以 API/服务端集成测试为主（见 `server/api/*.test.ts`）；UI 真实浏览器验证口径见 §8 与 [UI 规范](./ui.md)
 
 ## 3. 目录与命名规范
 
@@ -87,4 +87,9 @@ npm run test -- server/api/test.test.ts
 
 1. 改动涉及核心业务逻辑且影响范围较大（跨模块、认证权限、数据模型、关键流程）。
 2. 准备合并到 `master` 前的最终回归。
+
+## 8. UI / 真实浏览器验证（S1.0 起）
+
+- 验证范围、视口/主题/a11y 要求、证据存储与基线纪律统一见 [UI 规范](./ui.md) §4–§5，不在本文重复。
+- **S1.1 起**：E2E/视觉/a11y 用例放 `tests/e2e/**`；命令以届时 `package.json` 为准（计划为 `pnpm test:e2e` / `pnpm test:a11y`）。
 

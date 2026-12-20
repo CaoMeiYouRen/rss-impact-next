@@ -3,14 +3,21 @@
 > 说明：本文件仅保留当前迭代（下一阶段）任务。已完成阶段请迁移到 `todo-archive.md`。
 > 本阶段对应 [迁移方案](./migration.md) 的 Phase 2 功能矩阵条目。
 
-## 前置待确认：新定位四阶段实施方案（2026-12-20，用户已采纳方向）
+## 新定位承接 · 阶段 1（2026-12-21 用户确认按方案推进）
 
-> 用户已采纳 4 阶段顺序与范围，确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；4 项决策细化与 S1.0/S1.1 实施就绪计划见 [决策细化与实施就绪计划（草案）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)，总体切片见 [四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) 与 [积压池新定位条目](./backlog.md#新定位承接-四阶段实施方案-用户-2026-12-20-已采纳方向-具体方案待确认)。**方案确认前不立项执行、不进入实现、不改依赖。**
+> 用户 2026-12-21 确认按 4 项决策推荐与四阶段方案推进；4 项决策细化与 S1.0/S1.1 实施就绪计划见 [决策细化与实施就绪计划（草案）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)，总体切片见 [四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) 与 [积压池新定位条目](./backlog.md#新定位承接-四阶段实施方案-用户-2026-12-20-已采纳方向-具体方案待确认)。
 
-- [ ] **确认四阶段实施方案与阶段 1 首个实施切片（S1.0/S1.1）** (Priority: High)
-  - 范围：审阅[决策细化与实施就绪计划](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)的 4 项决策选项（旧库迁移/URL/API、i18n、admin/demo、AI 范围）与 S1.0/S1.1 文件级计划；确认阶段 1 先做 `caomei-ui@1.9.0` 基座接入 + 登录/应用壳，随后 `/feeds` 样板页；确认是否同步最小化 AI 基建。
-  - 验收标准：用户明确确认方案与待裁定项；确认后按 [规划规范](../standards/planning.md) 立项并拆分 S1.0–S1.4 任务、同步 `roadmap.md`。
-  - 状态：待用户确认（本轮只落方案，不开始实现）。
+- [x] **确认四阶段实施方案与阶段 1 首个实施切片（S1.0/S1.1）** (Priority: High)
+  - 范围：审阅[决策细化与实施就绪计划](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)的 4 项决策选项与 S1.0/S1.1 文件级计划；确认阶段 1 先做 `caomei-ui@1.9.0` 基座接入 + 登录/应用壳，随后 `/feeds` 样板页；确认是否同步最小化 AI 基建。
+  - 状态：已确认（2026-12-21），进入 S1.0 实施。
+
+- [x] **S1.0 预检与 caomei-ui 1.9.0 基座** (Priority: High)
+  - 范围：Node engines `>=22`（CI/Docker 对齐 Node 24）、精确锁定 `caomei-ui@1.9.0` + `@lucide/vue`、`caomei-ui/nuxt` 模块与品牌主题、`assets/css/main.css` token 桥接、PrimeVue 白名单共存、`useAppTheme` 兼容重命名、最小 UI 规范/测试规范同步。
+  - 验收标准：`lint`/`typecheck`/`test`/`build` 通过；真实浏览器 computed style/主题 token/SSR 冒烟与页面无 console/page error；现有 PrimeVue 页面无回归；未迁移页面/未移除 PrimeVue。
+  - 状态：已完成（2026-12-21）；验证证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`，独立 Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.0-caomei-ui-baseline.md`。
+
+- [ ] **S1.1 应用壳 + 登录/注册 + 主题/i18n/a11y 基线**（待后续任务）
+  - 范围：按 [决策细化与实施就绪计划 §4](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md) 推进；不包含在本轮 S1.0 范围。
 
 ## 当前迭代：Phase 2 RSS 核心引擎 (RSS Core & Harvesting)
 

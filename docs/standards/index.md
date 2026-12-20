@@ -16,7 +16,8 @@
 | AI 资产治理 | [ai-governance.md](ai-governance.md) | Skills / Agents 分层、命名、生命周期 |
 | 开发规范 | [development.md](development.md) | 命名规范、目录约束、模块分层 |
 | 文档规范 | [documentation.md](documentation.md) | 文档层级、标题规范、Mermaid 图表 |
-| 测试规范 | [testing.md](testing.md) | Vitest + Playwright、测试分级、覆盖率目标 |
+| UI 规范 | [ui.md](ui.md) | caomei-ui 1.9.0 接入、PrimeVue 共存白名单、组件/主题/响应式/无障碍与浏览器验证 |
+| 测试规范 | [testing.md](testing.md) | Vitest + Playwright、测试分级、覆盖率目标、UI 验证要求 |
 | 安全规范 | [security.md](security.md) | 安全红线、密钥管理、输入校验、AI 输出安全 |
 | 项目规划 | [planning.md](planning.md) | 路线图维护、里程碑定义、任务分解、归档流程 |
 | Git 规范 | [git.md](git.md) | 分支策略、提交规范、Review 前置 |
@@ -36,7 +37,8 @@
 
 ### 技术栈与工程基础
 
-- Nuxt 4 + Nitro 全栈（Vue 3 + TypeScript），包管理器：PNPM
+- Nuxt 4 + Nitro 全栈（Vue 3 + TypeScript），包管理器：PNPM；Node.js >=22（CI/Docker 使用 Node 24）
+- UI 组件库：`caomei-ui` 1.9.0（新页面唯一组件库；旧 PrimeVue 页面按 S1.0–S1.3 白名单过渡共存，S1.4 移除）
 - 质量约束：ESLint + Stylelint + Vitest + Conventional Commits
 
 ### 开发工作流
