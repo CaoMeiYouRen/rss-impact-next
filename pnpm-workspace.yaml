@@ -5,6 +5,9 @@ allowBuilds:
   esbuild: true
   unrs-resolver: true
 
+minimumReleaseAgeExclude:
+  - caomei-ui@1.9.0
+
 overrides:
   vite: '$vite'
   esbuild: '^0.25.0'

@@ -27,12 +27,14 @@
   },
   "dependencies": {
     "@better-auth/utils": "^0.3.1",
+    "@lucide/vue": "^1.48.0",
     "@primevue/auto-import-resolver": "^4.5.4",
     "@primevue/themes": "^4.5.4",
     "animate.css": "^4.1.1",
     "bcrypt": "^6.0.0",
     "better-auth": "^1.5.3",
     "better-sqlite3": "^12.6.2",
+    "caomei-ui": "1.9.0",
     "consola": "^3.4.2",
     "dayjs": "^1.11.19",
     "dompurify": "^3.4.13",
@@ -109,7 +111,7 @@
   ],
   "license": "AGPL-3.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "homepage": "https://github.com/CaoMeiYouRen/rss-impact-next#readme",
   "repository": {
