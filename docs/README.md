@@ -4,9 +4,9 @@
 
 ## 目录结构
 
-- `plan/`：项目规划、路线图、当前待办与归档。
+- `plan/`：项目规划、路线图、当前待办与归档；`plan/drafts/` 存放未立项的规划草案。
 - `standards/`：开发、测试、API、安全、文档、规划、Git、性能与 AI 协作规范（入口见 [规范索引](./standards/index.md)）。
-- `design/`：架构设计、数据库设计、API 响应结构等设计文档。
+- `design/`：架构设计、数据库设计、API 响应结构等设计文档；`design/drafts/` 存放未立项的设计草案。
 - `guide/`：AI 协同开发等操作指南。
 - `usage.md`：当前项目的使用与配置说明（持续更新）。
 
@@ -26,6 +26,11 @@
 - [AI 协作规范](./standards/ai-collaboration.md)
 - [AI 协同开发指南](./guide/ai-development.md)
 - [使用与配置](./usage.md)
+
+## 规划草案（未立项，待用户裁定）
+
+- [新定位下的下一阶段规划候选（2026-12-20）](./plan/drafts/2026-12-20-repositioning-next-phase-candidates.md)
+- [UI/UX 与 caomei-ui 迁移方案（2026-12-20）](./design/drafts/2026-12-20-ui-experience-redesign.md)
 
 ## 维护原则
 
