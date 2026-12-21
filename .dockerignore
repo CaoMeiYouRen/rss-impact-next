@@ -1,30 +1,44 @@
+# Version control / editor
+.git
+.github
+.vscode
+.idea
+.opencode
+.claude
+.agents
+opencode.json
+.session
+
+# Dependencies / build output
 node_modules
-npm-debug.log
+.output
+.nuxt
+.nitro
+.cache
+dist
+coverage
+playwright-report
+test-results
+
+# Local secrets / runtime data（绝不进入镜像构建上下文）
+.env
+.env.*
+.data
+artifacts
+logs
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Tests / docs / local tooling
+tests
+test
+docs
+scripts
+*.md
 Dockerfile*
 docker-compose*
 .dockerignore
 .gitignore
-# .eslintignore
-# .eslintrc.js
-LICENSE
-.vscode
-.github
-assets
-coverage
-docs
-# test
-.codecov.yml
-# .eslint*
-.prettier*
-.(yarn|nvm)rc
-*.md
-process.json
-app.json
-# tsconfig.json
-
-.travis.yml
-
-#git but keep the git commit hash
-.git
-# src
-logs
+.editorconfig

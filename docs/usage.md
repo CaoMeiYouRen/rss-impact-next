@@ -8,7 +8,8 @@
 
 ### 2.1 依赖要求
 
-- Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`（对齐 `push-all-in-one@4.7.2` 的 engines 要求，同时满足 `@axe-core/playwright@4.14.1` 等最低要求；当前 CI 使用 Node 24 最新版，本地验证使用 Node 24.22.1；锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前需先升级原生依赖；Docker 基座 Node 24.18 低于该范围，待 Docker 交付链修复时一并升级）
+- Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`（对齐 `push-all-in-one@4.8.0` 的 engines 要求，同时满足 `@axe-core/playwright@4.14.1` 等最低要求；当前 CI 使用 Node 24 最新版，Docker 基座使用 Node 24.22.2，本地验证使用 Node 24.22.1；锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前需先升级原生依赖）
+- 包管理器：`pnpm@11.28.5`（`packageManager` 固定，CI 与 Docker 使用同一版本）
 
 ### 2.2 安装与启动
 
@@ -41,13 +42,16 @@ npm run build
 
 ## 3. Docker 运行
 
-项目已包含 `Dockerfile` 与 `docker-compose.yml`，建议在功能稳定后使用容器方式进行预发布验证。
+项目包含 `Dockerfile`（Node `24.22.2-alpine3.23`、显式白名单 COPY、非 root `node` 用户、`HEALTHCHECK`）与 `docker-compose.yml`（仅绑定 `127.0.0.1:3000`、数据/下载持久化卷、必需密钥通过环境变量注入）。`.dockerignore` 排除 `.env`、`.env.*`、`.data`、`.session`、`artifacts`、测试与构建产物，禁止将本地秘密与数据库带入镜像。
 
 基础步骤：
 
-1. 按需调整环境变量。
-2. 执行 `docker compose up -d`。
-3. 使用 `docker compose down` 停止服务。
+1. 准备必需环境变量（可写入仓库外 `.env` 或部署平台 secret）：`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`HEALTH_CHECK_SECRET`。
+2. 按需追加安全相关配置：`TRUSTED_PROXIES`（仅当直连来源属于可信代理时才解析 `X-Forwarded-For`）、`DISABLE_REGISTRATION=true`（关闭公开注册）、`ALLOW_PRIVATE_FEED_URLS`/`ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION`（默认关闭私网 RSS 源，云元数据地址始终拒绝）。
+3. 执行 `docker compose up -d`（Compose 已设置 `DB_MIGRATIONS_RUN=true`，首次启动自动在 `rss-impact-data` 卷内执行迁移），通过 `docker compose ps`/健康检查确认 `/api/health` 正常。
+4. 使用 `docker compose down` 停止服务（数据保留在 `rss-impact-data` 卷）。
+
+> 首次推送前 CI 的 `docker.yml` 仅执行构建（`push: false`），不推送镜像；发布镜像前需另行确认 registry 凭据与推送开关。
 
 ## 4. 数据库配置
 
