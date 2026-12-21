@@ -3,6 +3,7 @@ import { getDataSource } from '@/server/database'
 import { ProxyConfig } from '@/server/entities/proxy-config.entity'
 import { requireAuth } from '@/server/utils/session'
 import { successResponse } from '@/server/utils/api-response'
+import { maskUrlCredentials } from '@/server/utils/url-mask'
 
 /**
  * 代理配置列表（用户隔离，全量返回）
@@ -17,5 +18,8 @@ export default defineEventHandler(async (event) => {
         where: { userId: user.id },
         order: { createdAt: 'DESC' },
     })
-    return successResponse(proxyConfigs, '查询成功')
+    return successResponse(proxyConfigs.map((item) => ({
+        ...item,
+        url: maskUrlCredentials(item.url),
+    })), '查询成功')
 })

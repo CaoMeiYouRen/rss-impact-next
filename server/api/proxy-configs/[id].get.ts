@@ -6,6 +6,7 @@ import { validateRequest } from '@/server/utils/validate'
 import { successResponse } from '@/server/utils/api-response'
 import { Errors } from '@/server/utils/errors'
 import { idParamSchema } from '@/server/schemas/rss'
+import { maskUrlCredentials } from '@/server/utils/url-mask'
 
 /**
  * 代理配置详情（用户隔离）
@@ -22,5 +23,8 @@ export default defineEventHandler(async (event) => {
     if (!proxyConfig) {
         throw Errors.notFound('代理配置')
     }
-    return successResponse(proxyConfig, '查询成功')
+    return successResponse({
+        ...proxyConfig,
+        url: maskUrlCredentials(proxyConfig.url),
+    }, '查询成功')
 })

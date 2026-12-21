@@ -6,6 +6,8 @@ import { validateRequest } from '@/server/utils/validate'
 import { successResponse } from '@/server/utils/api-response'
 import { Errors } from '@/server/utils/errors'
 import { idParamSchema, updateProxyConfigSchema } from '@/server/schemas/rss'
+import { assertFetchableProxyUrl } from '@/lib/rss/url-guard'
+import { maskUrlCredentials } from '@/server/utils/url-mask'
 
 /**
  * 更新代理配置（用户隔离；名称唯一性排除自身）
@@ -16,6 +18,14 @@ export default defineEventHandler(async (event) => {
     const user = await requireAuth(event)
     const params = await validateRequest(event, idParamSchema, 'params')
     const body = await validateRequest(event, updateProxyConfigSchema, 'body')
+
+    if (body.url) {
+        try {
+            await assertFetchableProxyUrl(body.url)
+        } catch (error: unknown) {
+            throw Errors.badRequest(error instanceof Error ? error.message : '代理地址不安全或不可用')
+        }
+    }
 
     const dataSource = await getDataSource()
     const repository = dataSource.getRepository(ProxyConfig)
@@ -34,5 +44,8 @@ export default defineEventHandler(async (event) => {
 
     Object.assign(proxyConfig, body)
     const updated = await repository.save(proxyConfig)
-    return successResponse(updated, '更新成功')
+    return successResponse({
+        ...updated,
+        url: maskUrlCredentials(updated.url),
+    }, '更新成功')
 })

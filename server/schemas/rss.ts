@@ -11,21 +11,52 @@ import { paginationSchema } from '@/server/utils/api-response'
 
 const cronKeys = Object.keys(RssCron) as [RssCronType, ...RssCronType[]]
 
-/** 订阅源 URL（Feed.url） */
-export const feedUrlSchema = z.string().max(2048, 'URL 过长').refine((value) => {
-    try {
-        const url = new URL(value)
-        return url.protocol === 'http:' || url.protocol === 'https:'
-    } catch {
-        return false
+function hasControlChars(value: string): boolean {
+    for (let index = 0; index < value.length; index++) {
+        const code = value.charCodeAt(index)
+        if (code < 0x20 || code === 0x7f) {
+            return true
+        }
     }
-}, '仅支持 http/https URL')
+    return false
+}
 
-/** 代理 URL（支持 http/https/socks/socks5 协议） */
-const proxyUrlSchema = z.string().max(2048).refine(
-    (value) => /^(https?|socks5?):\/\//i.test(value),
-    '仅支持 http/https/socks/socks5 协议',
-)
+/** 订阅源 URL（Feed.url） */
+export const feedUrlSchema = z.string().max(2048, 'URL 过长')
+    .refine((value) => !hasControlChars(value), 'URL 含有非法控制字符')
+    .refine((value) => {
+        try {
+            const url = new URL(value)
+            return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password
+        } catch {
+            return false
+        }
+    }, '仅支持不含凭据的 http/https URL')
+
+/** 代理 URL（支持 http/https/socks/socks5 协议，严格解析主机/端口且禁止内嵌凭据） */
+export const proxyUrlSchema = z.string().max(2048, '代理 URL 过长')
+    .refine((value) => !hasControlChars(value), '代理 URL 含有非法控制字符')
+    .refine((value) => {
+        try {
+            const url = new URL(value)
+            if (!['http:', 'https:', 'socks:', 'socks5:'].includes(url.protocol)) {
+                return false
+            }
+            if (!url.hostname || url.username || url.password) {
+                return false
+            }
+            let defaultPort = 1080
+            if (url.protocol === 'https:') {
+                defaultPort = 443
+            } else if (url.protocol === 'http:') {
+                defaultPort = 80
+            }
+            const port = Number(url.port || defaultPort)
+            return Number.isInteger(port) && port >= 1 && port <= 65535
+        } catch {
+            return false
+        }
+    }, '仅支持不含凭据的 http/https/socks/socks5 代理 URL')
 
 /** 通用 id 参数 */
 export const idParamSchema = z.object({

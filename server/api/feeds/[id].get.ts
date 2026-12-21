@@ -6,6 +6,7 @@ import { validateRequest } from '@/server/utils/validate'
 import { successResponse } from '@/server/utils/api-response'
 import { Errors } from '@/server/utils/errors'
 import { idParamSchema } from '@/server/schemas/rss'
+import { maskUrlCredentials } from '@/server/utils/url-mask'
 
 /**
  * 订阅源详情（用户隔离）
@@ -28,5 +29,10 @@ export default defineEventHandler(async (event) => {
     if (!feed) {
         throw Errors.notFound('订阅源')
     }
-    return successResponse(feed, '查询成功')
+    return successResponse({
+        ...feed,
+        proxyConfig: feed.proxyConfig
+            ? { ...feed.proxyConfig, url: maskUrlCredentials(feed.proxyConfig.url) }
+            : null,
+    }, '查询成功')
 })
