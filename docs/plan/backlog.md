@@ -16,7 +16,7 @@
 > 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
 - [ ] **阶段 1：caomei-ui 1.9.0 接入 + UI/UX 基线 + 现有 RSS 核心重做**（估算 15–22 人日）
-  - 进度：S1.0（完成）→ S1.1 应用壳/登录/注册/主题/i18n/a11y（完成）→ S1.2 `/feeds` 样板页（完成）→ S1.3 分类/文章/首页/代理/个人页（完成）→ S1.4 移除 PrimeVue/文档/收口（完成）。
+  - 进度：S1.0（完成）→ S1.1 应用壳/登录/注册/主题/i18n/a11y（完成）→ S1.2 `/feeds` 样板页、S1.3 分类/文章/首页/代理/个人页、S1.4 移除 PrimeVue/文档/收口（实现与全量验证完成，Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
   - 前置：已确认方案与决策（i18n zh-CN/en-US、admin 边界、旧库迁移、AI 范围）；Node >=22 与 CI Node 24 已对齐（Docker 基座已钉 Node 24 + Alpine 3.23，但既有 `scripts/minify-docker.mjs` 缺失仍需在阶段 3 前单独修复）。
   - 验收：见实施方案 §3 与 S1.0–S1.4 验收标准；S1.1 起 Playwright + axe 基线已落地，独立 Review Gate 按切片执行。
   - 风险/放弃：见实施方案 §3.9；caomei-ui 阻塞可按切片暂停回退，不引入第二套长期 UI 库。

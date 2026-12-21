@@ -22,13 +22,13 @@
 
 ## 3. 阶段规划
 
-### Phase 0：基础骨架（实现与验证完成，待最终 Review Gate 记录）
+### Phase 0：基础骨架（已完成）
 
 - [x] 初始化 Nuxt 项目与 TypeScript。
 - [x] 配置 ESLint、Vitest、Husky、Commitizen。
 - [x] 建立最小可运行页面与示例 API。
 
-### Phase 1：工程基础设施（实现与验证完成，待最终 Review Gate 记录）
+### Phase 1：工程基础设施（已完成）
 
 - [x] 环境与配置：实现多环境环境变量校验 (`zod` + `consola`)。
 - [x] 数据库层：引入 TypeORM，配置多数据库适配（SQLite 开发/PostgreSQL 生产/MySql 生产）。

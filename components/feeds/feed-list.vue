@@ -104,9 +104,12 @@ function status(row: FeedItem): { key: string, tone: 'danger' | 'success' | 'neu
                     <span class="muted">{{ cronLabel(row.cron) }}</span>
                 </template>
                 <template #cell-status="{row}">
-                    <CaomeiTag :tone="status(row).tone" size="sm">
-                        {{ status(row).label }}
-                    </CaomeiTag>
+                    <div class="status-cell">
+                        <CaomeiTag :tone="status(row).tone" size="sm">
+                            {{ status(row).label }}
+                        </CaomeiTag>
+                        <span v-if="row.lastErrorMessage" class="error-text">{{ row.lastErrorMessage }}</span>
+                    </div>
                 </template>
                 <template #cell-enabled="{row}">
                     <CaomeiSwitch
@@ -182,6 +185,9 @@ function status(row: FeedItem): { key: string, tone: 'danger' | 'success' | 'neu
                             {{ status(row).label }}
                         </CaomeiTag>
                     </div>
+                    <p v-if="row.lastErrorMessage" class="error-text">
+                        {{ row.lastErrorMessage }}
+                    </p>
                     <dl class="card-meta">
                         <div><dt>{{ t('feeds.categoryLabel') }}</dt><dd>{{ categoryName(row.categoryId) }}</dd></div>
                         <div><dt>{{ t('feeds.cronLabel') }}</dt><dd>{{ cronLabel(row.cron) }}</dd></div>

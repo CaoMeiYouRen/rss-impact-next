@@ -128,7 +128,7 @@ useHead(() => ({ title: `${t('app.home.title')} - ${t('app.title')}` }))
             tone="danger"
             role="alert"
             :title="t('workbench.loadFailed')"
-            :description="error.message"
+            :description="t('workbench.loadFailed')"
         >
             <template #actions>
                 <CaomeiButton

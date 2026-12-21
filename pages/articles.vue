@@ -500,8 +500,8 @@ onMounted(() => {
                     <span v-if="readingArticle.author">{{ t('articles.author') }}: {{ readingArticle.author }}</span>
                     <span>{{ t('articles.publishedAt') }}: {{ formatDate(readingArticle.pubDate) }}</span>
                     <a
-                        v-if="readingArticle.link"
-                        :href="readingArticle.link"
+                        v-if="safeExternalLink(readingArticle.link)"
+                        :href="safeExternalLink(readingArticle.link)"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="meta-link"
