@@ -17,8 +17,9 @@
 - 已完成：Phase 0（基础骨架）、Phase 1（工程基础设施）。
   - 工程基础设施：统一响应/校验/错误处理、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架、用户/会话/账户实体。
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
-- 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`；阶段 2 待启动）。
-- 未开始：Phase 2 剩余项、Phase 3~6（阅读体验、Hook 引擎、AI 扩展、发布交付）。
+- 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
+- 进行中：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 正式立项，2A–2F 见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)）。
+- 未开始：阶段 3~4（管理端/旧库迁移/交付、AI 友好增强可选）及 Phase 2 剩余历史条目（阅读体验、Hook 引擎、AI 扩展、发布交付）。
 
 ## 3. 阶段规划
 

@@ -1,6 +1,6 @@
 # RSS Impact Next 阶段 2 实施规划：Hook 与自定义查询承接（草案，2026-12-21）
 
-> **状态：具体实施规划草案，待用户确认；未立项执行。** 本文件仅做盘点、拆分与契约设计，**不开始实现、不改运行代码、不安装依赖、不 push、不登记正式阶段执行**。阶段 2 的状态仍为“待启动”，以 `docs/plan/todo.md` 与 `docs/plan/roadmap.md` 为准；本文件同步更新 `docs/plan` 草案/backlog/todo 指针，不改 `AGENTS.md` 与规范文件。
+> **状态（2026-12-22 更新）：用户已确认本规划及 §8 全部待确认项（按推荐执行），阶段 2 已正式登记到 `docs/plan/todo.md` 并进入实施（2A–2F）。** 本文件保留为规划依据与契约来源；裁定与推送前纪律记录见 `docs/plan/todo.md` 阶段 2 章节，完成状态以 `todo.md`/`roadmap.md` 与验证证据为准。历史说明：本文件最初仅为盘点、拆分与契约设计的草案，不包含实现代码。
 >
 > **关联文档**：[四阶段实施方案](./2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[决策细化与 S1.0/S1.1 实施就绪计划](./2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[新定位规划候选](./2026-12-20-repositioning-next-phase-candidates.md)、[UI/UX 与 caomei-ui 迁移方案](../../design/drafts/2026-12-20-ui-experience-redesign.md)、[数据库设计](../../design/database.md)、[迁移方案](../migration.md)、[当前待办](../todo.md)、[积压待办](../backlog.md)。
 

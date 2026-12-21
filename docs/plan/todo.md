@@ -3,7 +3,49 @@
 > 说明：本文件仅保留当前迭代（下一阶段）任务。已完成阶段请迁移到 `todo-archive.md`。
 > 本阶段对应 [迁移方案](./migration.md) 的 Phase 2 功能矩阵条目。
 
-> **下一阶段规划指针（未立项执行）**：阶段 2（Hook 与自定义查询承接）的具体实施规划草案已归档并同步积压池：[阶段 2 实施规划（草案，2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)。阶段 2 当前仍为“待启动”，尚未登记正式执行任务；待用户确认草案与待确认项后再另开实施任务。
+> **阶段 2 已正式立项（2026-12-22）**：用户确认阶段 2 实施规划及 §8 全部待确认项（按推荐执行），正式登记以下 2A–2F 任务并开始实施。规划依据：[阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)。
+
+## 新定位承接 · 阶段 2（2026-12-22 正式立项并实施）
+
+> **用户已确认裁定（2026-12-22，作为实施依据）**：
+>
+> 1. Docker 修复不作为阶段 2 前置；当前不阻塞阶段 2，可延后到阶段 3D 前或适合时处理（上 CI/推送前可暂不管）。
+> 2. Hook 出站采用独立 SSRF 环境变量口径：`SSRF_GUARD_ENABLED` 默认 true、`SSRF_ALLOW_PRIVATE_NETWORK` 默认 false、支持允许/拒绝 CIDR，与现有 `ALLOW_PRIVATE_FEED_URLS` 分离。
+> 3. 引入规划中依赖（feedsmith / xregexp / @cao-mei-you-ren/qbittorrent / parse-torrent / file-type / turndown / better-bytes 或自写 bytes helper）；AI 客户端自建 HTTP，不引入 openai SDK；token 估算优先评估 gpt-tokenizer，否则使用近似函数；每个依赖实现前完成供应链审查并锁版本，核对/必要时升级 `push-all-in-one`。
+> 4. `HookLog` 仅记录 notification / webhook，其他类型走应用日志。
+> 5. 自定义查询采用有界候选集后过滤再取 limit；空 pubDate 安全跳过。
+> 6. BitTorrent `autoRemove` 仅作用于受管资源或默认关闭/显式确认；新增可配置 `RESOURCE_MAX_FILE_SIZE` 默认上限（0 禁用）。
+> 7. 反转触发生产环境不发送 stack/cause，仅非生产环境保留。
+> 8. 现在正式立项并开始实施。
+>
+> **推送前强制纪律**：推送必须经用户明确确认；推送前须检查远端可得性、确认不含秘密/环境变量/密钥，并完成安全审计与 UI 审计；不得自动 push、发布或创建 PR/issue。本轮仅本地提交。
+
+- [ ] **2A 数据模型、共享类型与校验** (Priority: High)
+  - 范围：新增 Hook / HookLog / CustomQuery / Resource / DailyCount 实体与显式连接表、数据库注册、SQLite/PostgreSQL/MySQL 分支迁移与回滚；`lib/hooks` 类型/常量/filter-out 语义、`lib/utils/bytes`、Zod 配置/查询 Schema、旧配置 fixture 兼容与实体/迁移/单测。
+  - 验收标准：实体关系/索引/唯一约束/级联与 SET NULL 测试通过；迁移 SQLite 全量执行、重复执行幂等、可回滚再应用，PG/MySQL 分支 SQL 断言通过；6 类旧 Hook fixture 与 CustomQuery fixture 可解析且保留未知配置字段；filter/filterout 与旧语义对齐；`lint`/`typecheck`/`test`/`build` 通过；独立 Review Gate Pass。
+  - 进度：实现与测试完成，待独立 Review Gate 与提交收口（2026-12-22）；已新增 `xregexp@5.1.3`、升级并锁定 `push-all-in-one@4.7.2`（含 WPush 渠道兼容，供应链校验通过），`engines.node` 同步为 `^22.23.4 || ^24.22.1 || >=26.12.1`（Docker 基座 Node 24.18 低于该范围，待 Docker 交付链修复时一并升级，不作为本轮前置）。
+  - 验证边界：SQLite 已做迁移全量执行/幂等/回滚再应用实测；PostgreSQL/MySQL 分支仅做 SQL 静态断言，未连接真实实例执行（MySQL 双引号标识符/表达式默认值为既有迁移基线限制，后续真实实例验证或交付前补齐）；未读取真实密钥。
+  - 验收证据：待 Review Gate Pass 后补提交号与记录路径。
+
+- [ ] **2B 出站安全、通知包装、队列、日志与触发挂点** (Priority: High)
+  - 范围：共享出站 HTTP/SSRF 守卫（连接时校验/重定向/私网 env）、push-all-in-one 本地/远程包装、Hook 队列/并发/超时、HookLog 脱敏/截断与写入、保留清理任务、FeedFetchService 正常/反转派发挂点。
+  - 验收标准：SSRF/密钥脱敏/队列优先级/清理幂等/跨用户不触发测试与本地 mock；Review Gate Pass。
+
+- [ ] **2C 轻量 Hook、AI Hook 与反转触发** (Priority: High)
+  - 范围：notification / webhook / regular / aiSummary 执行器；Hook CRUD/options API 与 HookLog 只读 API；反转通知/Webhook；配置脱敏与掩码保留。
+  - 验收标准：旧语义/配置校验/反转限流/密钥不泄漏/CRUD 用户隔离与关联越权测试、外部服务 mock；Review Gate Pass。
+
+- [ ] **2D 下载 / BitTorrent Hook 与资源服务** (Priority: High)
+  - 范围：download / bitTorrent 执行器、ResourceService 与资源 API、`RESOURCE_MAX_FILE_SIZE` 上限、受管 autoRemove 边界、资源/日志保留清理。
+  - 验收标准：本地 mock 文件服务与 qBittorrent 测试、路径/文件引用保护/用户隔离；Review Gate Pass。
+
+- [ ] **2E 自定义查询服务、输出与 CRUD/公开接口** (Priority: High)
+  - 范围：CustomQuery CRUD（scope/format/AI 开关/关系归属/key 生成不可变/URL 派生/缓存失效）；查询解析（有界候选集/空 pubDate 安全）；RSS 2.0 / Atom / JSON Feed 输出与精确响应头；`GET /api/custom-query/rss/:id?key=` 兼容（恒定时间比较、无 envelope）。
+  - 验收标准：三格式输出/旧契约/key 授权/缓存/跨用户隔离测试；Review Gate Pass。
+
+- [ ] **2F 页面、导航、i18n、E2E 与浏览器验证** (Priority: High)
+  - 范围：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与组件、共享 filter 编辑、侧栏入口、双语词条、E2E/a11y/暗色/移动端/截图证据；文档更新与阶段收口。
+  - 验收标准：`test:e2e`/`test:a11y`/`check`/`lint-md`/`docs:build` 通过，外部触发流程 mock，独立 Review Gate Pass。
 
 ## 新定位承接 · 阶段 1（2026-12-21 用户确认按方案推进）
 

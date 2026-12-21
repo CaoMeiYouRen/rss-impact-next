@@ -8,7 +8,7 @@
 
 ### 2.1 依赖要求
 
-- Node.js >= 22.13（`@axe-core/playwright@4.14.1` / `@intlify/bundle-utils` 的最低要求；当前 CI/Docker 使用 Node 24；锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前需先升级原生依赖）
+- Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`（对齐 `push-all-in-one@4.7.2` 的 engines 要求，同时满足 `@axe-core/playwright@4.14.1` 等最低要求；当前 CI 使用 Node 24 最新版，本地验证使用 Node 24.22.1；锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前需先升级原生依赖；Docker 基座 Node 24.18 低于该范围，待 Docker 交付链修复时一并升级）
 
 ### 2.2 安装与启动
 
