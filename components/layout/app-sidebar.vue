@@ -1,72 +1,212 @@
 <script setup lang="ts">
-defineProps<{
+import type { Component } from 'vue'
+import { FileText, Folder, Home, Info, Rss, Users } from '@lucide/vue'
+import { stripLocalePrefix } from '~/i18n/config/locale-registry'
+import { useAuth } from '~/composables/use-auth'
+
+interface NavItem {
+    to: string
+    labelKey: string
+    icon: Component
+}
+
+const props = withDefaults(defineProps<{
     collapsed?: boolean
+    inDrawer?: boolean
+}>(), {
+    collapsed: false,
+    inDrawer: false,
+})
+
+const emit = defineEmits<{
+    (e: 'navigate'): void
 }>()
 
-const navItems = [
-    { label: '首页', icon: 'pi pi-home', to: '/' },
-    { label: '订阅源', icon: 'pi pi-rss', to: '/feeds' },
-    { label: '文章', icon: 'pi pi-file-text', to: '/articles' },
-    { label: 'Hooks', icon: 'pi pi-bolt', to: '/hooks' },
-    { label: '设置', icon: 'pi pi-cog', to: '/settings' },
+const { t } = useI18n()
+const localePath = useLocalePath()
+const route = useRoute()
+const { isAdmin } = useAuth()
+
+const navItems: NavItem[] = [
+    { to: '/', labelKey: 'nav.home', icon: Home },
+    { to: '/feeds', labelKey: 'nav.feeds', icon: Rss },
+    { to: '/categories', labelKey: 'nav.categories', icon: Folder },
+    { to: '/articles', labelKey: 'nav.articles', icon: FileText },
+    { to: '/about', labelKey: 'nav.about', icon: Info },
 ]
+
+const businessPath = computed(() => {
+    const pathname = stripLocalePrefix(route.path).replace(/\/+$/u, '')
+    return pathname || '/'
+})
+
+const isActive = (to: string): boolean => {
+    if (to === '/') {
+        return businessPath.value === '/'
+    }
+    return businessPath.value === to || businessPath.value.startsWith(`${to}/`)
+}
+
+const hideLabels = computed(() => props.collapsed && !props.inDrawer)
 </script>
 
 <template>
-    <aside class="app-sidebar" :class="{collapsed}">
-        <nav class="sidebar-nav">
+    <aside
+        class="app-sidebar"
+        :class="{'app-sidebar--collapsed': hideLabels, 'app-sidebar--drawer': inDrawer}"
+    >
+        <nav
+            class="sidebar-nav"
+            :aria-label="t('nav.menu')"
+        >
             <NuxtLink
                 v-for="item in navItems"
                 :key="item.to"
-                :to="item.to"
+                :to="localePath(item.to)"
                 class="nav-item"
+                :class="{'nav-item--active': isActive(item.to)}"
+                :aria-current="isActive(item.to) ? 'page' : undefined"
+                @click="emit('navigate')"
             >
-                <i :class="item.icon" />
-                <span v-if="!collapsed" class="nav-label">{{ item.label }}</span>
+                <component
+                    :is="item.icon"
+                    class="nav-icon"
+                    :size="20"
+                    aria-hidden="true"
+                />
+                <span
+                    class="nav-label"
+                    :class="{'sr-only': hideLabels}"
+                >{{ t(item.labelKey) }}</span>
             </NuxtLink>
         </nav>
+
+        <div
+            v-if="isAdmin"
+            class="sidebar-group"
+        >
+            <h2
+                class="sidebar-group-title"
+                :class="{'sr-only': hideLabels}"
+            >
+                {{ t('nav.adminTitle') }}
+            </h2>
+            <span
+                class="nav-item nav-item--disabled"
+                aria-disabled="true"
+            >
+                <Users
+                    class="nav-icon"
+                    :size="20"
+                    aria-hidden="true"
+                />
+                <span
+                    class="nav-label"
+                    :class="{'sr-only': hideLabels}"
+                >{{ t('nav.adminUsers') }}</span>
+                <span
+                    v-if="!hideLabels"
+                    class="nav-soon"
+                >{{ t('common.comingSoon') }}</span>
+            </span>
+        </div>
     </aside>
 </template>
 
 <style scoped>
 .app-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
     width: 240px;
-    background-color: var(--surface-color);
-    border-right: 1px solid var(--border-color);
-    transition: width 0.3s ease;
-    overflow: hidden;
+    flex-shrink: 0;
+    padding: 1rem 0.75rem;
+    background-color: var(--caomei-color-bg-elevated);
+    border-right: 1px solid var(--caomei-color-border);
+    transition: width 0.2s ease;
 }
 
-.app-sidebar.collapsed {
-    width: 60px;
+.app-sidebar--collapsed {
+    width: 68px;
+}
+
+.app-sidebar--drawer {
+    width: 100%;
+    height: 100%;
+    border-right: 0;
+    background-color: transparent;
 }
 
 .sidebar-nav {
     display: flex;
     flex-direction: column;
-    padding: 1rem 0;
+    gap: 0.25rem;
 }
 
 .nav-item {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    color: var(--text-color-secondary);
-    transition: all 0.2s ease;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--caomei-radius-md);
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-md);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-item:hover {
-    background-color: var(--border-color);
-    color: var(--text-color);
+    background-color: var(--caomei-color-bg-hover);
+    color: var(--caomei-color-text);
 }
 
-.nav-item.router-link-active {
-    background-color: var(--primary-color);
-    color: white;
+.nav-item--active {
+    background-color: var(--caomei-color-bg-selected);
+    color: var(--caomei-color-primary-text);
+}
+
+.nav-item--disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.nav-icon {
+    flex-shrink: 0;
 }
 
 .nav-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.nav-soon {
+    margin-left: auto;
+    font-size: var(--caomei-font-size-sm);
+    color: var(--caomei-color-text-muted);
+}
+
+.sidebar-group {
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--caomei-color-border);
+}
+
+.sidebar-group-title {
+    padding: 0 0.75rem 0.5rem;
+    font-size: var(--caomei-font-size-sm);
+    font-weight: 600;
+    color: var(--caomei-color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-sidebar,
+    .nav-item {
+        transition: none;
+    }
 }
 </style>
