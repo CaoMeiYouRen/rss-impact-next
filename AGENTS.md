@@ -11,7 +11,7 @@
 - **运行时**: Nitro (Server/API)
 - **包管理器**: PNPM
 - **质量约束**: ESLint + Stylelint + Vitest + Playwright/axe + `pnpm run check`（UI 残留/i18n parity）+ Conventional Commits
-- **当前阶段**: 新定位承接 · 阶段 1 实现与验证完成（Review Gate 记录见 artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md）（S1.0–S1.4：caomei-ui 基座、应用壳/认证/i18n/a11y、业务页重做、PrimeVue 清理与残留检查）；阶段 2 待启动，见 `docs/plan/todo.md`
+- **当前阶段**: 新定位承接 · 阶段 1 已完成（S1.0–S1.4：caomei-ui 基座、应用壳/认证/i18n/a11y、业务页重做、PrimeVue 清理与残留检查；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；阶段 2 待启动，见 `docs/plan/todo.md`
 
 ## 3. 核心协作准则
 

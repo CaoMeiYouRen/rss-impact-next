@@ -1,6 +1,6 @@
 # RSS Impact Next UI 与组件库规范
 
-> 适用阶段：2026-12-21 起（阶段 1 S1.0–S1.4 实现与全量验证完成（Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）：接入 `caomei-ui@1.9.0` + 根 Provider/应用壳/认证/三态主题/i18n/a11y 基线，重做全部业务页，移除 PrimeVue）。组件 API、主题 token 与迁移差异以上游文档为唯一事实源，本文只保留项目级接入约定与验证要求。
+> 适用阶段：2026-12-21 起（阶段 1 S1.0–S1.4 已完成（独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）：接入 `caomei-ui@1.9.0` + 根 Provider/应用壳/认证/三态主题/i18n/a11y 基线，重做全部业务页，移除 PrimeVue）。组件 API、主题 token 与迁移差异以上游文档为唯一事实源，本文只保留项目级接入约定与验证要求。
 
 ## 1. 技术栈与版本
 

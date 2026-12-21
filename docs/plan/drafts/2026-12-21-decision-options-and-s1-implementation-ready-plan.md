@@ -1,6 +1,6 @@
 # RSS Impact Next 决策细化与 S1.0 / S1.1 实施就绪计划（草案，2026-12-21）
 
-> **状态：2026-12-21 已获用户确认并进入实施；S1.0–S1.4 已按本计划落地，阶段 1 完成。** 本文件为当时形成的规划依据（决策选项与 S1.0/S1.1 文件级计划），实施状态以 `docs/plan/todo.md`、`docs/plan/roadmap.md` 与验证证据为准。
+> **状态：2026-12-21 已获用户确认并进入实施；S1.0–S1.4 已按本计划落地，阶段 1 已完成（独立 Review Gate Pass）。** 本文件为当时形成的规划依据（决策选项与 S1.0/S1.1 文件级计划），实施状态以 `docs/plan/todo.md`、`docs/plan/roadmap.md` 与验证证据为准。
 >
 > **关联文档**：[四阶段实施方案（草案）](./2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[新定位规划候选（方向已采纳）](./2026-12-20-repositioning-next-phase-candidates.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../../design/drafts/2026-12-20-ui-experience-redesign.md)、[当前待办](../todo.md)、[积压待办](../backlog.md)。
 
