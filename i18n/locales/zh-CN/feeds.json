@@ -76,7 +76,9 @@
       "EVERY_12_HOURS": "每12小时",
       "EVERY_DAY": "每天0点"
     },
-    "statusColumn": "状态"
+    "statusColumn": "状态",
+    "toggleFailed": "更新启用状态失败",
+    "deleteFailed": "删除订阅源失败"
   },
   "opml": {
     "title": "OPML 导入",

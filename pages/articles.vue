@@ -39,7 +39,7 @@ interface Paginated<T> {
     limit: number
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const confirmDialog = useConfirm()
 
@@ -92,7 +92,11 @@ function formatDate(value?: string | null): string {
         return '—'
     }
     const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(locale.value)
+}
+
+function safeExternalLink(link?: string | null): string | undefined {
+    return link && /^https?:\/\//i.test(link) ? link : undefined
 }
 
 async function loadArticles(): Promise<void> {

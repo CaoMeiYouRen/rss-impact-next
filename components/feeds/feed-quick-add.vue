@@ -133,6 +133,12 @@ async function onCreate(): Promise<void> {
             data-testid="feed-preview"
         >
             <div class="preview-head">
+                <img
+                    v-if="preview.imageUrl"
+                    :src="preview.imageUrl"
+                    alt=""
+                    class="preview-icon"
+                >
                 <div>
                     <h3>{{ preview.title || preview.url }}</h3>
                     <p v-if="preview.description" class="muted">
@@ -208,6 +214,14 @@ async function onCreate(): Promise<void> {
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.75rem;
+}
+
+.preview-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--caomei-radius-md);
+    object-fit: cover;
+    flex-shrink: 0;
 }
 
 .preview-head h3 {

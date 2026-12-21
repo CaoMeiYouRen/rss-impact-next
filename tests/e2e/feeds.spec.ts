@@ -67,4 +67,3 @@ test('feeds 快速添加、编辑、启停、刷新、OPML 导入导出与删除
     await dialog.getByRole('button', { name: '删除' }).click()
     await expect(rowFor(page, testInfo.project.name, 'Renamed Feed')).toHaveCount(0)
 })
-

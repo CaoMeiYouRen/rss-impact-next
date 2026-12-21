@@ -38,7 +38,7 @@ const columns = computed<DataTableColumn<CategoryItem>[]>(() => [
 function errorText(error: unknown, fallback: string): string {
     const status = (error as { statusCode?: number, status?: number })?.statusCode ?? (error as { status?: number })?.status
     if (status === 409) {
-        return t('categories.nameRequired')
+        return t('categories.duplicate')
     }
     const message = (error as { data?: { message?: string } })?.data?.message
     return typeof message === 'string' && message ? message : fallback

@@ -17,7 +17,8 @@
     "saveFailed": "保存分类失败",
     "deleteSuccess": "分类已删除",
     "loadFailed": "加载分类失败",
-    "deleteFailed": "删除分类失败"
+    "deleteFailed": "删除分类失败",
+    "duplicate": "同名分类已存在"
   },
   "articles": {
     "title": "文章列表",
@@ -69,7 +70,8 @@
     "saved": "代理配置已保存",
     "saveFailed": "保存代理配置失败",
     "deleteSuccess": "代理配置已删除",
-    "loadFailed": "加载代理配置失败"
+    "loadFailed": "加载代理配置失败",
+    "deleteFailed": "删除代理配置失败"
   },
   "personal": {
     "title": "个人中心",

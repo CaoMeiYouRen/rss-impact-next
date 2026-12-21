@@ -117,7 +117,7 @@ async function onDelete(item: ProxyItem): Promise<void> {
         toast.success(t('proxy.deleteSuccess'))
         await load()
     } catch {
-        toast.danger({ title: t('proxy.saveFailed') })
+        toast.danger({ title: t('proxy.deleteFailed') })
     }
 }
 

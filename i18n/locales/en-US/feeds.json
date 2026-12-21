@@ -76,7 +76,9 @@
       "EVERY_12_HOURS": "Every 12 hours",
       "EVERY_DAY": "Daily at midnight"
     },
-    "statusColumn": "Status"
+    "statusColumn": "Status",
+    "toggleFailed": "Failed to update enabled state",
+    "deleteFailed": "Failed to delete feed"
   },
   "opml": {
     "title": "Import OPML",

@@ -17,7 +17,8 @@
     "saveFailed": "Failed to save category",
     "deleteSuccess": "Category deleted",
     "loadFailed": "Failed to load categories",
-    "deleteFailed": "Failed to delete category"
+    "deleteFailed": "Failed to delete category",
+    "duplicate": "A category with this name already exists"
   },
   "articles": {
     "title": "Articles",
@@ -69,7 +70,8 @@
     "saved": "Proxy config saved",
     "saveFailed": "Failed to save proxy config",
     "deleteSuccess": "Proxy config deleted",
-    "loadFailed": "Failed to load proxy configs"
+    "loadFailed": "Failed to load proxy configs",
+    "deleteFailed": "Failed to delete proxy config"
   },
   "personal": {
     "title": "Profile",

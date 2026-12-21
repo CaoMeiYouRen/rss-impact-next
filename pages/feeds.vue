@@ -120,7 +120,7 @@ async function onToggle(feed: FeedItem, enabled: boolean): Promise<void> {
         toast.success(t('feeds.toggleSuccess'))
     } catch {
         feed.isEnabled = previous
-        toast.danger({ title: t('feeds.saveFailed') })
+        toast.danger({ title: t('feeds.toggleFailed') })
     }
 }
 
@@ -159,7 +159,7 @@ async function onDelete(feed: FeedItem): Promise<void> {
         }
         await loadFeeds()
     } catch {
-        toast.danger({ title: t('feeds.saveFailed') })
+        toast.danger({ title: t('feeds.deleteFailed') })
     }
 }
 

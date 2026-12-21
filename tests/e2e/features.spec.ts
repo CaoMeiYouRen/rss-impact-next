@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { E2E_BASE_URL, ensureDatabase } from './helpers/e2e-env'
+import { E2E_BASE_URL, E2E_PASSWORD, ensureDatabase } from './helpers/e2e-env'
 import { loginUser, rssBaseUrl, rowFor, startRssFixture, stopRssFixture } from './helpers/rss-fixture'
 
 test.beforeAll(startRssFixture)
@@ -87,7 +87,7 @@ test('articles 列表、搜索、详情阅读、批量已读与删除', async ({
     await expect(page.getByText('文章已删除', { exact: true }).first()).toBeVisible()
 })
 
-test('工作台统计、个人中心校验与主题/语言下无溢出', async ({ page }) => {
+test('工作台统计、个人中心校验与业务页无溢出（默认/深色/英文）', async ({ page }) => {
     await loginUser(page)
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('功能测试')
@@ -101,10 +101,29 @@ test('工作台统计、个人中心校验与主题/语言下无溢出', async (
     await passwordInputs.nth(2).fill('Mismatch123!')
     await page.getByRole('button', { name: '修改密码' }).click()
     await expect(page.getByRole('alert').filter({ hasText: '两次输入的新密码不一致' })).toBeVisible()
+    // 成功修改密码路径
+    await passwordInputs.nth(0).fill(E2E_PASSWORD)
+    await passwordInputs.nth(1).fill('NewPass123!')
+    await passwordInputs.nth(2).fill('NewPass123!')
+    await page.getByRole('button', { name: '修改密码' }).click()
+    await expect(page.getByText('密码已更新', { exact: true }).first()).toBeVisible()
+
     for (const route of ['/', '/feeds', '/categories', '/articles', '/proxy-configs', '/personal']) {
         await page.goto(route)
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
         expect(overflow, `${route} 横向溢出`).toBe(false)
+    }
+    await page.context().addCookies([{ name: 'ri-theme', value: 'dark', url: E2E_BASE_URL }])
+    for (const route of ['/', '/feeds', '/articles']) {
+        await page.goto(route)
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+        expect(overflow, `${route} 深色横向溢出`).toBe(false)
+    }
+    await page.context().addCookies([{ name: 'ri_locale', value: 'en-US', url: E2E_BASE_URL }])
+    for (const route of ['/en-US', '/en-US/feeds', '/en-US/articles']) {
+        await page.goto(route)
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+        expect(overflow, `${route} 英文横向溢出`).toBe(false)
     }
 })
 
@@ -119,7 +138,7 @@ test('@a11y 业务页面无 serious/critical axe 违规', async ({ page }) => {
     }
 })
 
-test('保存业务页面截图证据（浅/深、zh/en、桌面/移动）', async ({ page }, testInfo) => {
+test('保存业务页面截图证据（默认浅色 zh 全页；feeds/articles 深色与 en-US；桌面/移动）', async ({ page }, testInfo) => {
     await loginUser(page)
     const dir = path.resolve('artifacts/ui-validation/2026-12-21-s1.4')
     mkdirSync(dir, { recursive: true })

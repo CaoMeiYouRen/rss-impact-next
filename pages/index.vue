@@ -31,19 +31,50 @@ const requestFetch = useRequestFetch()
 const displayName = computed(() => user.value?.name?.trim() || user.value?.email || t('app.home.guest'))
 const roleLabel = computed(() => (isAdmin.value ? t('app.home.roleAdmin') : t('app.home.roleUser')))
 
-const { data: dashboard, pending, error, refresh } = await useAsyncData('workbench-stats', async () => {
-    const [feeds, categories, articles, unread] = await Promise.all([
-        requestFetch<ApiEnvelope<Paginated<unknown>>>('/api/feeds', { query: { page: 1, limit: 1 } }),
-        requestFetch<ApiEnvelope<unknown[]>>('/api/categories'),
-        requestFetch<ApiEnvelope<Paginated<ArticleSummary>>>('/api/articles', { query: { page: 1, limit: 5 } }),
-        requestFetch<ApiEnvelope<Paginated<ArticleSummary>>>('/api/articles', { query: { page: 1, limit: 1, isRead: 'false' } }),
-    ])
-    return {
-        feedsTotal: feeds.data.total,
-        categoriesCount: categories.data.length,
-        articlesTotal: articles.data.total,
-        unreadTotal: unread.data.total,
-        recent: articles.data.items,
+interface DashboardData {
+    feedsTotal: number
+    categoriesCount: number
+    articlesTotal: number
+    unreadTotal: number
+    recent: ArticleSummary[]
+}
+
+const emptyDashboard = (): DashboardData => ({
+    feedsTotal: 0,
+    categoriesCount: 0,
+    articlesTotal: 0,
+    unreadTotal: 0,
+    recent: [],
+})
+
+const { data: dashboard, pending, error, refresh } = await useAsyncData(
+    // key 按用户隔离，避免切换账号复用上一用户缓存
+    () => `workbench-stats:${user.value?.id ?? 'anonymous'}`,
+    async (): Promise<DashboardData> => {
+        if (!user.value) {
+            return emptyDashboard()
+        }
+        const [feeds, categories, articles, unread] = await Promise.all([
+            requestFetch<ApiEnvelope<Paginated<unknown>>>('/api/feeds', { query: { page: 1, limit: 1 } }),
+            requestFetch<ApiEnvelope<unknown[]>>('/api/categories'),
+            requestFetch<ApiEnvelope<Paginated<ArticleSummary>>>('/api/articles', { query: { page: 1, limit: 5 } }),
+            requestFetch<ApiEnvelope<Paginated<ArticleSummary>>>('/api/articles', { query: { page: 1, limit: 1, isRead: 'false' } }),
+        ])
+        return {
+            feedsTotal: feeds.data.total,
+            categoriesCount: categories.data.length,
+            articlesTotal: articles.data.total,
+            unreadTotal: unread.data.total,
+            recent: articles.data.items,
+        }
+    },
+    { watch: [() => user.value?.id] },
+)
+
+// 客户端挂载后刷新一次，避免回访时看到旧统计（hydration 阶段仍复用 SSR payload）
+onMounted(() => {
+    if (user.value) {
+        void refresh()
     }
 })
 

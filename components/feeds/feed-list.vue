@@ -262,6 +262,20 @@ function status(row: FeedItem): { key: string, tone: 'danger' | 'success' | 'neu
     color: var(--caomei-color-text-muted);
 }
 
+.status-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    align-items: flex-start;
+}
+
+.error-text {
+    margin: 0;
+    color: var(--caomei-color-danger-text);
+    font-size: var(--caomei-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
 .row-actions {
     display: inline-flex;
     gap: 0.125rem;
