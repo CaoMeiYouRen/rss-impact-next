@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { FileText, Folder, Home, Info, Rss, Users } from '@lucide/vue'
+import { FileText, Folder, Globe, Home, Info, Rss, UserRound, Users } from '@lucide/vue'
 import { stripLocalePrefix } from '~/i18n/config/locale-registry'
 import { useAuth } from '~/composables/use-auth'
 
@@ -32,6 +32,8 @@ const navItems: NavItem[] = [
     { to: '/feeds', labelKey: 'nav.feeds', icon: Rss },
     { to: '/categories', labelKey: 'nav.categories', icon: Folder },
     { to: '/articles', labelKey: 'nav.articles', icon: FileText },
+    { to: '/proxy-configs', labelKey: 'workbench.proxy', icon: Globe },
+    { to: '/personal', labelKey: 'workbench.personal', icon: UserRound },
     { to: '/about', labelKey: 'nav.about', icon: Info },
 ]
 

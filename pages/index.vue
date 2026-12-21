@@ -1,45 +1,74 @@
 <script setup lang="ts">
-import {
-    ArrowUpRight,
-    FileText,
-    Folder,
-    Rss,
-    Sparkles,
-    UserRound,
-} from '@lucide/vue'
+import { ArrowUpRight, FileText, Folder, Globe, Rss, UserRound } from '@lucide/vue'
 import { useAuth } from '~/composables/use-auth'
+
+interface ApiEnvelope<T> {
+    code: number
+    message: string
+    data: T
+}
+
+interface Paginated<T> {
+    items: T[]
+    total: number
+    page: number
+    limit: number
+}
+
+interface ArticleSummary {
+    id: string
+    title?: string | null
+    pubDate?: string | null
+    isRead?: boolean
+    feedId?: string | null
+}
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const { user, isAdmin } = useAuth()
+const { user } = useAuth()
+const requestFetch = useRequestFetch()
 
 const displayName = computed(() => user.value?.name?.trim() || user.value?.email || t('app.home.guest'))
-const roleLabel = computed(() => (isAdmin.value ? t('app.home.roleAdmin') : t('app.home.roleUser')))
 
-const quickLinks = computed(() => [
-    {
-        to: localePath('/feeds'),
-        title: t('app.home.quickFeeds'),
-        description: t('app.home.quickFeedsDesc'),
-        icon: Rss,
-    },
-    {
-        to: localePath('/categories'),
-        title: t('app.home.quickCategories'),
-        description: t('app.home.quickCategoriesDesc'),
-        icon: Folder,
-    },
-    {
-        to: localePath('/articles'),
-        title: t('app.home.quickArticles'),
-        description: t('app.home.quickArticlesDesc'),
-        icon: FileText,
-    },
+const { data: dashboard, pending, error, refresh } = await useAsyncData('workbench-stats', async () => {
+    const [feeds, categories, articles, unread] = await Promise.all([
+        requestFetch<ApiEnvelope<Paginated<unknown>>>('/api/feeds', { query: { page: 1, limit: 1 } }),
+        requestFetch<ApiEnvelope<unknown[]>>('/api/categories'),
+        requestFetch<ApiEnvelope<Paginated<ArticleSummary>>>('/api/articles', { query: { page: 1, limit: 5 } }),
+        requestFetch<ApiEnvelope<Paginated<ArticleSummary>>>('/api/articles', { query: { page: 1, limit: 1, isRead: 'false' } }),
+    ])
+    return {
+        feedsTotal: feeds.data.total,
+        categoriesCount: categories.data.length,
+        articlesTotal: articles.data.total,
+        unreadTotal: unread.data.total,
+        recent: articles.data.items,
+    }
+})
+
+const stats = computed(() => [
+    { label: t('workbench.feeds'), value: dashboard.value?.feedsTotal ?? 0, to: localePath('/feeds'), icon: Rss },
+    { label: t('workbench.categories'), value: dashboard.value?.categoriesCount ?? 0, to: localePath('/categories'), icon: Folder },
+    { label: t('workbench.articles'), value: dashboard.value?.articlesTotal ?? 0, to: localePath('/articles'), icon: FileText },
+    { label: t('workbench.unread'), value: dashboard.value?.unreadTotal ?? 0, to: localePath('/articles'), icon: FileText },
 ])
 
-useHead(() => ({
-    title: `${t('app.home.title')} - ${t('app.title')}`,
-}))
+const quickLinks = computed(() => [
+    { to: localePath('/feeds'), label: t('workbench.manageFeeds'), icon: Rss },
+    { to: localePath('/articles'), label: t('workbench.viewAll'), icon: FileText },
+    { to: localePath('/proxy-configs'), label: t('workbench.proxy'), icon: Globe },
+    { to: localePath('/personal'), label: t('workbench.personal'), icon: UserRound },
+])
+
+function formatDate(value?: string | null): string {
+    if (!value) {
+        return '—'
+    }
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+}
+
+useHead(() => ({ title: `${t('app.home.title')} - ${t('app.title')}` }))
 </script>
 
 <template>
@@ -54,91 +83,93 @@ useHead(() => ({
             </p>
         </header>
 
-        <div class="home-grid">
-            <CaomeiCard
-                as="section"
-                class="home-card"
-            >
-                <template #title>
-                    <h2 class="card-heading">
-                        <UserRound
-                            :size="20"
-                            aria-hidden="true"
-                        />
-                        {{ t('app.home.currentUser') }}
-                    </h2>
-                </template>
-                <dl class="user-meta">
-                    <div>
-                        <dt>{{ t('auth.register.nameLabel') }}</dt>
-                        <dd>{{ displayName }}</dd>
-                    </div>
-                    <div>
-                        <dt>{{ t('app.home.email') }}</dt>
-                        <dd>{{ user?.email ?? '—' }}</dd>
-                    </div>
-                    <div>
-                        <dt>{{ t('app.home.role') }}</dt>
-                        <dd>{{ roleLabel }}</dd>
-                    </div>
-                </dl>
-            </CaomeiCard>
-
-            <CaomeiCard
-                as="section"
-                class="home-card home-card--coming"
-            >
-                <template #title>
-                    <h2 class="card-heading">
-                        <Sparkles
-                            :size="20"
-                            aria-hidden="true"
-                        />
-                        {{ t('app.home.comingSoonTitle') }}
-                    </h2>
-                </template>
-                <p class="coming-desc">
-                    {{ t('app.home.comingSoonDesc') }}
-                </p>
-            </CaomeiCard>
-        </div>
-
-        <section
-            class="quick-section"
-            aria-labelledby="quick-links-title"
+        <CaomeiMessage
+            v-if="error"
+            tone="danger"
+            role="alert"
+            :title="t('workbench.loadFailed')"
+            :description="error.message"
         >
-            <h2 id="quick-links-title">
-                {{ t('app.home.quickLinks') }}
-            </h2>
-            <div class="quick-grid">
-                <NuxtLink
-                    v-for="item in quickLinks"
-                    :key="item.to"
-                    :to="item.to"
-                    class="quick-link"
-                    data-testid="quick-link"
+            <template #actions>
+                <CaomeiButton
+                    variant="secondary"
+                    size="sm"
+                    @click="refresh()"
                 >
-                    <span
-                        class="quick-icon"
-                        aria-hidden="true"
+                    {{ t('actions.retry') }}
+                </CaomeiButton>
+            </template>
+        </CaomeiMessage>
+
+        <div v-if="pending" class="stats-grid">
+            <CaomeiSkeleton
+                v-for="index in 4"
+                :key="index"
+                variant="rectangular"
+                :height="96"
+            />
+        </div>
+        <section
+            v-else
+            class="stats-grid"
+            :aria-label="t('workbench.statsTitle')"
+        >
+            <CaomeiCard
+                v-for="stat in stats"
+                :key="stat.label"
+                class="stat-card"
+            >
+                <div class="stat-row">
+                    <span class="stat-icon" aria-hidden="true"><component :is="stat.icon" :size="20" /></span>
+                    <div>
+                        <p class="stat-value">
+                            {{ stat.value }}
+                        </p>
+                        <p class="stat-label">
+                            {{ stat.label }}
+                        </p>
+                    </div>
+                </div>
+            </CaomeiCard>
+        </section>
+
+        <div class="home-grid">
+            <CaomeiCard as="section" :title="t('workbench.recentArticles')">
+                <CaomeiEmpty v-if="!dashboard?.recent.length" :title="t('workbench.noRecent')" />
+                <ul v-else class="recent-list">
+                    <li v-for="article in dashboard.recent" :key="article.id">
+                        <NuxtLink :to="localePath('/articles')" class="recent-item">
+                            <span class="recent-title" :class="{unread: !article.isRead}">{{ article.title || t('articles.noTitle') }}</span>
+                            <span class="recent-date">{{ formatDate(article.pubDate) }}</span>
+                        </NuxtLink>
+                    </li>
+                </ul>
+            </CaomeiCard>
+
+            <CaomeiCard as="section" :title="t('app.home.quickLinks')">
+                <div class="quick-grid">
+                    <NuxtLink
+                        v-for="item in quickLinks"
+                        :key="item.to"
+                        :to="item.to"
+                        class="quick-link"
+                        data-testid="quick-link"
                     >
                         <component
                             :is="item.icon"
-                            :size="22"
+                            :size="20"
+                            aria-hidden="true"
                         />
-                    </span>
-                    <span class="quick-body">
-                        <span class="quick-title">{{ item.title }}</span>
-                        <span class="quick-desc">{{ item.description }}</span>
-                    </span>
-                    <ArrowUpRight
-                        class="quick-arrow"
-                        :size="18"
-                        aria-hidden="true"
-                    />
-                </NuxtLink>
-            </div>
-        </section>
+                        <span>{{ item.label }}</span>
+                        <ArrowUpRight
+                            class="quick-arrow"
+                            :size="16"
+                            aria-hidden="true"
+                        />
+                    </NuxtLink>
+                </div>
+            </CaomeiCard>
+        </div>
     </div>
 </template>
 
@@ -146,7 +177,7 @@ useHead(() => ({
 .home-page {
     display: flex;
     flex-direction: column;
-    gap: 1.75rem;
+    gap: 1.5rem;
     width: 100%;
     max-width: 1040px;
     margin: 0 auto;
@@ -181,98 +212,23 @@ useHead(() => ({
     line-height: 1.5;
 }
 
-.home-grid {
+.stats-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
 }
 
-.home-card {
+.stat-card {
     height: 100%;
 }
 
-.card-heading {
+.stat-row {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin: 0;
-    font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 1.35;
-}
-
-.user-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    margin: 0;
-}
-
-.user-meta > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem;
-}
-
-.user-meta dt {
-    min-width: 4.5rem;
-    color: var(--caomei-color-text-muted);
-    font-size: var(--caomei-font-size-sm);
-}
-
-.user-meta dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-size: var(--caomei-font-size-md);
-    font-weight: 500;
-}
-
-.coming-desc {
-    margin: 0;
-    color: var(--caomei-color-text-muted);
-    font-size: var(--caomei-font-size-md);
-    line-height: 1.6;
-}
-
-.quick-section {
-    display: flex;
-    flex-direction: column;
     gap: 0.75rem;
 }
 
-.quick-section h2 {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-}
-
-.quick-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
-.quick-link {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1rem;
-    background-color: var(--caomei-color-bg-elevated);
-    border: 1px solid var(--caomei-color-border);
-    border-radius: var(--caomei-radius-lg);
-    color: var(--caomei-color-text);
-    text-decoration: none;
-    transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.quick-link:hover {
-    border-color: var(--caomei-color-primary);
-    color: var(--caomei-color-text);
-    transform: translateY(-1px);
-}
-
-.quick-icon {
+.stat-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -284,40 +240,103 @@ useHead(() => ({
     color: var(--caomei-color-primary-text);
 }
 
-.quick-body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
+.stat-value {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
 }
 
-.quick-title {
-    font-size: var(--caomei-font-size-md);
+.stat-label {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-sm);
+}
+
+.home-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recent-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem;
+    border-radius: var(--caomei-radius-md);
+    color: var(--caomei-color-text);
+    text-decoration: none;
+}
+
+.recent-item:hover {
+    background-color: var(--caomei-color-bg-hover);
+    color: var(--caomei-color-text);
+}
+
+.recent-title {
+    overflow-wrap: anywhere;
+}
+
+.recent-title.unread {
     font-weight: 600;
 }
 
-.quick-desc {
+.recent-date {
     color: var(--caomei-color-text-muted);
     font-size: var(--caomei-font-size-sm);
-    line-height: 1.5;
+}
+
+.quick-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+}
+
+.quick-link {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+    color: var(--caomei-color-text);
+    text-decoration: none;
+}
+
+.quick-link:hover {
+    border-color: var(--caomei-color-primary);
+    color: var(--caomei-color-text);
 }
 
 .quick-arrow {
-    flex-shrink: 0;
+    margin-left: auto;
     color: var(--caomei-color-text-muted);
 }
 
 @media (width <= 860px) {
-    .home-grid,
-    .quick-grid {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .home-grid {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .quick-link {
-        transition: none;
+@media (width <= 480px) {
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 </style>
