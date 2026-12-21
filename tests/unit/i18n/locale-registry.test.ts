@@ -4,11 +4,13 @@ import zhApp from '@/i18n/locales/zh-CN/app.json'
 import zhNav from '@/i18n/locales/zh-CN/nav.json'
 import zhAuth from '@/i18n/locales/zh-CN/auth.json'
 import zhErrors from '@/i18n/locales/zh-CN/errors.json'
+import zhFeeds from '@/i18n/locales/zh-CN/feeds.json'
 import enCommon from '@/i18n/locales/en-US/common.json'
 import enApp from '@/i18n/locales/en-US/app.json'
 import enNav from '@/i18n/locales/en-US/nav.json'
 import enAuth from '@/i18n/locales/en-US/auth.json'
 import enErrors from '@/i18n/locales/en-US/errors.json'
+import enFeeds from '@/i18n/locales/en-US/feeds.json'
 import {
     DEFAULT_LOCALE,
     ENABLED_LOCALES,
@@ -79,8 +81,8 @@ describe('locale registry', () => {
     })
 
     it('zh-CN 与 en-US 词条 key 完全对齐且无空值', () => {
-        const zhMessages = [zhCommon, zhApp, zhNav, zhAuth, zhErrors]
-        const enMessages = [enCommon, enApp, enNav, enAuth, enErrors]
+        const zhMessages = [zhCommon, zhApp, zhNav, zhAuth, zhErrors, zhFeeds]
+        const enMessages = [enCommon, enApp, enNav, enAuth, enErrors, enFeeds]
         const zhKeys = zhMessages.flatMap((messages) => flattenKeys(messages)).sort()
         const enKeys = enMessages.flatMap((messages) => flattenKeys(messages)).sort()
         expect(new Set(zhKeys).size).toBe(zhKeys.length)

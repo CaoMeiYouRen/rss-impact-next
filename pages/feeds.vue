@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useToast } from 'primevue/usetoast'
-import { RSS_CRON_OPTIONS } from '~/lib/rss/constants'
+import { Download, Plus, RefreshCw, Upload } from '@lucide/vue'
 
 interface FeedItem {
     id: string
@@ -14,10 +13,14 @@ interface FeedItem {
     lastFetchedAt?: string | null
     lastErrorAt?: string | null
     lastErrorMessage?: string | null
-    createdAt: string
 }
 
 interface CategoryItem {
+    id: string
+    name: string
+}
+
+interface ProxyItem {
     id: string
     name: string
 }
@@ -26,7 +29,6 @@ interface ApiEnvelope<T> {
     code: number
     message: string
     data: T
-    timestamp: string
 }
 
 interface Paginated<T> {
@@ -34,414 +36,312 @@ interface Paginated<T> {
     total: number
     page: number
     limit: number
-    totalPages: number
 }
 
+const { t } = useI18n()
 const toast = useToast()
+const confirmDialog = useConfirm()
 
 const feeds = ref<FeedItem[]>([])
 const categories = ref<CategoryItem[]>([])
+const proxies = ref<ProxyItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const limit = ref(10)
+const filterCategory = ref('')
 const loading = ref(false)
+const loadError = ref('')
 const refreshingId = ref('')
 
-const dialogVisible = ref(false)
-const dialogMode = ref<'create' | 'edit'>('create')
-const saving = ref(false)
+const formOpen = ref(false)
+const formMode = ref<'create' | 'edit'>('create')
 const editingFeed = ref<FeedItem | null>(null)
-const form = ref({
-    url: '',
-    title: '',
-    cron: 'EVERY_10_MINUTES',
-    isEnabled: true,
-    isFullText: false,
-    categoryId: null as string | null,
-})
+const importOpen = ref(false)
 
-async function loadFeeds() {
+const categoryFilterOptions = computed(() => [
+    { label: t('feeds.allCategories'), value: '' },
+    ...categories.value.map((item) => ({ label: item.name, value: item.id })),
+])
+
+async function loadFeeds(): Promise<void> {
     loading.value = true
+    loadError.value = ''
     try {
-        const res = await $fetch<ApiEnvelope<Paginated<FeedItem>>>('/api/feeds', {
-            query: { page: page.value, limit: limit.value },
-        })
+        const query: Record<string, string | number> = { page: page.value, limit: limit.value }
+        if (filterCategory.value) {
+            query.categoryId = filterCategory.value
+        }
+        const res = await $fetch<ApiEnvelope<Paginated<FeedItem>>>('/api/feeds', { query })
         feeds.value = res.data.items
         total.value = res.data.total
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : '加载失败'
-        toast.add({ severity: 'error', summary: '加载失败', detail: message, life: 3000 })
+    } catch {
+        loadError.value = t('feeds.loadFailed')
     } finally {
         loading.value = false
     }
 }
 
-async function loadCategories() {
+async function loadMeta(): Promise<void> {
     try {
-        const res = await $fetch<ApiEnvelope<CategoryItem[]>>('/api/categories')
-        categories.value = res.data
+        const [categoryRes, proxyRes] = await Promise.all([
+            $fetch<ApiEnvelope<CategoryItem[]>>('/api/categories'),
+            $fetch<ApiEnvelope<ProxyItem[]>>('/api/proxy-configs'),
+        ])
+        categories.value = categoryRes.data
+        proxies.value = proxyRes.data
     } catch {
         categories.value = []
+        proxies.value = []
     }
 }
 
-function openCreate() {
-    dialogMode.value = 'create'
+function openCreate(): void {
+    formMode.value = 'create'
     editingFeed.value = null
-    form.value = {
-        url: '',
-        title: '',
-        cron: 'EVERY_10_MINUTES',
-        isEnabled: true,
-        isFullText: false,
-        categoryId: categories.value[0]?.id ?? null,
-    }
-    dialogVisible.value = true
+    formOpen.value = true
 }
 
-function openEdit(feed: FeedItem) {
-    dialogMode.value = 'edit'
+function openEdit(feed: FeedItem): void {
+    formMode.value = 'edit'
     editingFeed.value = feed
-    form.value = {
-        url: feed.url,
-        title: feed.title,
-        cron: feed.cron,
-        isEnabled: feed.isEnabled,
-        isFullText: feed.isFullText,
-        categoryId: feed.categoryId ?? null,
-    }
-    dialogVisible.value = true
+    formOpen.value = true
 }
 
-async function saveFeed() {
-    if (!form.value.url) {
-        toast.add({ severity: 'warn', summary: '提示', detail: '请填写订阅源 URL', life: 3000 })
-        return
-    }
-    saving.value = true
+function onFilterChange(): void {
+    page.value = 1
+    void loadFeeds()
+}
+
+async function onToggle(feed: FeedItem, enabled: boolean): Promise<void> {
+    const previous = feed.isEnabled
+    feed.isEnabled = enabled
     try {
-        if (dialogMode.value === 'create') {
-            await $fetch('/api/feeds', { method: 'POST', body: form.value })
-            toast.add({ severity: 'success', summary: '创建成功', life: 3000 })
-        } else if (editingFeed.value) {
-            await $fetch(`/api/feeds/${editingFeed.value.id}`, { method: 'PUT', body: form.value })
-            toast.add({ severity: 'success', summary: '更新成功', life: 3000 })
-        }
-        dialogVisible.value = false
-        await loadFeeds()
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : '保存失败'
-        toast.add({ severity: 'error', summary: '保存失败', detail: message, life: 3000 })
-    } finally {
-        saving.value = false
+        await $fetch(`/api/feeds/${feed.id}`, { method: 'PUT', body: { isEnabled: enabled } })
+        toast.success(t('feeds.toggleSuccess'))
+    } catch {
+        feed.isEnabled = previous
+        toast.danger({ title: t('feeds.saveFailed') })
     }
 }
 
-async function toggleEnabled(feed: FeedItem) {
-    try {
-        await $fetch(`/api/feeds/${feed.id}`, {
-            method: 'PUT',
-            body: { isEnabled: feed.isEnabled },
-        })
-    } catch (error: unknown) {
-        feed.isEnabled = !feed.isEnabled
-        const message = error instanceof Error ? error.message : '更新失败'
-        toast.add({ severity: 'error', summary: '更新失败', detail: message, life: 3000 })
-    }
-}
-
-async function refreshFeed(feed: FeedItem) {
+async function onRefresh(feed: FeedItem): Promise<void> {
     refreshingId.value = feed.id
     try {
         const res = await $fetch<ApiEnvelope<{ newArticleCount: number, skippedCount: number }>>(
             `/api/feeds/${feed.id}/refresh`,
             { method: 'POST' },
         )
-        toast.add({
-            severity: 'success',
-            summary: '刷新完成',
-            detail: `新增 ${res.data.newArticleCount} 篇，跳过 ${res.data.skippedCount} 篇`,
-            life: 3000,
-        })
+        toast.success(t('feeds.refreshSuccess', { added: res.data.newArticleCount, skipped: res.data.skippedCount }))
         await loadFeeds()
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : '刷新失败'
-        toast.add({ severity: 'error', summary: '刷新失败', detail: message, life: 5000 })
+    } catch {
+        toast.danger({ title: t('feeds.refreshFailed') })
     } finally {
         refreshingId.value = ''
     }
 }
 
-async function deleteFeed(feed: FeedItem) {
+async function onDelete(feed: FeedItem): Promise<void> {
+    const confirmed = await confirmDialog.confirm({
+        title: t('feeds.deleteTitle'),
+        description: t('feeds.deleteDesc'),
+        confirmLabel: t('actions.delete'),
+        cancelLabel: t('actions.cancel'),
+        tone: 'danger',
+    })
+    if (!confirmed) {
+        return
+    }
     try {
         await $fetch(`/api/feeds/${feed.id}`, { method: 'DELETE' })
-        toast.add({ severity: 'success', summary: '删除成功', life: 3000 })
+        toast.success(t('feeds.deleteSuccess'))
+        if (feeds.value.length === 1 && page.value > 1) {
+            page.value -= 1
+        }
         await loadFeeds()
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : '删除失败'
-        toast.add({ severity: 'error', summary: '删除失败', detail: message, life: 3000 })
+    } catch {
+        toast.danger({ title: t('feeds.saveFailed') })
     }
 }
 
-function formatCron(cron: string): string {
-    return RSS_CRON_OPTIONS.find((option) => option.value === cron)?.label ?? cron
+async function onSaved(): Promise<void> {
+    await loadFeeds()
+    await loadMeta()
 }
 
+async function exportOpml(): Promise<void> {
+    const link = document.createElement('a')
+    link.href = '/api/feeds/export'
+    link.download = 'rss-impact-subscriptions.opml'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+}
+
+async function onImported(): Promise<void> {
+    page.value = 1
+    await loadFeeds()
+    await loadMeta()
+}
+
+useHead(() => ({ title: `${t('feeds.title')} - ${t('app.title')}` }))
+
 onMounted(() => {
-    loadFeeds()
-    loadCategories()
+    void loadFeeds()
+    void loadMeta()
 })
 </script>
 
 <template>
     <div class="feeds-page">
-        <div class="page-header">
-            <h2>订阅管理</h2>
-            <Button
-                label="添加订阅"
-                icon="pi pi-plus"
-                @click="openCreate"
+        <header class="page-heading">
+            <div>
+                <h1>{{ t('feeds.title') }}</h1>
+                <p>{{ t('feeds.subtitle') }}</p>
+            </div>
+            <div class="heading-actions">
+                <CaomeiButton variant="secondary" @click="exportOpml">
+                    <template #icon>
+                        <Download aria-hidden="true" />
+                    </template>
+                    {{ t('feeds.export') }}
+                </CaomeiButton>
+                <CaomeiButton variant="secondary" @click="importOpen = true">
+                    <template #icon>
+                        <Upload aria-hidden="true" />
+                    </template>
+                    {{ t('feeds.import') }}
+                </CaomeiButton>
+                <CaomeiButton variant="primary" @click="openCreate">
+                    <template #icon>
+                        <Plus aria-hidden="true" />
+                    </template>
+                    {{ t('feeds.add') }}
+                </CaomeiButton>
+            </div>
+        </header>
+
+        <FeedsFeedQuickAdd @created="onSaved" />
+
+        <div class="toolbar">
+            <CaomeiSelect
+                v-model="filterCategory"
+                :options="categoryFilterOptions"
+                option-label="label"
+                option-value="value"
+                allow-empty-value
+                :label="t('feeds.filterCategory')"
+                :aria-label="t('feeds.filterCategory')"
+                class="category-filter"
+                @update:model-value="onFilterChange"
             />
+            <CaomeiButton
+                variant="ghost"
+                :loading="loading"
+                @click="loadFeeds"
+            >
+                <template #icon>
+                    <RefreshCw aria-hidden="true" />
+                </template>
+                {{ t('actions.refresh') }}
+            </CaomeiButton>
         </div>
 
-        <Card>
-            <template #content>
-                <DataTable
-                    :value="feeds"
-                    :loading="loading"
-                    striped-rows
-                    size="small"
-                >
-                    <Column field="title" header="标题">
-                        <template #body="{data}">
-                            <div class="feed-title">
-                                <i class="pi pi-rss" />
-                                <span>{{ data.title || data.url }}</span>
-                            </div>
-                        </template>
-                    </Column>
-                    <Column field="url" header="URL">
-                        <template #body="{data}">
-                            <span class="feed-url">{{ data.url }}</span>
-                        </template>
-                    </Column>
-                    <Column header="分类">
-                        <template #body="{data}">
-                            <Tag
-                                v-if="data.categoryId"
-                                :value="categories.find((c) => c.id === data.categoryId)?.name ?? '未知'"
-                                severity="secondary"
-                            />
-                            <span v-else class="muted">未分类</span>
-                        </template>
-                    </Column>
-                    <Column header="频率">
-                        <template #body="{data}">
-                            {{ formatCron(data.cron) }}
-                        </template>
-                    </Column>
-                    <Column header="状态">
-                        <template #body="{data}">
-                            <Tag
-                                v-if="data.lastErrorMessage"
-                                :value="'错误'"
-                                severity="danger"
-                                :title="data.lastErrorMessage"
-                            />
-                            <Tag
-                                v-else-if="data.lastFetchedAt"
-                                :value="'正常'"
-                                severity="success"
-                            />
-                            <Tag
-                                v-else
-                                :value="'未抓取'"
-                                severity="secondary"
-                            />
-                        </template>
-                    </Column>
-                    <Column header="启用">
-                        <template #body="{data}">
-                            <InputSwitch
-                                :model-value="data.isEnabled"
-                                @update:model-value="(value: boolean) => {
-                                    data.isEnabled = value; toggleEnabled(data)
-                                }"
-                            />
-                        </template>
-                    </Column>
-                    <Column header="全文" style="width: 80px">
-                        <template #body="{data}">
-                            <i
-                                v-if="data.isFullText"
-                                class="pi pi-check"
-                                style="color: var(--primary-color)"
-                            />
-                        </template>
-                    </Column>
-                    <Column header="操作" style="width: 200px">
-                        <template #body="{data}">
-                            <Button
-                                icon="pi pi-refresh"
-                                text
-                                rounded
-                                :loading="refreshingId === data.id"
-                                title="手动刷新"
-                                @click="refreshFeed(data)"
-                            />
-                            <Button
-                                icon="pi pi-pencil"
-                                text
-                                rounded
-                                title="编辑"
-                                @click="openEdit(data)"
-                            />
-                            <Button
-                                icon="pi pi-trash"
-                                text
-                                rounded
-                                severity="danger"
-                                title="删除"
-                                @click="deleteFeed(data)"
-                            />
-                        </template>
-                    </Column>
-                </DataTable>
-            </template>
-        </Card>
-
-        <Dialog
-            v-model:visible="dialogVisible"
-            :header="dialogMode === 'create' ? '添加订阅' : '编辑订阅'"
-            modal
-            :style="{width: '480px'}"
+        <CaomeiMessage
+            v-if="loadError"
+            tone="danger"
+            role="alert"
+            :title="t('feeds.loadFailed')"
+            :description="loadError"
         >
-            <div class="form-grid">
-                <div class="field">
-                    <label>URL *</label>
-                    <InputText
-                        v-model="form.url"
-                        placeholder="https://example.com/feed.xml"
-                        class="w-full"
-                        :disabled="dialogMode === 'edit'"
-                    />
-                </div>
-                <div class="field">
-                    <label>标题</label>
-                    <InputText
-                        v-model="form.title"
-                        placeholder="留空则抓取后自动填充"
-                        class="w-full"
-                    />
-                </div>
-                <div class="field">
-                    <label>抓取频率</label>
-                    <Select
-                        v-model="form.cron"
-                        :options="RSS_CRON_OPTIONS"
-                        option-label="label"
-                        option-value="value"
-                        class="w-full"
-                    />
-                </div>
-                <div class="field">
-                    <label>分类</label>
-                    <Select
-                        v-model="form.categoryId"
-                        :options="[{id: null, name: '未分类'}, ...categories]"
-                        option-label="name"
-                        option-value="id"
-                        class="w-full"
-                    />
-                </div>
-                <div class="field-row">
-                    <label class="inline-label">启用</label>
-                    <InputSwitch v-model="form.isEnabled" />
-                </div>
-                <div class="field-row">
-                    <label class="inline-label">自动抓取全文</label>
-                    <InputSwitch v-model="form.isFullText" />
-                </div>
-            </div>
-            <template #footer>
-                <Button
-                    label="取消"
-                    severity="secondary"
-                    text
-                    @click="dialogVisible = false"
-                />
-                <Button
-                    label="保存"
-                    :loading="saving"
-                    @click="saveFeed"
-                />
+            <template #actions>
+                <CaomeiButton
+                    variant="secondary"
+                    size="sm"
+                    @click="loadFeeds"
+                >
+                    {{ t('actions.retry') }}
+                </CaomeiButton>
             </template>
-        </Dialog>
+        </CaomeiMessage>
+
+        <FeedsFeedList
+            :feeds="feeds"
+            :categories="categories"
+            :loading="loading"
+            :refreshing-id="refreshingId"
+            :total="total"
+            :page="page"
+            :rows="limit"
+            @update:page="(next) => {
+                page = next; loadFeeds()
+            }"
+            @edit="openEdit"
+            @refresh="onRefresh"
+            @delete="onDelete"
+            @toggle="onToggle"
+        />
+
+        <FeedsFeedFormDrawer
+            v-model:open="formOpen"
+            :mode="formMode"
+            :feed="editingFeed"
+            :categories="categories"
+            :proxies="proxies"
+            @saved="onSaved"
+        />
+        <FeedsOpmlImportDialog v-model:open="importOpen" @imported="onImported" />
     </div>
 </template>
 
 <style scoped>
 .feeds-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
     max-width: 1200px;
     margin: 0 auto;
 }
 
-.page-header {
+.page-heading {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    margin-bottom: 1rem;
+    gap: 1rem;
+    flex-wrap: wrap;
 }
 
-.page-header h2 {
-    font-size: 1.25rem;
+.page-heading h1 {
+    margin: 0 0 0.25rem;
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
+    line-height: 1.25;
 }
 
-.feed-title {
+.page-heading p {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-md);
+}
+
+.heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.toolbar {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-weight: 500;
+    flex-wrap: wrap;
 }
 
-.feed-url {
-    color: var(--text-color-secondary);
-    word-break: break-all;
+.category-filter {
+    --caomei-select-max-width: 16rem;
 }
 
-.muted {
-    color: var(--text-color-secondary);
-}
-
-.form-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-}
-
-.field label {
-    font-size: 0.875rem;
-    color: var(--text-color-secondary);
-}
-
-.field-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.inline-label {
-    font-size: 0.875rem;
-    color: var(--text-color-secondary);
-}
-
-.w-full {
-    width: 100%;
+@media (width <= 767px) {
+    .heading-actions {
+        width: 100%;
+    }
 }
 </style>

@@ -49,6 +49,15 @@ export const feedQuerySchema = paginationSchema.extend({
     categoryId: z.string().min(1).max(255).optional(),
 })
 
+export const feedPreviewSchema = z.object({
+    url: feedUrlSchema,
+    proxyConfigId: z.string().min(1).max(255).nullable().optional(),
+})
+
+export const opmlImportSchema = z.object({
+    content: z.string().min(1, 'OPML 内容不能为空').max(10 * 1024 * 1024, 'OPML 文件不能超过 10MB'),
+})
+
 // ---------- Category ----------
 
 export const createCategorySchema = z.object({
