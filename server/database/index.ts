@@ -30,7 +30,20 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
     const namingStrategy: NamingStrategyInterface = new SnakeCaseNamingStrategy()
 
     // 动态导入实体类（避免通过 index 聚合导出导致 ESM 初始化时序问题）
-    const [{ User }, { Session }, { Account }, { Category }, { Feed }, { Article }, { ProxyConfig }] = await Promise.all([
+    const [
+        { User },
+        { Session },
+        { Account },
+        { Category },
+        { Feed },
+        { Article },
+        { ProxyConfig },
+        { Hook },
+        { HookLog },
+        { CustomQuery },
+        { Resource },
+        { DailyCount },
+    ] = await Promise.all([
         import('@/server/entities/user.entity'),
         import('@/server/entities/session.entity'),
         import('@/server/entities/account.entity'),
@@ -38,8 +51,13 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
         import('@/server/entities/feed.entity'),
         import('@/server/entities/article.entity'),
         import('@/server/entities/proxy-config.entity'),
+        import('@/server/entities/hook.entity'),
+        import('@/server/entities/hook-log.entity'),
+        import('@/server/entities/custom-query.entity'),
+        import('@/server/entities/resource.entity'),
+        import('@/server/entities/daily-count.entity'),
     ])
-    const entities = [User, Session, Account, Category, Feed, Article, ProxyConfig]
+    const entities = [User, Session, Account, Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount]
 
     const baseConfig: Partial<DataSourceOptions> = {
         namingStrategy,

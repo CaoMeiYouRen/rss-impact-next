@@ -10,6 +10,11 @@ import { Category } from '@/server/entities/category.entity'
 import { Feed } from '@/server/entities/feed.entity'
 import { Article } from '@/server/entities/article.entity'
 import { ProxyConfig } from '@/server/entities/proxy-config.entity'
+import { Hook } from '@/server/entities/hook.entity'
+import { HookLog } from '@/server/entities/hook-log.entity'
+import { CustomQuery } from '@/server/entities/custom-query.entity'
+import { Resource } from '@/server/entities/resource.entity'
+import { DailyCount } from '@/server/entities/daily-count.entity'
 
 let ds: DataSource
 let server: Server
@@ -91,7 +96,7 @@ beforeAll(async () => {
         database: ':memory:',
         namingStrategy: new SnakeCaseNamingStrategy(),
         synchronize: true,
-        entities: [Category, Feed, Article, ProxyConfig],
+        entities: [Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount],
     })
     await ds.initialize()
     const setup = await startServer()
@@ -301,7 +306,7 @@ describe('FeedSchedulerService', () => {
             database: ':memory:',
             namingStrategy: new SnakeCaseNamingStrategy(),
             synchronize: true,
-            entities: [Category, Feed, Article, ProxyConfig],
+            entities: [Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount],
         })
         await schedulerDs.initialize()
     })

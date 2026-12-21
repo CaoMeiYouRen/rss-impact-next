@@ -1,5 +1,6 @@
-import { Entity, Index, OneToMany } from 'typeorm'
+import { Entity, Index, ManyToMany, OneToMany } from 'typeorm'
 import { BaseEntity } from './base-entity'
+import type { CustomQuery } from './custom-query.entity'
 import type { Feed } from './feed.entity'
 import { CustomColumn } from '@/server/decorators/custom-column'
 
@@ -21,4 +22,7 @@ export class Category extends BaseEntity {
 
     @OneToMany('Feed', 'category')
     feeds?: Feed[]
+
+    @ManyToMany('CustomQuery', 'categories')
+    customQueries?: CustomQuery[]
 }

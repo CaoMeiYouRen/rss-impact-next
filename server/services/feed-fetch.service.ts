@@ -118,7 +118,7 @@ export class FeedFetchService {
             }
 
             // 元信息兜底：title / description / imageUrl 为空时从 Feed 元数据补齐
-            const metadataPatch: Partial<Feed> = {}
+            const metadataPatch: Partial<Pick<Feed, 'title' | 'description' | 'imageUrl'>> = {}
             if (!loadedFeed.title && parsed.title) {
                 metadataPatch.title = parsed.title
             }

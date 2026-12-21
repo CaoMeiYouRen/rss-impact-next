@@ -5,6 +5,11 @@ import { Category } from './category.entity'
 import { Feed } from './feed.entity'
 import { Article } from './article.entity'
 import { ProxyConfig } from './proxy-config.entity'
+import { Hook } from './hook.entity'
+import { HookLog } from './hook-log.entity'
+import { CustomQuery } from './custom-query.entity'
+import { Resource } from './resource.entity'
+import { DailyCount } from './daily-count.entity'
 
 describe('RSS 实体（Category/Feed/Article/ProxyConfig）', () => {
     let ds: DataSource
@@ -15,7 +20,7 @@ describe('RSS 实体（Category/Feed/Article/ProxyConfig）', () => {
             database: ':memory:',
             namingStrategy: new SnakeCaseNamingStrategy(),
             synchronize: true,
-            entities: [Category, Feed, Article, ProxyConfig],
+            entities: [Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount],
         })
         await ds.initialize()
     })

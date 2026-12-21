@@ -1,15 +1,18 @@
-import { Entity, Index, ManyToOne, JoinColumn, OneToMany } from 'typeorm'
+import { Entity, Index, JoinColumn, ManyToMany, ManyToOne, OneToMany } from 'typeorm'
 import { BaseEntity } from './base-entity'
 import type { Category } from './category.entity'
 import type { ProxyConfig } from './proxy-config.entity'
 import type { Article } from './article.entity'
+import type { CustomQuery } from './custom-query.entity'
+import type { Hook } from './hook.entity'
+import type { HookLog } from './hook-log.entity'
 import { CustomColumn } from '@/server/decorators/custom-column'
 
 /**
  * 订阅源实体
  * 对齐旧版 `Feed`：url、title、description、imageUrl、cron、isEnabled、categoryId、isFullText、proxyConfigId、maxRetries。
  * 新增采集状态字段：lastFetchedAt / lastErrorAt / lastErrorMessage。
- * 与 Hook 的多对多关系（feed_hooks）在 Phase 4 引入 Hook 实体后补充。
+ * 与 Hook / CustomQuery 的多对多关系由对端显式声明连接表（feed_hooks / feed_custom_queries）。
  */
 @Entity('feed')
 @Index('idx_feed_user_id', ['userId'])
@@ -71,4 +74,13 @@ export class Feed extends BaseEntity {
 
     @OneToMany('Article', 'feed')
     articles?: Article[]
+
+    @ManyToMany('Hook', 'feeds')
+    hooks?: Hook[]
+
+    @ManyToMany('CustomQuery', 'feeds')
+    customQueries?: CustomQuery[]
+
+    @OneToMany('HookLog', 'feed')
+    logs?: HookLog[]
 }

@@ -1,6 +1,7 @@
 import { Entity, Index, OneToMany } from 'typeorm'
 import { BaseEntity } from './base-entity'
 import type { Feed } from './feed.entity'
+import type { Hook } from './hook.entity'
 import { CustomColumn } from '@/server/decorators/custom-column'
 
 /**
@@ -21,4 +22,7 @@ export class ProxyConfig extends BaseEntity {
 
     @OneToMany('Feed', 'proxyConfig')
     feeds?: Feed[]
+
+    @OneToMany('Hook', 'proxyConfig')
+    hooks?: Hook[]
 }
