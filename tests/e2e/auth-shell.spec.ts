@@ -82,7 +82,7 @@ test('登录后回跳安全的 redirect，非法 redirect 回退首页', async (
     await page.getByRole('textbox', { name: '密码', exact: true }).fill(E2E_PASSWORD)
     await page.getByRole('button', { name: '登录' }).click()
     await expect(page).toHaveURL(/\/feeds$/)
-    await expect(page.getByText('订阅管理')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: '订阅管理' })).toBeVisible()
 
     await page.context().clearCookies()
 

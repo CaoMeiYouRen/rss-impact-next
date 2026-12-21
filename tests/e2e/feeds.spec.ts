@@ -39,7 +39,7 @@ test('feeds 快速添加、编辑、启停、刷新、OPML 导入导出与删除
 
     // 启停 + 刷新
     await renamedRow.getByRole('switch').first().click()
-    await expect(page.getByText('已更新启用状态')).toBeVisible()
+    await expect(page.getByText('已更新启用状态', { exact: true }).first()).toBeVisible()
     await renamedRow.getByRole('button', { name: '刷新' }).click()
     await expect(page.getByText(/刷新完成：新增 \d+ 篇，跳过 \d+ 篇/).first()).toBeVisible()
 

@@ -25,10 +25,11 @@ interface ArticleSummary {
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const { user } = useAuth()
+const { user, isAdmin } = useAuth()
 const requestFetch = useRequestFetch()
 
 const displayName = computed(() => user.value?.name?.trim() || user.value?.email || t('app.home.guest'))
+const roleLabel = computed(() => (isAdmin.value ? t('app.home.roleAdmin') : t('app.home.roleUser')))
 
 const { data: dashboard, pending, error, refresh } = await useAsyncData('workbench-stats', async () => {
     const [feeds, categories, articles, unread] = await Promise.all([
@@ -81,6 +82,14 @@ useHead(() => ({ title: `${t('app.home.title')} - ${t('app.title')}` }))
             <p class="home-subtitle">
                 {{ t('app.home.subtitle') }}
             </p>
+            <div class="home-role">
+                <CaomeiTag
+                    :tone="isAdmin ? 'primary' : 'neutral'"
+                    size="sm"
+                >
+                    {{ roleLabel }}
+                </CaomeiTag>
+            </div>
         </header>
 
         <CaomeiMessage
@@ -210,6 +219,10 @@ useHead(() => ({ title: `${t('app.home.title')} - ${t('app.title')}` }))
     color: var(--caomei-color-text-muted);
     font-size: var(--caomei-font-size-lg);
     line-height: 1.5;
+}
+
+.home-role {
+    margin-top: 0.25rem;
 }
 
 .stats-grid {

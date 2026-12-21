@@ -78,7 +78,7 @@ test('articles 列表、搜索、详情阅读、批量已读与删除', async ({
     } else {
         await articleRow.getByRole('checkbox').first().check()
     }
-    await page.getByRole('button', { name: '标记未读' }).click()
+    await page.locator('.heading-actions').getByRole('button', { name: '标记未读' }).click()
     await expect(page.getByText('已更新 1 篇文章', { exact: true }).first()).toBeVisible()
 
     // 删除
