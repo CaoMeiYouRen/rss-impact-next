@@ -9,7 +9,7 @@
 - **测试框架**：Vitest（`tests/unit/**` 与就近 `*.test.ts`；排除 `tests/e2e/**`）
 - **Nuxt 测试工具**：`@nuxt/test-utils`
 - **E2E / a11y**：`@playwright/test` + `@axe-core/playwright`（`tests/e2e/**`；视口/axe 阈值要求见 [UI 规范](./ui.md) §5）
-- **当前测试形态**：以 API/服务端集成测试 + 单元测试为主（见 `server/api/*.test.ts`、`tests/unit/**`）；UI 真实浏览器验证口径见 §8 与 [UI 规范](./ui.md)
+- **当前测试形态**：API/服务端集成测试 + 单元测试 + Playwright E2E/axe（见 `server/api/*.test.ts`、`tests/unit/**`、`tests/e2e/**`）；UI 真实浏览器验证口径见 §8 与 [UI 规范](./ui.md)
 
 ## 3. 目录与命名规范
 
@@ -96,5 +96,5 @@ pnpm run test:a11y
 ## 8. UI / 真实浏览器验证（S1.0 起，S1.1 完善）
 
 - 验证范围、视口/主题/a11y 阈值、证据存储与基线纪律统一见 [UI 规范](./ui.md) §4–§5，不在本文重复。
-- **S1.1 起（已落地）**：E2E/视觉/a11y 用例在 `tests/e2e/**`（`.spec.ts`）；Playwright `webServer` 以生产构建启动并指向独立测试库 `test/.tmp/e2e.db`，用例幂等初始化数据库；命令为 `pnpm run test:e2e` 与 `pnpm run test:a11y`（仅 `@a11y` 用例）。
+- **S1.1–S1.4 已落地**：E2E/视觉/a11y 用例在 `tests/e2e/**`（`.spec.ts`），覆盖认证/应用壳、feeds、categories/articles/proxy/personal、主题与语言、axe 业务页扫描；`webServer` 自动构建并指向独立测试库 `test/.tmp/e2e.db`，用例幂等初始化；命令为 `pnpm run test:e2e`、`pnpm run test:a11y`。`pnpm run check` 额外执行 UI 残留与 i18n key parity 检查。
 

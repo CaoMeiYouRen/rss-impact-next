@@ -47,10 +47,6 @@ watch(() => route.fullPath, () => {
                 @navigate="mobileNavOpen = false"
             />
         </CaomeiDrawer>
-
-        <!-- 临时保留：供未重做的 PrimeVue 旧页面（feeds/categories/articles）使用，S1.4 随 PrimeVue 移除 -->
-        <Toast />
-        <ConfirmDialog />
     </div>
 </template>
 

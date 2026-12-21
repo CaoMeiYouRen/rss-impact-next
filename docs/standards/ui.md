@@ -1,6 +1,6 @@
 # RSS Impact Next UI 与组件库规范
 
-> 适用阶段：2026-12-21 起（阶段 1 S1.0 接入 `caomei-ui@1.9.0`；S1.1 完成根 Provider、应用壳、登录/注册、三态主题、i18n 与 a11y 基线；PrimeVue 旧页面过渡共存至 S1.4）。组件 API、主题 token 与迁移差异以上游文档为唯一事实源，本文只保留项目级接入约定与验证要求。
+> 适用阶段：2026-12-21 起（阶段 1 S1.0–S1.4 已完成：接入 `caomei-ui@1.9.0` + 根 Provider/应用壳/认证/三态主题/i18n/a11y 基线，重做全部业务页，移除 PrimeVue）。组件 API、主题 token 与迁移差异以上游文档为唯一事实源，本文只保留项目级接入约定与验证要求。
 
 ## 1. 技术栈与版本
 
@@ -10,18 +10,10 @@
 - **样式**：SCSS/BEM 或项目 CSS + `--caomei-*` 语义 token；不引入 Tailwind / UnoCSS；不写 `@layer` 覆盖 caomei-ui 同名声明；主题覆盖优先写在 `html:root` / `html:root.dark` 或与预设同元素。
 - **上游参考**：上游 `caomei-ui` 仓库的 `CHANGELOG.md`、`docs/release-notes/1.9.0-upgrade.md`、`docs/guide/primevue-migration.md`、`docs/components/**`、`docs/design/theming.md`；升级前必须阅读目标版本 `BREAKING CHANGES` 与升级指南。
 
-## 2. PrimeVue 共存白名单（S1.0–S1.3）
+## 2. PrimeVue 已移除（S1.4 收口）
 
-### 2.1 当前状态（S1.1，2026-12-21）
-
-- **仍直接使用 PrimeVue 的文件**：`pages/feeds.vue`、`pages/categories.vue`、`pages/articles.vue`、`plugins/primevue.ts`、`layouts/default.vue`（仅遗留 PrimeVue 的 `<Toast/>`/`<ConfirmDialog/>` 兼容挂载供旧页面使用，S1.4 移除）。
-- **已迁出 PrimeVue（仅用 caomei-ui 或纯语义 HTML）**：`app.vue`、`layouts/auth.vue`、`components/layout/*`（含 `language-switcher.vue`）、`pages/login.vue`、`pages/register.vue`、`pages/index.vue`、`pages/about.vue`（纯语义 HTML + i18n）。
-- **过渡规则**：旧 PrimeVue 页面原样运行；新页面或重做页面不得混用两套组件库。`composables/use-theme.ts` 导出 `useAppTheme` 以避免与 caomei-ui 自动导入的 `useTheme` 冲突；已实现 light/dark/system 三态、cookie `ri-theme` 持久化与首帧防闪脚本。
-
-### 2.2 目标状态（S1.2+，重做后）
-
-- **旧 PrimeVue 页面**：`pages/feeds.vue`、`pages/categories.vue`、`pages/articles.vue` 按 S1.2/S1.3 切片逐个重做，重做后不得再引用 PrimeVue。
-- **移除条件（S1.4）**：全仓检索 `primevue`、`@primevue`、`pi pi-`、PrimeVue 组件标签与旧全局 Provider 均为零；删除 `plugins/primevue.ts`、`layouts/default.vue` 中的 `<Toast/>`/`<ConfirmDialog/>` 与 PrimeVue 依赖/锁文件条目；同步更新 `docs/design/ui-framework.md`。
+- 阶段 1 已删除 `plugins/primevue.ts`、移除 `primevue` / `@primevue/*` 依赖、移除布局内 `<Toast/>`/`<ConfirmDialog/>` 与旧桥接变量；所有页面/布局/组件均仅用 `caomei-ui` 与 `@lucide/vue`。
+- 残留与词条一致性由 `pnpm run check`（`scripts/quality/check-ui-residue.mjs` + `check-i18n-parity.mjs`）守门并接入 CI；后续禁止重新引入第二套 UI 库或 `pi pi-*`/`p-*` 类。
 
 ## 3. 组件接线约定（1.9.0）
 

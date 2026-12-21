@@ -578,12 +578,11 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
             expect(html).toContain('标记已读')
         })
 
-        it('暗色模式与移动端断点的样式变量/媒体查询已声明（代码级证据）', () => {
-            // 浏览器视觉验证受环境限制，以样式产物断言替代：
-            // 暗色模式经 .dark 类切换 CSS 变量，移动端由布局层媒体查询负责
+        it('caomei-ui 暗色主题覆盖与移动端媒体查询已声明（代码级证据）', () => {
             const css = readFileSync(new URL('../../assets/css/main.css', import.meta.url), 'utf-8')
-            expect(css).toContain('--surface-color')
-            expect(css).toMatch(/\.dark\s*\{[\s\S]*--surface-color/)
+            expect(css).toContain('--caomei-color-primary')
+            expect(css).toMatch(/\.dark\s*\{[\s\S]*--caomei-color-primary/)
+            expect(css).toMatch(/@media \(width <= 640px\)/)
         })
     })
 

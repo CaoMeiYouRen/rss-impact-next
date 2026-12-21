@@ -17,7 +17,7 @@
 - 已完成：Phase 0（基础骨架）、Phase 1（工程基础设施）。
   - 工程基础设施：统一响应/校验/错误处理、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架、用户/会话/账户实体。
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
-- 进行中：新定位承接 · 阶段 1（S1.0 caomei-ui 1.9.0 基座与 S1.1 应用壳/认证/i18n/a11y 基线已完成，S1.2–S1.4 待推进，见[当前待办](./todo.md)与[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)）。
+- 已完成：新定位承接 · 阶段 1（S1.0–S1.4 全部完成，PrimeVue 已移除；证据见 `artifacts/ui-validation/`；阶段 2 待启动）。
 - 未开始：Phase 2 剩余项、Phase 3~6（阅读体验、Hook 引擎、AI 扩展、发布交付）。
 
 ## 3. 阶段规划
@@ -42,9 +42,9 @@
 
 - [x] **S1.0 预检与 caomei-ui 1.9.0 基座**：Node `>=22`（CI/Docker Node 24）、`caomei-ui@1.9.0` + `@lucide/vue`、Nuxt 模块与主题 token 桥接、PrimeVue 白名单共存（验收证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`）。
 - [x] **S1.1 应用壳 + 登录/注册 + 主题/i18n/a11y 基线**：根 Provider、响应式应用壳、登录/注册、三态主题、zh-CN/en-US、路由守卫与 Playwright/axe 基线（验收证据见 `artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md` 与 `artifacts/ui-validation/2026-12-21-s1.1/`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）。
-- [ ] **S1.2 `/feeds` 样板页**：列表/移动卡片、快速添加预览、编辑/新建抽屉、启用/刷新/删除、OPML 导入导出、Toast/Confirm。
-- [ ] **S1.3 分类/文章/首页/代理配置页重做**：categories、articles（列表/详情/批量已读）、首页工作台、proxy-configs、个人中心基础。
-- [ ] **S1.4 清理 PrimeVue 与阶段收口**：移除 PrimeVue 依赖/插件/图标类、文档同步、残留检查、全量门禁与独立复审。
+- [x] **S1.2 `/feeds` 样板页**：列表/移动卡片、快速添加预览、编辑/新建抽屉、启用/刷新/删除、OPML 导入导出、Toast/Confirm（已完成）。
+- [x] **S1.3 分类/文章/首页/代理配置页重做**：categories、articles（列表/详情/批量已读）、首页工作台、proxy-configs、个人中心基础（已完成）。
+- [x] **S1.4 清理 PrimeVue 与阶段收口**：移除 PrimeVue 依赖/插件/图标类、文档同步、残留检查、全量门禁与独立复审（已完成）。
 
 ### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中）
 

@@ -21,8 +21,17 @@
   - 验收标准：应用壳/认证/首页仅用 caomei-ui；登录/注册/退出/会话恢复/重定向/`isAdmin` 正确；zh-CN/en-US 切换与 `<html lang>` 正确；浅/深/system 主题持久化无 FOUC；1440/768/390 无横向溢出，skip link/landmark/可访问名/表单关联通过，axe 无 serious/critical；lint/typecheck/test/build/test:e2e 全绿，旧 PrimeVue 页面仍可服务。
   - 状态：已完成（2026-12-21）；验证证据见 `artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md` 与 `artifacts/ui-validation/2026-12-21-s1.1/`，独立 Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`。
 
-- [ ] **S1.2 `/feeds` 样板页**（待后续任务）
-  - 范围：按 [决策细化与实施就绪计划 §4 / 四阶段方案 §3.4](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) 重做列表/移动卡片、快速添加预览、编辑/新建抽屉、启用/刷新/删除、OPML 导入导出 API+UI 与三态/确认/Toast；移除 `/feeds` 的 PrimeVue 引用与中文硬编码。
+- [x] **S1.2 `/feeds` 样板页** (Priority: High)
+  - 范围：caomei-ui 列表/筛选/分页、快速添加预览、编辑/新建抽屉、启停/刷新/删除、OPML 导入导出 API+UI、OPML 纯函数与单测、E2E；移除 `/feeds` PrimeVue/中文硬编码。
+  - 状态：已完成（2026-12-21，提交 feat(feeds)；证据见 artifacts/ui-validation/2026-12-21-s1.4/ 与 E2E）。
+
+- [x] **S1.3 分类/文章/首页/代理/个人中心页重做** (Priority: High)
+  - 范围：categories CRUD、articles 筛选/批量已读/详情 Dialog maximizable/移动卡片、首页工作台统计/最近文章、proxy-configs CRUD、personal 账户/改密；sidebar 导航更新；全部 caomei-ui + i18n。
+  - 状态：已完成（2026-12-21，提交 feat(ui)；Playwright/axe 业务页覆盖通过）。
+
+- [x] **S1.4 PrimeVue 清理与阶段 1 收口** (Priority: High)
+  - 范围：删除 plugins/primevue.ts 与 PrimeVue 依赖、移除布局兼容挂载与旧主题变量、新增 `pnpm run check`（UI 残留 + i18n parity）并接入 CI、重写 docs/design/ui-framework.md、同步文档与阶段收口；证据 artifacts/ui-validation/2026-12-21-s1.4/ 与 artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md。
+  - 状态：已完成（2026-12-21）。
 
 ## 当前迭代：Phase 2 RSS 核心引擎 (RSS Core & Harvesting)
 

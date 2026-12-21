@@ -10,8 +10,8 @@
 - **核心框架**: Nuxt 4.x (Vue 3.x + TypeScript)
 - **运行时**: Nitro (Server/API)
 - **包管理器**: PNPM
-- **质量约束**: ESLint + Stylelint + Vitest + Conventional Commits
-- **当前阶段**: 新定位承接 · 阶段 1（S1.0 caomei-ui 1.9.0 基座与 S1.1 应用壳/认证/i18n/a11y 基线已完成；S1.2 `/feeds` 样板页待后续任务，见 `docs/plan/todo.md`）
+- **质量约束**: ESLint + Stylelint + Vitest + Playwright/axe + `pnpm run check`（UI 残留/i18n parity）+ Conventional Commits
+- **当前阶段**: 新定位承接 · 阶段 1 已完成（S1.0–S1.4：caomei-ui 基座、应用壳/认证/i18n/a11y、业务页重做、PrimeVue 清理与残留检查）；阶段 2 待启动，见 `docs/plan/todo.md`
 
 ## 3. 核心协作准则
 

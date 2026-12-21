@@ -77,8 +77,9 @@ npm run build
 
 - 已可用：Nuxt 应用、统一 API 响应与校验、TypeORM 数据库连接、Better-Auth 认证（注册/登录/会话）、caomei-ui 应用壳/认证布局（旧 PrimeVue 页面按白名单兼容共存）、Nitro Tasks 后台任务骨架。
 - UI 基座（S1.0，2026-12-21）：已接入 `caomei-ui@1.9.0` + `@lucide/vue`（Nuxt 模块、主题 token 桥接与暗色品牌 token）；现有主要页面仍保留 PrimeVue 按页面白名单共存，S1.2+ 逐步迁移，S1.4 移除 PrimeVue。
-- UI 基线与认证（S1.1，2026-12-21）：根 Provider（Toast/Confirm/Tooltip/Config）、响应式应用壳（桌面侧边栏 + 移动抽屉）、登录/注册页、三态主题（light/dark/system，SSR 首帧内联脚本防闪烁）、`zh-CN`/`en-US` i18n（`prefix_except_default`）、全局鉴权路由守卫与 `isAdmin` 派生；Playwright + axe E2E/a11y 基线（`pnpm run test:e2e` / `pnpm run test:a11y`）。旧 PrimeVue 页面（`/feeds`、`/categories`、`/articles`）暂保留原中文文案与组件，S1.2/S1.3 重做。
-- 规划中：RSS 管理页面重做、自定义查询转 RSS、Hook 引擎（通知 / Webhook / 下载 / BitTorrent / AI / 正则替换）、代理配置、资源管理、管理员功能迁移。
+- UI 基线与认证（S1.1，2026-12-21）：根 Provider（Toast/Confirm/Tooltip/Config）、响应式应用壳（桌面侧边栏 + 移动抽屉）、登录/注册页、三态主题（light/dark/system，SSR 首帧内联脚本防闪烁）、`zh-CN`/`en-US` i18n（`prefix_except_default`）、全局鉴权路由守卫与 `isAdmin` 派生；Playwright + axe E2E/a11y 基线（`pnpm run test:e2e` / `pnpm run test:a11y`）。全部页面已迁移至 caomei-ui 并接入 i18n。
+- 阶段 1 收口（S1.2–S1.4，2026-12-21）：/feeds、/categories、/articles、/ 工作台、/proxy-configs、/personal 已完成 caomei-ui 重做（含快速添加预览、OPML 导入导出、文章筛选/批量已读/详情最大化、代理 CRUD、密码修改）；PrimeVue 依赖/插件/图标/旧主题变量已全部移除，`pnpm run check` 校验残留与 i18n 词条一致性。
+- 规划中：自定义查询转 RSS、Hook 引擎（通知 / Webhook / 下载 / BitTorrent / AI / 正则替换）、资源管理、管理员功能迁移。
 
 详情请参考：
 

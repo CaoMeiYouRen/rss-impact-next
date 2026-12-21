@@ -1,17 +1,4 @@
-/* 主样式文件：项目兼容变量桥接（caomei-ui 1.9.0 主题 token） */
-
-:root {
-    /* 项目语义变量：桥接到 caomei-ui 主题 token，由 --caomei-* 自动适配明暗 */
-    --primary-color: var(--caomei-color-primary);
-    --primary-color-hover: #059669;
-    --background-color: var(--caomei-color-bg);
-    --surface-color: var(--caomei-color-bg-elevated);
-    --surface-hover-color: var(--caomei-color-bg-hover);
-    --text-color: var(--caomei-color-text);
-    --text-color-secondary: var(--caomei-color-text-muted);
-    --border-color: var(--caomei-color-border);
-    --shadow: var(--caomei-shadow-sm);
-}
+/* 主样式文件：caomei-ui 1.9.0 语义 token 基座 */
 
 html:root {
     /* 品牌状态文字（避免 caomei-ui 默认蓝色状态文字残留；与暗色规则同特异性） */
@@ -19,7 +6,6 @@ html:root {
 }
 
 html:root.dark {
-    --primary-color-hover: #10b981;
     --caomei-color-primary: #34d399;
     --caomei-color-primary-foreground: #0b0b0d;
     --caomei-color-primary-solid: #10b981;
@@ -51,8 +37,8 @@ body {
     min-height: 100%;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     line-height: 1.5;
-    background-color: var(--background-color);
-    color: var(--text-color);
+    background-color: var(--caomei-color-bg);
+    color: var(--caomei-color-text);
     transition: background-color 0.3s, color 0.3s;
 }
 
@@ -124,26 +110,26 @@ a:focus-visible {
 }
 
 ::-webkit-scrollbar-track {
-    background: var(--surface-color);
+    background: var(--caomei-color-bg-elevated);
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--border-color);
+    background: var(--caomei-color-border);
     border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--text-color-secondary);
+    background: var(--caomei-color-text-muted);
 }
 
 /* 链接样式 */
 a {
-    color: var(--primary-color);
+    color: var(--caomei-color-primary-text);
     text-decoration: none;
 }
 
 a:hover {
-    color: var(--primary-color-hover);
+    color: var(--caomei-color-primary);
 }
 
 /* 过渡动画 */
