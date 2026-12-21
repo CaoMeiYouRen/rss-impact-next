@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
     const fetchService = new FeedFetchService()
     const result = await fetchService.fetchFeed(feed)
     if (!result.ok) {
-        throw Errors.badRequest(`抓取失败：${result.error ?? '未知错误'}`)
+        throw Errors.badRequest('抓取失败，请稍后重试')
     }
     return successResponse({
         id: feed.id,

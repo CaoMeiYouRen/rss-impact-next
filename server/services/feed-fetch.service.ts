@@ -11,11 +11,12 @@ import { Feed } from '@/server/entities/feed.entity'
 import { Article } from '@/server/entities/article.entity'
 import { logger } from '@/server/utils/logger'
 import { fetchUrl } from '@/lib/rss/fetcher'
-import { parseFeed } from '@/lib/rss/parser'
+import { MAX_FEED_ITEMS, isHttpUrl, parseFeed } from '@/lib/rss/parser'
 import { retryBackoff } from '@/lib/rss/retry'
 import { getFullText } from '@/lib/rss/fulltext'
 import { htmlToSnippet } from '@/lib/rss/sanitize'
 import { rssItemToArticleInput } from '@/lib/rss/article-mapper'
+import { sanitizeLogText } from '@/server/utils/log-sanitize'
 import type { ArticleInput, ParsedFeed } from '@/lib/rss/types'
 
 export interface FeedFetchResult {
@@ -29,6 +30,18 @@ export interface FeedFetchResult {
 
 /** RSS 拉取默认超时（对齐旧版 60s） */
 const FETCH_TIMEOUT_MS = 60 * 1000
+
+/** RSS XML 响应体上限（5 MiB） */
+const MAX_FEED_XML_BYTES = 5 * 1024 * 1024
+
+/** 全文 HTML 响应体上限（2 MiB） */
+const MAX_FULLTEXT_BYTES = 2 * 1024 * 1024
+
+/** 单次抓取最多自动抓取全文的文章数 */
+const MAX_FULLTEXT_ARTICLES = 50
+
+/** 单次抓取实际生效的最大重试次数（防止长时间占用） */
+const MAX_EFFECTIVE_RETRIES = 3
 
 /** 全文抓取并发上限（防止对目标站点瞬时打满并发） */
 const FULL_TEXT_CONCURRENCY = 5
@@ -105,13 +118,13 @@ export class FeedFetchService {
             if (options.rss) {
                 parsed = options.rss
             } else {
-                const maxRetries = loadedFeed.maxRetries ?? 0
+                const maxRetries = Math.min(loadedFeed.maxRetries ?? 0, MAX_EFFECTIVE_RETRIES)
                 const xml = await retryBackoff(
-                    () => fetchUrl(loadedFeed.url, { proxyUrl, timeoutMs: FETCH_TIMEOUT_MS }),
+                    () => fetchUrl(loadedFeed.url, { proxyUrl, timeoutMs: FETCH_TIMEOUT_MS, maxBytes: MAX_FEED_XML_BYTES }),
                     {
                         maxRetries,
-                        initialInterval: 10 * 1000,
-                        maxInterval: 5 * 60 * 1000,
+                        initialInterval: 2 * 1000,
+                        maxInterval: 30 * 1000,
                     },
                 )
                 parsed = await parseFeed(xml)
@@ -125,14 +138,14 @@ export class FeedFetchService {
             if (!loadedFeed.description && parsed.description) {
                 metadataPatch.description = parsed.description
             }
-            if (!loadedFeed.imageUrl && parsed.imageUrl) {
+            if (!loadedFeed.imageUrl && isHttpUrl(parsed.imageUrl)) {
                 metadataPatch.imageUrl = parsed.imageUrl
             }
             if (Object.keys(metadataPatch).length > 0) {
                 await feedRepository.update({ id: feedId }, metadataPatch)
             }
 
-            const items = parsed.items
+            const items = parsed.items.slice(0, MAX_FEED_ITEMS)
             if (items.length === 0) {
                 result.ok = true
                 result.skippedCount = 0
@@ -166,7 +179,9 @@ export class FeedFetchService {
 
             // 自动抓取全文（对齐旧版 isFullText；仅当抓取内容不比原文短时采用，避免劣质全文覆盖原文）
             if (loadedFeed.isFullText) {
-                inputs = await this.fetchFullTextForArticles(inputs, proxyUrl)
+                const targets = inputs.slice(0, MAX_FULLTEXT_ARTICLES)
+                const fetched = await this.fetchFullTextForArticles(targets, proxyUrl)
+                inputs = [...fetched, ...inputs.slice(MAX_FULLTEXT_ARTICLES)]
             }
 
             // 批量入库（分批避免超大事务）
@@ -186,13 +201,13 @@ export class FeedFetchService {
             result.newArticleCount = articles.length
             return result
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error)
-            logger.error(`订阅源抓取失败（${feedTitle}）: ${message}`)
+            const message = sanitizeLogText(error instanceof Error ? error.message : String(error), 1024)
+            logger.error(`订阅源抓取失败（${sanitizeLogText(feedTitle, 256)}）: ${message}`)
             try {
                 const dataSource = await this.getSource()
                 await dataSource.getRepository(Feed).update(
                     { id: feedId },
-                    { lastErrorAt: new Date(), lastErrorMessage: message.slice(0, 1024) },
+                    { lastErrorAt: new Date(), lastErrorMessage: message },
                 )
             } catch (dbError) {
                 logger.error(`订阅源失败状态写入异常（id: ${feedId}）:`, dbError)
@@ -215,7 +230,7 @@ export class FeedFetchService {
             return input
         }
         try {
-            const fullText = await getFullText(input.link, { proxyUrl })
+            const fullText = await getFullText(input.link, { proxyUrl, maxBytes: MAX_FULLTEXT_BYTES })
             const content = fullText.content
             if (content && content.length >= (input.content?.length ?? 0)) {
                 input.content = content
@@ -231,7 +246,7 @@ export class FeedFetchService {
                 }
             }
         } catch (error) {
-            logger.warn(`全文抓取失败，保留原文（${input.title ?? input.link}）: ${error instanceof Error ? error.message : String(error)}`)
+            logger.warn(`全文抓取失败，保留原文（${sanitizeLogText(input.title ?? input.link, 256)}）: ${sanitizeLogText(error, 500)}`)
         }
         return input
     }

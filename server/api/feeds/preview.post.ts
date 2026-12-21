@@ -8,9 +8,12 @@ import { Errors } from '@/server/utils/errors'
 import { feedPreviewSchema } from '@/server/schemas/rss'
 import { fetchUrl } from '@/lib/rss/fetcher'
 import { logger } from '@/server/utils/logger'
-import { parseFeed } from '@/lib/rss/parser'
+import { isHttpUrl, parseFeed } from '@/lib/rss/parser'
+import { sanitizeLogText } from '@/server/utils/log-sanitize'
+import { summarizeUrlForLog } from '@/server/utils/url-mask'
 
 const MAX_FEED_XML_LENGTH = 5 * 1024 * 1024
+const MAX_PREVIEW_ITEMS = 1000
 
 /**
  * 订阅源快速添加预览（不落库）
@@ -35,7 +38,7 @@ export default defineEventHandler(async (event) => {
     try {
         xml = await fetchUrl(body.url, { proxyUrl, timeoutMs: 15000, maxBytes: MAX_FEED_XML_LENGTH })
     } catch (error: unknown) {
-        logger.warn(`订阅源预览拉取失败（${body.url}）: ${error instanceof Error ? error.message : '未知错误'}`)
+        logger.warn(`订阅源预览拉取失败（${summarizeUrlForLog(body.url)}）: ${sanitizeLogText(error, 300)}`)
         throw Errors.badRequest('无法获取订阅源')
     }
     if (xml.length > MAX_FEED_XML_LENGTH) {
@@ -44,21 +47,22 @@ export default defineEventHandler(async (event) => {
 
     try {
         const parsed = await parseFeed(xml)
+        const items = parsed.items.slice(0, MAX_PREVIEW_ITEMS)
         return successResponse({
             url: body.url,
             title: parsed.title ?? '',
             description: parsed.description ?? '',
-            link: parsed.link ?? '',
-            imageUrl: parsed.imageUrl ?? '',
-            itemCount: parsed.items.length,
-            latestItems: parsed.items.slice(0, 5).map((item) => ({
+            link: isHttpUrl(parsed.link) ? parsed.link : '',
+            imageUrl: isHttpUrl(parsed.imageUrl) ? parsed.imageUrl : '',
+            itemCount: items.length,
+            latestItems: items.slice(0, 5).map((item) => ({
                 title: item.title ?? '',
                 link: item.link ?? '',
                 pubDate: item.pubDate ?? null,
             })),
         }, '预览成功')
     } catch (error: unknown) {
-        logger.warn(`订阅源预览解析失败（${body.url}）: ${error instanceof Error ? error.message : '解析失败'}`)
+        logger.warn(`订阅源预览解析失败（${summarizeUrlForLog(body.url)}）: ${sanitizeLogText(error, 300)}`)
         throw Errors.badRequest('无法解析订阅源')
     }
 })
