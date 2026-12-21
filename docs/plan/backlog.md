@@ -21,8 +21,9 @@
   - 验收：见实施方案 §3 与 S1.0–S1.4 验收标准；S1.1 起 Playwright + axe 基线已落地，独立 Review Gate 按切片执行。
   - 风险/放弃：见实施方案 §3.9；caomei-ui 阻塞可按切片暂停回退，不引入第二套长期 UI 库。
 - [ ] **阶段 2：Hook 与自定义查询承接**（估算 20–32 人日）
-  - 切片：2A 实体/迁移 → 2B Hook 执行引擎（6 类/过滤排除/反转触发/日志重试）→ 2C 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2D 页面（hooks/custom-queries/resources/hook-logs）。
-  - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估。
+  - 状态：尚未启动/未登记正式执行；具体实施规划草案见 [阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)（待用户确认 §8 待确认项后另开实施任务）。
+  - 切片：2A 实体/迁移/共享校验 → 2B 出站安全/队列/日志/触发挂点 → 2C 通知/Webhook/正则/AI + 反转触发 → 2D 下载/BitTorrent/资源 → 2E 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2F 页面（hooks/custom-queries/resources/hook-logs）/i18n/E2E。
+  - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估；Docker `scripts/minify-docker.mjs` 修复不作为阶段 2 前置（建议阶段 3D 前独立前置，见规划草案 §7.2）。
   - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate。
 - [ ] **阶段 3：管理端 + 旧库迁移 + 交付**（估算 12–20 人日）
   - 切片：3A admin-only 用户/系统/日统计 → 3B OIDC/账号补齐 → 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量 → 3D Docker/CI/文档/首个发布。
