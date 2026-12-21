@@ -1,3 +1,4 @@
+process.env.ALLOW_PRIVATE_FEED_URLS = 'true'
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { extractFullText } from './fulltext'

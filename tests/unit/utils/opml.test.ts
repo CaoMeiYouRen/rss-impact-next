@@ -47,6 +47,19 @@ describe('OPML 解析与序列化', () => {
         expect(() => parseOpml('<root/>')).toThrow(OpmlParseError)
     })
 
+    it('拒绝超过嵌套深度上限的 OPML', () => {
+        let xml = '<?xml version="1.0"?><opml version="2.0"><body>'
+        for (let i = 0; i < 8; i++) {
+            xml += `<outline text="L${i}">`
+        }
+        xml += '<outline text="deep" type="rss" xmlUrl="https://deep.example.com/feed.xml" />'
+        for (let i = 0; i < 8; i++) {
+            xml += '</outline>'
+        }
+        xml += '</body></opml>'
+        expect(() => parseOpml(xml)).toThrow(OpmlParseError)
+    })
+
     it('序列化按分类分组并转义特殊字符，可被重新解析', () => {
         const xml = serializeOpml([
             { name: '技术 & 工具', feeds: [{ title: 'A <B>', url: 'https://a.example.com/feed?x=1&y=2' }] },

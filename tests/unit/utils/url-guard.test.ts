@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { assertFetchableUrl, isPrivateHostname, isPrivateIp } from '@/lib/rss/url-guard'
+
+beforeEach(() => {
+    delete process.env.ALLOW_PRIVATE_FEED_URLS
+})
 
 afterEach(() => {
     delete process.env.ALLOW_PRIVATE_FEED_URLS
@@ -7,7 +11,7 @@ afterEach(() => {
 
 describe('URL 拉取安全校验', () => {
     it('识别常见内网/环回/链路本地 IP', () => {
-        for (const ip of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '::1', '::ffff:127.0.0.1', 'fc00::1', 'fe80::1']) {
+        for (const ip of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a00:1', '::ffff:a9fe:a9fe', '::ffff:c0a8:101', 'fc00::1', 'fe80::1']) {
             expect(isPrivateIp(ip), ip).toBe(true)
         }
         for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111']) {
@@ -24,6 +28,9 @@ describe('URL 拉取安全校验', () => {
         await expect(assertFetchableUrl('http://127.0.0.1:8080/feed.xml')).rejects.toThrow('禁止访问本地或内网地址')
         await expect(assertFetchableUrl('http://localhost/feed.xml')).rejects.toThrow('禁止访问本地或内网地址')
         await expect(assertFetchableUrl('https://[::1]/feed.xml')).rejects.toThrow('禁止访问本地或内网地址')
+        for (const ipv6Url of ['http://[::ffff:127.0.0.1]/feed.xml', 'http://[::ffff:10.0.0.1]/', 'http://[::ffff:169.254.169.254]/', 'http://[::ffff:192.168.1.1]/']) {
+            await expect(assertFetchableUrl(ipv6Url), ipv6Url).rejects.toThrow('禁止访问本地或内网地址')
+        }
 
         process.env.ALLOW_PRIVATE_FEED_URLS = 'true'
         await expect(assertFetchableUrl('http://127.0.0.1:8080/feed.xml')).resolves.toBeUndefined()

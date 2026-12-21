@@ -1,3 +1,4 @@
+process.env.ALLOW_PRIVATE_FEED_URLS = 'true'
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import { connect as netConnect, createServer as createNetServer, type Socket } from 'node:net'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'

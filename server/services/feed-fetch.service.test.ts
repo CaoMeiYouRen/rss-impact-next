@@ -1,3 +1,4 @@
+process.env.ALLOW_PRIVATE_FEED_URLS = 'true'
 import { readFileSync } from 'node:fs'
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'

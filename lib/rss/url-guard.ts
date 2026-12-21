@@ -7,10 +7,30 @@
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 
+function ipv4FromMappedIpv6(raw: string): string | null {
+    // URL 会将 [::ffff:127.0.0.1] 归一化为 [::ffff:7f00:1] 等十六进制双分组形式
+    const match = /^(?:::ffff:|0:0:0:0:0:ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(raw)
+    if (!match) {
+        return null
+    }
+    const high = Number.parseInt(match[1]!, 16)
+    const low = Number.parseInt(match[2]!, 16)
+    const value = ((high << 16) | low) >>> 0
+    return `${(value >>> 24) & 255}.${(value >>> 16) & 255}.${(value >>> 8) & 255}.${value & 255}`
+}
+
 export function isPrivateIp(address: string): boolean {
     const raw = address.trim().toLowerCase().replace(/^\[|\]$/g, '')
-    const mapped = raw.startsWith('::ffff:') ? raw.slice(7) : raw
-    if (isIP(mapped) === 4) {
+    let mapped: string | null = null
+    if (isIP(raw) === 4) {
+        mapped = raw
+    } else if (raw.startsWith('::ffff:')) {
+        const mappedDirect = raw.slice(7)
+        mapped = isIP(mappedDirect) === 4 ? mappedDirect : ipv4FromMappedIpv6(raw)
+    } else {
+        mapped = ipv4FromMappedIpv6(raw)
+    }
+    if (mapped && isIP(mapped) === 4) {
         const parts = mapped.split('.').map(Number)
         const [a, b] = parts
         if (a === undefined || b === undefined) {

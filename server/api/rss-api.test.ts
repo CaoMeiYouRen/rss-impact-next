@@ -738,6 +738,15 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
                 expect(exported1).toContain(newUrl)
                 const exported2 = await $fetch<string>('/api/feeds/export', { headers: { cookie: user2Cookie } })
                 expect(exported2).not.toContain(newUrl)
+                const user2Feeds = await $fetch<ApiEnvelope<Paginated<FeedItem>>>('/api/feeds?page=1&limit=100', { headers: { cookie: user2Cookie } })
+                expect(user2Feeds.data.items.find((item) => item.url === newUrl)).toBeUndefined()
+
+                const longUrl = `https://example.com/${'a'.repeat(2100)}`
+                const longResult = await api<{ imported: number, failed: number }>('/api/feeds/import', {
+                    method: 'POST',
+                    body: { content: `<opml version="2.0"><body><outline text="long" type="rss" xmlUrl="${longUrl}" /></body></opml>` },
+                })
+                expect(longResult.data).toMatchObject({ imported: 0, failed: 1 })
 
                 await expect(api('/api/feeds/import', { method: 'POST', body: { content: '<not-valid' } }))
                     .rejects.toMatchObject({ statusCode: 400 })
