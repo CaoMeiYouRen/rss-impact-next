@@ -19,6 +19,7 @@ export function buildE2eServerEnv(): Record<string, string> {
         BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
         BETTER_AUTH_URL: E2E_BASE_URL,
         HEALTH_CHECK_SECRET: E2E_HEALTH_SECRET,
+        ALLOW_PRIVATE_FEED_URLS: 'true',
     }
 }
 

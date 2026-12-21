@@ -7,6 +7,7 @@ import { successResponse } from '@/server/utils/api-response'
 import { Errors } from '@/server/utils/errors'
 import { feedPreviewSchema } from '@/server/schemas/rss'
 import { fetchUrl } from '@/lib/rss/fetcher'
+import { logger } from '@/server/utils/logger'
 import { parseFeed } from '@/lib/rss/parser'
 
 const MAX_FEED_XML_LENGTH = 5 * 1024 * 1024
@@ -32,10 +33,10 @@ export default defineEventHandler(async (event) => {
 
     let xml: string
     try {
-        xml = await fetchUrl(body.url, { proxyUrl, timeoutMs: 15000 })
+        xml = await fetchUrl(body.url, { proxyUrl, timeoutMs: 15000, maxBytes: MAX_FEED_XML_LENGTH })
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : '未知错误'
-        throw Errors.badRequest(`无法获取订阅源：${message}`)
+        logger.warn(`订阅源预览拉取失败（${body.url}）: ${error instanceof Error ? error.message : '未知错误'}`)
+        throw Errors.badRequest('无法获取订阅源')
     }
     if (xml.length > MAX_FEED_XML_LENGTH) {
         throw Errors.badRequest('订阅源体积超过限制')
@@ -57,7 +58,7 @@ export default defineEventHandler(async (event) => {
             })),
         }, '预览成功')
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : '解析失败'
-        throw Errors.badRequest(`无法解析订阅源：${message}`)
+        logger.warn(`订阅源预览解析失败（${body.url}）: ${error instanceof Error ? error.message : '解析失败'}`)
+        throw Errors.badRequest('无法解析订阅源')
     }
 })

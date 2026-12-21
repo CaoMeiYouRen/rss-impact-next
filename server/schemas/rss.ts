@@ -12,7 +12,14 @@ import { paginationSchema } from '@/server/utils/api-response'
 const cronKeys = Object.keys(RssCron) as [RssCronType, ...RssCronType[]]
 
 /** 订阅源 URL（Feed.url） */
-const feedUrlSchema = z.url('URL 格式不正确').max(2048)
+export const feedUrlSchema = z.string().max(2048, 'URL 过长').refine((value) => {
+    try {
+        const url = new URL(value)
+        return url.protocol === 'http:' || url.protocol === 'https:'
+    } catch {
+        return false
+    }
+}, '仅支持 http/https URL')
 
 /** 代理 URL（支持 http/https/socks/socks5 协议） */
 const proxyUrlSchema = z.string().max(2048).refine(

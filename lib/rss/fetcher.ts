@@ -12,6 +12,7 @@ import { request as httpsRequest } from 'node:https'
 import { connect as netConnect, type Socket } from 'node:net'
 import { connect as tlsConnect, type ConnectionOptions } from 'node:tls'
 import { SocksClient } from 'socks'
+import { assertFetchableUrl } from './url-guard'
 
 export interface FetchUrlOptions {
     /** 代理 URL（http/https/socks/socks5 前缀） */
@@ -20,6 +21,8 @@ export interface FetchUrlOptions {
     timeoutMs?: number
     /** 附加请求头 */
     headers?: Record<string, string>
+    /** 响应体字节上限（超出立即中止） */
+    maxBytes?: number
 }
 
 const DEFAULT_TIMEOUT_MS = 60 * 1000
@@ -168,6 +171,7 @@ function requestOnce(
     socket: Socket | null,
     headers: Record<string, string>,
     timeoutMs: number,
+    maxBytes?: number,
 ): Promise<HttpResponse> {
     const target = new URL(url)
     const isHttps = target.protocol === 'https:'
@@ -191,11 +195,26 @@ function requestOnce(
         }
         const req = requestFn(options, (res) => {
             let body = ''
+            let bytes = 0
+            let settled = false
             res.setEncoding('utf-8')
             res.on('data', (chunk: string) => {
+                bytes += Buffer.byteLength(chunk)
+                if (maxBytes && bytes > maxBytes) {
+                    if (!settled) {
+                        settled = true
+                        res.destroy()
+                        req.destroy()
+                        reject(new Error('响应内容超过大小限制'))
+                    }
+                    return
+                }
                 body += chunk
             })
             res.on('end', () => {
+                if (settled) {
+                    return
+                }
                 resolve({
                     status: res.statusCode ?? 0,
                     statusText: res.statusMessage ?? '',
@@ -218,14 +237,15 @@ function requestOnce(
  * @throws 非 2xx 状态码、超时或响应为空时抛出错误
  */
 export async function fetchUrl(url: string, options: FetchUrlOptions = {}): Promise<string> {
-    const { proxyUrl, timeoutMs = DEFAULT_TIMEOUT_MS, headers } = options
+    const { proxyUrl, timeoutMs = DEFAULT_TIMEOUT_MS, headers, maxBytes } = options
     const baseHeaders = buildHeaders(headers)
 
     let currentUrl = url
     let redirects = 0
     for (;;) {
+        await assertFetchableUrl(currentUrl)
         const socket = await prepareSocket(currentUrl, proxyUrl, timeoutMs)
-        const response = await requestOnce(currentUrl, socket, baseHeaders, timeoutMs)
+        const response = await requestOnce(currentUrl, socket, baseHeaders, timeoutMs, maxBytes)
         socket?.destroy()
         if (isRedirectStatus(response.status) && response.location && redirects < MAX_REDIRECTS) {
             redirects++

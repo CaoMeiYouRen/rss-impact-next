@@ -72,7 +72,10 @@ export function parseOpml(xml: string): ParsedOpml {
     const headTitle = document.querySelector('head > title')?.textContent?.trim() || undefined
     const items: OpmlFeedItem[] = []
 
-    const walk = (parent: Element, categoryName?: string): void => {
+    const walk = (parent: Element, categoryName?: string, depth = 0): void => {
+        if (depth > 6) {
+            throw new OpmlParseError('OPML 分类嵌套层级过深')
+        }
         for (const child of Array.from(parent.children)) {
             if (child.localName.toLowerCase() !== 'outline') {
                 continue
@@ -80,11 +83,15 @@ export function parseOpml(xml: string): ParsedOpml {
             const xmlUrl = child.getAttribute('xmlUrl') || child.getAttribute('xmlurl') || ''
             const text = (child.getAttribute('title') || child.getAttribute('text') || '').trim() || undefined
             if (xmlUrl) {
-                const htmlUrl = child.getAttribute('htmlUrl') || child.getAttribute('htmlurl') || undefined
+                if (items.length >= 2000) {
+                    throw new OpmlParseError('OPML 订阅源数量超过限制（最多 2000 条）')
+                }
+                const htmlRaw = child.getAttribute('htmlUrl') ?? child.getAttribute('htmlurl')
+                const htmlUrl = htmlRaw ? htmlRaw : undefined
                 items.push({ title: text, xmlUrl: xmlUrl.trim(), htmlUrl, categoryName })
             } else {
                 const nextCategory = text || categoryName
-                walk(child, nextCategory)
+                walk(child, nextCategory, depth + 1)
             }
         }
     }

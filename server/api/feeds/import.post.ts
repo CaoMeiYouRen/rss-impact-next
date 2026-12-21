@@ -6,9 +6,10 @@ import { requireAuth } from '@/server/utils/session'
 import { validateRequest } from '@/server/utils/validate'
 import { successResponse } from '@/server/utils/api-response'
 import { Errors } from '@/server/utils/errors'
-import { opmlImportSchema } from '@/server/schemas/rss'
+import { feedUrlSchema, opmlImportSchema } from '@/server/schemas/rss'
 import { OpmlParseError, parseOpml } from '@/lib/rss/opml'
 import { RSS_CRON_DEFAULT } from '@/lib/rss/constants'
+import { logger } from '@/server/utils/logger'
 
 /**
  * 导入 OPML 订阅源（仅创建未存在的 URL，跳过重复；不立即抓取）
@@ -19,7 +20,7 @@ export default defineEventHandler(async (event) => {
     const user = await requireAuth(event)
     const body = await validateRequest(event, opmlImportSchema, 'body')
 
-    let parsed
+    let parsed: ReturnType<typeof parseOpml>
     try {
         parsed = parseOpml(body.content)
     } catch (error: unknown) {
@@ -44,9 +45,9 @@ export default defineEventHandler(async (event) => {
 
     for (const item of parsed.items) {
         const url = item.xmlUrl.trim()
-        if (!/^https?:\/\//i.test(url)) {
+        if (!feedUrlSchema.safeParse(url).success) {
             failed++
-            errors.push(`无效 URL：${url.slice(0, 120)}`)
+            errors.push('无效 URL')
             continue
         }
         if (existingUrls.has(url) || seenInFile.has(url)) {
@@ -81,7 +82,8 @@ export default defineEventHandler(async (event) => {
             imported++
         } catch (error: unknown) {
             failed++
-            errors.push(error instanceof Error ? error.message : '写入失败')
+            logger.warn(`OPML 导入写入订阅源失败（${url}）: ${error instanceof Error ? error.message : '未知错误'}`)
+            errors.push('写入失败')
         }
     }
 

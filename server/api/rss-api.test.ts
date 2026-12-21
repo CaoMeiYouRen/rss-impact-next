@@ -158,6 +158,7 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
             DB_PATH,
             // 测试服务器以 production 构建运行：显式开启迁移建表 + 提供非默认密钥
             DB_MIGRATIONS_RUN: 'true',
+            ALLOW_PRIVATE_FEED_URLS: 'true',
             BETTER_AUTH_SECRET: 'rss-impact-next-e2e-test-secret-0123456789',
             HEALTH_CHECK_SECRET: 'e2e-health-check-secret',
         },
@@ -687,6 +688,63 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
                 body: { proxyConfigId: proxy.data.id },
                 headers: { cookie: user2Cookie },
             })).rejects.toMatchObject({ statusCode: 400 })
+        })
+
+        describe('订阅预览与 OPML 导入导出', () => {
+            it('preview 需要认证、限制 http/https、拒绝内网地址并校验代理归属', async () => {
+                await expect($fetch('/api/feeds/preview', { method: 'POST', body: { url: rssUrl } }))
+                    .rejects.toMatchObject({ statusCode: 401 })
+                const preview = await api<{ title: string, itemCount: number }>('/api/feeds/preview', {
+                    method: 'POST',
+                    body: { url: `${rssUrl}?preview=1` },
+                })
+                expect(preview.data.title).toBeTruthy()
+                expect(preview.data.itemCount).toBeGreaterThan(0)
+
+                for (const badUrl of ['ftp://example.com/feed', 'file:///etc/passwd', 'http://169.254.169.254/latest/meta-data', 'http://127.0.0.1.nip.io/']) {
+                    await expect(api('/api/feeds/preview', { method: 'POST', body: { url: badUrl } }))
+                        .rejects.toMatchObject({ statusCode: 400 })
+                }
+
+                const proxy2 = await $fetch<ApiEnvelope<ProxyConfigItem>>('/api/proxy-configs', {
+                    method: 'POST',
+                    body: { name: '用户2预览代理', url: 'http://127.0.0.1:1080' },
+                    headers: { cookie: user2Cookie },
+                })
+                await expect(api('/api/feeds/preview', {
+                    method: 'POST',
+                    body: { url: `${rssUrl}?preview=2`, proxyConfigId: proxy2.data.id },
+                })).rejects.toMatchObject({ statusCode: 400 })
+            })
+
+            it('OPML 导入：认证、重复跳过、非法 URL/XML/数量限制与用户隔离；导出按用户隔离', async () => {
+                await expect($fetch('/api/feeds/import', { method: 'POST', body: { content: '<opml/>' } }))
+                    .rejects.toMatchObject({ statusCode: 401 })
+                await expect($fetch('/api/feeds/export')).rejects.toMatchObject({ statusCode: 401 })
+
+                const dupUrl = `${rssUrl}?opml-dup=1`
+                const newUrl = `${rssUrl}?opml-new=1`
+                await api('/api/feeds', { method: 'POST', body: { url: dupUrl, title: '已有订阅', isEnabled: false } })
+
+                const opml = `<?xml version="1.0"?><opml version="2.0"><head><title>Import</title></head><body><outline text="Batch"><outline text="重复" type="rss" xmlUrl="${dupUrl}" /><outline text="新增" type="rss" xmlUrl="${newUrl}" /><outline text="非法" type="rss" xmlUrl="ftp://bad.example.com/feed" /></outline></body></opml>`
+                const result = await api<{ imported: number, skipped: number, failed: number }>('/api/feeds/import', {
+                    method: 'POST',
+                    body: { content: opml },
+                })
+                expect(result.data).toMatchObject({ imported: 1, skipped: 1, failed: 1 })
+
+                const exported1 = await $fetch<string>('/api/feeds/export', { headers: { cookie } })
+                expect(exported1).toContain('<opml version="2.0">')
+                expect(exported1).toContain(newUrl)
+                const exported2 = await $fetch<string>('/api/feeds/export', { headers: { cookie: user2Cookie } })
+                expect(exported2).not.toContain(newUrl)
+
+                await expect(api('/api/feeds/import', { method: 'POST', body: { content: '<not-valid' } }))
+                    .rejects.toMatchObject({ statusCode: 400 })
+                const outlines = Array.from({ length: 2001 }, (_, i) => `<outline text="f${i}" type="rss" xmlUrl="https://example.com/${i}.xml" />`).join('')
+                await expect(api('/api/feeds/import', { method: 'POST', body: { content: `<opml version="2.0"><body>${outlines}</body></opml>` } }))
+                    .rejects.toMatchObject({ statusCode: 400 })
+            })
         })
     })
 })
