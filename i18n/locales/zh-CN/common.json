@@ -1,0 +1,11 @@
+{
+  "common": {
+    "appName": "RSS Impact",
+    "skipToContent": "跳到主要内容",
+    "loading": "加载中…",
+    "cancel": "取消",
+    "confirm": "确认",
+    "comingSoon": "即将推出",
+    "backHome": "返回首页"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "nav": {
+    "menu": "Main navigation",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "home": "Home",
+    "feeds": "Feeds",
+    "categories": "Categories",
+    "articles": "Articles",
+    "about": "About",
+    "login": "Sign in",
+    "register": "Sign up",
+    "logout": "Sign out",
+    "logoutConfirmTitle": "Sign out?",
+    "logoutConfirmDescription": "You will need to enter your email and password again to sign in.",
+    "loggedInAs": "Signed in as {name}",
+    "loggedOut": "Signed out",
+    "userMenu": "User menu",
+    "adminTitle": "Administration",
+    "adminUsers": "User management"
+  }
+}

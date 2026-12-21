@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "generic": "Something went wrong. Please try again later.",
+    "network": "Network error. Check your connection and try again.",
+    "unauthorized": "Please sign in first",
+    "forbidden": "You do not have access to this resource",
+    "notFound": "Page not found"
+  }
+}

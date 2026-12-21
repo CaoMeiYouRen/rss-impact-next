@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, ENABLED_LOCALES, LOCALE_COOKIE_KEY } from './i18n/config/locale-registry'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
     compatibilityDate: '2025-03-15',
@@ -6,7 +8,26 @@ export default defineNuxtConfig({
     modules: [
         '@nuxt/eslint',
         'caomei-ui/nuxt',
+        '@nuxtjs/i18n',
     ],
+
+    i18n: {
+        strategy: 'prefix_except_default',
+        defaultLocale: DEFAULT_LOCALE,
+        locales: ENABLED_LOCALES.map((locale) => ({
+            code: locale.code,
+            name: locale.nativeName,
+            language: locale.code,
+            dir: locale.dir,
+            files: locale.files,
+        })),
+        detectBrowserLanguage: {
+            useCookie: true,
+            cookieKey: LOCALE_COOKIE_KEY,
+            redirectOn: 'root',
+            alwaysRedirect: false,
+        },
+    },
 
     caomeiUI: {
         prefix: 'Caomei',

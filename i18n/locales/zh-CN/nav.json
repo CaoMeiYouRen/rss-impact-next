@@ -1,0 +1,24 @@
+{
+  "nav": {
+    "menu": "主导航",
+    "openMenu": "打开导航菜单",
+    "closeMenu": "关闭导航菜单",
+    "collapseSidebar": "折叠侧边栏",
+    "expandSidebar": "展开侧边栏",
+    "home": "首页",
+    "feeds": "订阅源",
+    "categories": "分类",
+    "articles": "文章",
+    "about": "关于",
+    "login": "登录",
+    "register": "注册",
+    "logout": "退出登录",
+    "logoutConfirmTitle": "确认退出登录？",
+    "logoutConfirmDescription": "退出后需要重新输入邮箱和密码登录。",
+    "loggedInAs": "已登录为 {name}",
+    "loggedOut": "已退出登录",
+    "userMenu": "用户菜单",
+    "adminTitle": "管理",
+    "adminUsers": "用户管理"
+  }
+}

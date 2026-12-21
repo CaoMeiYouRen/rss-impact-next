@@ -1,0 +1,11 @@
+{
+  "common": {
+    "appName": "RSS Impact",
+    "skipToContent": "Skip to main content",
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "comingSoon": "Coming soon",
+    "backHome": "Back to home"
+  }
+}

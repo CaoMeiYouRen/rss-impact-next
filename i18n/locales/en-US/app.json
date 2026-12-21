@@ -1,0 +1,43 @@
+{
+  "app": {
+    "title": "RSS Impact Next",
+    "description": "Self-hosted RSS reader and automation hooks",
+    "about": {
+      "title": "About",
+      "description": "RSS Impact Next is a self-hosted RSS reader and hook automation system built with Nuxt 4."
+    },
+    "home": {
+      "title": "Dashboard",
+      "welcome": "Welcome back, {name}",
+      "subtitle": "Manage your RSS feeds, articles, and automation flows.",
+      "currentUser": "Current user",
+      "email": "Email",
+      "role": "Role",
+      "roleAdmin": "Administrator",
+      "roleUser": "User",
+      "guest": "Guest",
+      "quickLinks": "Quick links",
+      "quickFeeds": "Feeds",
+      "quickFeedsDesc": "Manage RSS feeds and fetch status.",
+      "quickCategories": "Categories",
+      "quickCategoriesDesc": "Organize feed categories.",
+      "quickArticles": "Articles",
+      "quickArticlesDesc": "Browse, filter, and mark articles.",
+      "open": "Open",
+      "comingSoonTitle": "More features",
+      "comingSoonDesc": "Full dashboard data, hooks, and settings will arrive in later phases."
+    }
+  },
+  "theme": {
+    "menu": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "toggleLabel": "Change theme",
+    "current": "Current theme: {mode}",
+    "changed": "Theme changed to {mode}"
+  },
+  "language": {
+    "label": "Language"
+  }
+}

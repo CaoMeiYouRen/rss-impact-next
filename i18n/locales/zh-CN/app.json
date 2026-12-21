@@ -1,0 +1,43 @@
+{
+  "app": {
+    "title": "RSS Impact Next",
+    "description": "自托管的 RSS 阅读与自动化 Hook 系统",
+    "about": {
+      "title": "关于",
+      "description": "RSS Impact Next 是基于 Nuxt 4 的自托管 RSS 阅读与自动化 Hook 系统。"
+    },
+    "home": {
+      "title": "工作台",
+      "welcome": "欢迎回来，{name}",
+      "subtitle": "管理你的 RSS 订阅、文章与自动化流程。",
+      "currentUser": "当前用户",
+      "email": "邮箱",
+      "role": "角色",
+      "roleAdmin": "管理员",
+      "roleUser": "普通用户",
+      "guest": "未登录",
+      "quickLinks": "快捷入口",
+      "quickFeeds": "订阅源",
+      "quickFeedsDesc": "管理 RSS 订阅源与抓取状态。",
+      "quickCategories": "分类",
+      "quickCategoriesDesc": "整理订阅源分类。",
+      "quickArticles": "文章",
+      "quickArticlesDesc": "浏览、筛选与标记文章。",
+      "open": "打开",
+      "comingSoonTitle": "更多功能",
+      "comingSoonDesc": "完整工作台数据、Hook 与设置将在后续阶段逐步完善。"
+    }
+  },
+  "theme": {
+    "menu": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "toggleLabel": "切换主题",
+    "current": "当前主题：{mode}",
+    "changed": "已切换到{mode}"
+  },
+  "language": {
+    "label": "语言"
+  }
+}
