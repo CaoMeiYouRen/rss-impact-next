@@ -37,9 +37,9 @@
 
 ### 技术栈与工程基础
 
-- Nuxt 4 + Nitro 全栈（Vue 3 + TypeScript），包管理器：PNPM；Node.js >=22（CI/Docker 使用 Node 24）
-- UI 组件库：`caomei-ui` 1.9.0（新页面唯一组件库；旧 PrimeVue 页面按 S1.0–S1.3 白名单过渡共存，S1.4 移除）
-- 质量约束：ESLint + Stylelint + Vitest + Conventional Commits
+- Nuxt 4 + Nitro 全栈（Vue 3 + TypeScript），包管理器：PNPM；Node.js >=22.13（CI/Docker 使用 Node 24）
+- UI 组件库：`caomei-ui` 1.9.0（新页面唯一组件库；旧 PrimeVue 页面按 S1.0–S1.3 白名单过渡共存，S1.4 移除）；i18n `zh-CN`（默认）+ `en-US`（`@nuxtjs/i18n`，`prefix_except_default`）
+- 质量约束：ESLint + Stylelint + Vitest + Playwright/axe + Conventional Commits
 
 ### 开发工作流
 

@@ -1,6 +1,6 @@
 # UI 框架设计文档
 
-> **2026-12-21 S1.0 状态**：`caomei-ui@1.9.0` 已作为新 UI 基座接入（`caomei-ui/nuxt` 模块 + `assets/css/main.css` token 桥接）；现有页面与 PrimeVue 继续按页面白名单共存至 S1.2/S1.3，S1.4 移除 PrimeVue 后重写本文件。新页面组件、共存白名单与 UI 验证要求见 [UI 规范](../standards/ui.md)；下方 PrimeVue 章节为迁移前现状记录。
+> **2026-12-21 S1.1 状态**：`caomei-ui@1.9.0` 已作为新 UI 基座接入（`caomei-ui/nuxt` 模块 + `assets/css/main.css` token 桥接）；S1.1 已完成根 Provider、应用壳（`layouts/default.vue`、`components/layout/*`）、认证布局/页面（`layouts/auth.vue`、`pages/login.vue`、`pages/register.vue`）、三态主题、`zh-CN`/`en-US` i18n 与 Playwright/axe 基线。旧 PrimeVue 页面（`pages/feeds|categories|articles.vue`）继续按白名单共存至 S1.2/S1.3，S1.4 移除 PrimeVue 后重写本文件。新页面组件、共存白名单与 UI 验证要求见 [UI 规范](../standards/ui.md)；下方 PrimeVue 章节为迁移前现状记录。
 
 ## 1. 概述
 

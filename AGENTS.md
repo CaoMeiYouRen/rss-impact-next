@@ -11,7 +11,7 @@
 - **运行时**: Nitro (Server/API)
 - **包管理器**: PNPM
 - **质量约束**: ESLint + Stylelint + Vitest + Conventional Commits
-- **当前阶段**: 新定位承接 · 阶段 1（S1.0 caomei-ui 1.9.0 基座已接入；S1.1+ UI 重构待后续任务，见 `docs/plan/todo.md`）
+- **当前阶段**: 新定位承接 · 阶段 1（S1.0 caomei-ui 1.9.0 基座与 S1.1 应用壳/认证/i18n/a11y 基线已完成；S1.2 `/feeds` 样板页待后续任务，见 `docs/plan/todo.md`）
 
 ## 3. 核心协作准则
 

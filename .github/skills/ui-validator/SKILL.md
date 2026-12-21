@@ -14,19 +14,16 @@ metadata:
 ## 核心职责 (Core Responsibilities)
 
 ### 1. 开发环境自检 (Dev Server Pre-check)
-在进行任何页面访问前，必须确保开发服务器 (`localhost:3000`) 已处于活跃状态。
-- **端口检查**：执行 `Test-NetConnection -ComputerName localhost -Port 3000` (Windows) 或 `lsof -i:3000` (POSIX) 检查端口。
-- **自动启动**：若端口未启动，则异步执行 `pnpm dev`（设置 `isBackground: true`）并等待约 5-10 秒直至就绪。
+S1.1 起优先使用 Playwright，配置与验证要求分别见 [测试规范](../../../docs/standards/testing.md) §8 与 [UI 规范](../../../docs/standards/ui.md) §4–§5；`webServer` 自动管理构建与独立测试库，无需手工启动开发服务器。
+使用 Chrome MCP / Chrome DevTools 补充交互排查时：
+- **端口检查**：POSIX 用 `lsof -i:3100`（或 `ss -tlnp | grep :3100`），Windows 用 `Test-NetConnection -ComputerName 127.0.0.1 -Port 3100`；确需 dev server 时按 `package.json` 脚本启动。
 - **避免重复**：若端口已占用，严禁再次启动服务器。
 
 ### 2. 浏览器自动化验证 (Browser Automation)
-使用浏览器工具（如 Chrome MCP）进行多维检查。
-- **页面访问**：导航至受影响组件所在的路由路径。
-- **暗色模式切换**：通过执行脚本修改 `html` 元素的 `class`（添加/删除 `dark`）来切换暗色模式。
-- **状态捕获**：
-    - **视觉捕捉**：获取页面截图 (`browser_take_screenshot`)。
-    - **逻辑分析**：获取 a11y 树快照 (`take_snapshot`) 或执行 JavaScript 获取计算后的样式 (`evaluate_script`，检查 `getComputedStyle`)。
-- **交互验证**：模拟用户悬停、点击等操作，验证交互反馈。
+优先通过 Playwright + axe 做可回归验证，具体项目矩阵、用例与阈值以 `docs/standards/ui.md` §4–§5 和 `tests/e2e/**` 为准：
+- **E2E/视觉**：覆盖登录/注册/应用壳/主题/语言切换/响应式/移动抽屉与截图证据（`artifacts/ui-validation/<date>/`，gitignored）。
+- **无障碍**：按 UI 规范 axe 门禁执行，例外须登记。
+- **补充检查**（Chrome MCP / DevTools）：导航受影响路由，切换主题与语言，读取 `getComputedStyle` 的 `--caomei-*`/桥接变量，获取 a11y 树快照与截图。
 
 ### 3. 改动对比与修复 (Comparison & Remediation)
 - **视觉对比**：确认改动是否修复了原本存在的问题，或者新功能是否美观、符合 BEM 规范及样式变量。
@@ -34,17 +31,15 @@ metadata:
 
 ## 指令 (Instructions)
 
-1. **先启动，后访问**：永远先校验 3000 端口，不要假设服务器永远运行着。
-2. **多模式检查**：对于所有 UI 修改，必须分别在 `light` 和 `dark` 模式下检查。
-3. **关键数据导向**：比起模糊的“看起来不错”，优先提供 `getComputedStyle` 的具体颜色值、尺寸信息或截图作为证据。
-4. **证据闭环**：在任务总结中，应包含对 UI 实际表现的简短描述，必要时引用截图路径。
+1. **先确认服务，后访问**：Playwright 自动管理服务；手工浏览器检查前先确认端口/服务状态，不要假设服务器永远运行着。
+2. **多模式检查**：所有 UI 修改须分别在 `light` / `dark`（含 system 跟随）与 zh-CN / en-US 下检查，并覆盖受影响视口。
+3. **关键数据导向**：比起模糊的“看起来不错”，优先提供 `getComputedStyle` 的具体颜色值、几何尺寸、axe 结果或截图作为证据。
+4. **证据闭环**：在任务总结中，应包含 UI 实际表现描述、命令/测试结果、截图路径与未覆盖边界。
 
 ## 使用示例 (Usage Example)
 
-输入: "修改了文章卡片的圆角，并在暗色模式下加深背景。"
+输入: "修改了应用壳与主题切换。"
 动作:
-1. 运行 `Test-NetConnection` 确认服务器。
-2. 调用 `browser_navigate` 访问演示页面。
-3. 执行脚本添加 `.dark` 类。
-4. 通过 `evaluate_script` 检查卡片的 `border-radius` 和 `background-color`。
-5. 截图并反馈给用户。
+1. 按测试规范 §8 运行 E2E 与 a11y 检查。
+2. 按 UI 规范 §4–§5 用 `evaluate_script` / Playwright 断言检查 --caomei-* 与桥接变量、三态主题 cookie、首帧 class、移动抽屉 ESC/焦点归还、`<html lang>` 与无横向溢出。
+3. 保留截图到 `artifacts/ui-validation/<date>/` 并反馈未覆盖边界。
