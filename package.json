@@ -13,6 +13,8 @@
     "lint": "cross-env NODE_ENV=production eslint . --fix --max-warnings=10",
     "lint:md": "lint-md *.md docs/**/*.md .github/**/*.md --fix",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test --grep @a11y",
     "typecheck": "nuxt typecheck",
     "typeorm": "cross-env NODE_OPTIONS=\"--import=./scripts/register-alias.mjs\" TS_NODE_TRANSPILE_ONLY=true node ./node_modules/typeorm/cli-ts-node-esm.js",
     "setup:ai": "node scripts/setup/setup-ai.mjs",
@@ -28,6 +30,7 @@
   "dependencies": {
     "@better-auth/utils": "^0.3.1",
     "@lucide/vue": "^1.48.0",
+    "@nuxtjs/i18n": "10.7.0",
     "@primevue/auto-import-resolver": "^4.5.4",
     "@primevue/themes": "^4.5.4",
     "animate.css": "^4.1.1",
@@ -60,10 +63,12 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@lint-md/cli": "2.2.4",
     "@nuxt/eslint": "^1.15.2",
     "@nuxt/eslint-config": "^1.15.2",
     "@nuxt/test-utils": "^3.21.0",
+    "@playwright/test": "1.66.0",
     "@types/bcrypt": "^6.0.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/fs-extra": "^11.0.4",
@@ -111,7 +116,7 @@
   ],
   "license": "AGPL-3.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "homepage": "https://github.com/CaoMeiYouRen/rss-impact-next#readme",
   "repository": {
