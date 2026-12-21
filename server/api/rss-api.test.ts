@@ -535,20 +535,45 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
     // ---------- 页面 SSR 渲染（V 阶段代码级验证：暗色模式与响应式依赖 CSS 变量/媒体查询） ----------
 
     describe('页面渲染', () => {
+        it('未登录访问受保护页面会跳转登录页并携带 redirect', async () => {
+            const response = await fetch(url('/feeds'), { redirect: 'manual' })
+            expect(response.status).toBe(302)
+            expect(response.headers.get('location')).toContain('/login?redirect=/feeds')
+        })
+
+        it('/login 页面 SSR 渲染登录表单且带主题初始化脚本', async () => {
+            const html = await $fetch<string>('/login')
+            expect(html).toContain('登录')
+            expect(html).toContain('ri-theme-init')
+            expect(html).toContain('lang="zh-CN"')
+            // 首帧主题脚本位于样式/入口资源之前，避免 FOUC 与 hydration 前闪烁
+            const themeScriptIndex = html.indexOf('ri-theme-init')
+            const entryAssetIndex = html.indexOf('_nuxt/entry')
+            expect(themeScriptIndex).toBeGreaterThan(-1)
+            expect(entryAssetIndex).toBeGreaterThan(-1)
+            expect(themeScriptIndex).toBeLessThan(entryAssetIndex)
+        })
+
+        it('/en-US/login 页面 SSR 使用英文与 lang="en-US"', async () => {
+            const html = await $fetch<string>('/en-US/login')
+            expect(html).toContain('Sign in')
+            expect(html).toContain('lang="en-US"')
+        })
+
         it('/feeds 页面 SSR 渲染出订阅管理骨架', async () => {
-            const html = await $fetch<string>('/feeds')
+            const html = await $fetch<string>('/feeds', { headers: { cookie } })
             expect(html).toContain('订阅管理')
             expect(html).toContain('添加订阅')
         })
 
         it('/categories 页面 SSR 渲染出分类管理骨架', async () => {
-            const html = await $fetch<string>('/categories')
+            const html = await $fetch<string>('/categories', { headers: { cookie } })
             expect(html).toContain('分类管理')
             expect(html).toContain('新建分类')
         })
 
         it('/articles 页面 SSR 渲染出文章列表骨架', async () => {
-            const html = await $fetch<string>('/articles')
+            const html = await $fetch<string>('/articles', { headers: { cookie } })
             expect(html).toContain('文章列表')
             expect(html).toContain('标记已读')
         })

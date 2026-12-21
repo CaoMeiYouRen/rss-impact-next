@@ -1,209 +1,323 @@
 <script setup lang="ts">
-interface HealthResponse {
-    code: number
-    message: string
-    data: {
-        status: string
-        version: string
-        timestamp: string
-        uptime: number
-    }
-    timestamp: string
-}
+import {
+    ArrowUpRight,
+    FileText,
+    Folder,
+    Rss,
+    Sparkles,
+    UserRound,
+} from '@lucide/vue'
+import { useAuth } from '~/composables/use-auth'
 
-interface DbHealthResponse {
-    code: number
-    message: string
-    data: {
-        connected: boolean
-        databaseType: string
-        timestamp: string
-    }
-    timestamp: string
-}
+const { t } = useI18n()
+const localePath = useLocalePath()
+const { user, isAdmin } = useAuth()
 
-const { data: healthData, pending, refresh } = await useFetch<HealthResponse>('/api/health')
-const { data: dbHealth, pending: dbPending, refresh: dbRefresh } = await useFetch<DbHealthResponse>('/api/health/database')
+const displayName = computed(() => user.value?.name?.trim() || user.value?.email || t('app.home.guest'))
+const roleLabel = computed(() => (isAdmin.value ? t('app.home.roleAdmin') : t('app.home.roleUser')))
 
-const isLoading = computed(() => pending.value || dbPending.value)
+const quickLinks = computed(() => [
+    {
+        to: localePath('/feeds'),
+        title: t('app.home.quickFeeds'),
+        description: t('app.home.quickFeedsDesc'),
+        icon: Rss,
+    },
+    {
+        to: localePath('/categories'),
+        title: t('app.home.quickCategories'),
+        description: t('app.home.quickCategoriesDesc'),
+        icon: Folder,
+    },
+    {
+        to: localePath('/articles'),
+        title: t('app.home.quickArticles'),
+        description: t('app.home.quickArticlesDesc'),
+        icon: FileText,
+    },
+])
+
+useHead(() => ({
+    title: `${t('app.home.title')} - ${t('app.title')}`,
+}))
 </script>
 
 <template>
     <div class="home-page">
-        <Card>
-            <template #title>
-                <div class="card-title">
-                    <i class="pi pi-home" />
-                    <span>RSS Impact Next</span>
-                </div>
-            </template>
-            <template #content>
-                <p class="welcome-text">
-                    欢迎使用 RSS Impact Next - 基于 Nuxt 4 的全栈 RSS + Hook 系统
+        <header class="home-header">
+            <p class="home-eyebrow">
+                {{ t('app.home.title') }}
+            </p>
+            <h1>{{ t('app.home.welcome', {name: displayName}) }}</h1>
+            <p class="home-subtitle">
+                {{ t('app.home.subtitle') }}
+            </p>
+        </header>
+
+        <div class="home-grid">
+            <CaomeiCard
+                as="section"
+                class="home-card"
+            >
+                <template #title>
+                    <h2 class="card-heading">
+                        <UserRound
+                            :size="20"
+                            aria-hidden="true"
+                        />
+                        {{ t('app.home.currentUser') }}
+                    </h2>
+                </template>
+                <dl class="user-meta">
+                    <div>
+                        <dt>{{ t('auth.register.nameLabel') }}</dt>
+                        <dd>{{ displayName }}</dd>
+                    </div>
+                    <div>
+                        <dt>{{ t('app.home.email') }}</dt>
+                        <dd>{{ user?.email ?? '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt>{{ t('app.home.role') }}</dt>
+                        <dd>{{ roleLabel }}</dd>
+                    </div>
+                </dl>
+            </CaomeiCard>
+
+            <CaomeiCard
+                as="section"
+                class="home-card home-card--coming"
+            >
+                <template #title>
+                    <h2 class="card-heading">
+                        <Sparkles
+                            :size="20"
+                            aria-hidden="true"
+                        />
+                        {{ t('app.home.comingSoonTitle') }}
+                    </h2>
+                </template>
+                <p class="coming-desc">
+                    {{ t('app.home.comingSoonDesc') }}
                 </p>
+            </CaomeiCard>
+        </div>
 
-                <div class="status-section">
-                    <h3>系统状态</h3>
-                    <div class="status-grid">
-                        <div class="status-item">
-                            <span class="label">服务状态:</span>
-                            <Tag
-                                v-if="healthData?.data?.status === 'ok'"
-                                value="运行中"
-                                severity="success"
-                            />
-                            <Tag
-                                v-else
-                                value="异常"
-                                severity="danger"
-                            />
-                        </div>
-
-                        <div class="status-item">
-                            <span class="label">数据库状态:</span>
-                            <Tag
-                                v-if="dbHealth?.data?.connected"
-                                :value="dbHealth?.data?.databaseType || 'SQLite'"
-                                severity="success"
-                            />
-                            <Tag
-                                v-else
-                                value="未连接"
-                                severity="danger"
-                            />
-                        </div>
-
-                        <div class="status-item">
-                            <span class="label">运行时间:</span>
-                            <span>{{ Math.floor(healthData?.data?.uptime || 0) }} 秒</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="actions">
-                    <Button
-                        label="刷新状态"
-                        icon="pi pi-refresh"
-                        :loading="isLoading"
-                        @click="refresh(); dbRefresh()"
+        <section
+            class="quick-section"
+            aria-labelledby="quick-links-title"
+        >
+            <h2 id="quick-links-title">
+                {{ t('app.home.quickLinks') }}
+            </h2>
+            <div class="quick-grid">
+                <NuxtLink
+                    v-for="item in quickLinks"
+                    :key="item.to"
+                    :to="item.to"
+                    class="quick-link"
+                    data-testid="quick-link"
+                >
+                    <span
+                        class="quick-icon"
+                        aria-hidden="true"
+                    >
+                        <component
+                            :is="item.icon"
+                            :size="22"
+                        />
+                    </span>
+                    <span class="quick-body">
+                        <span class="quick-title">{{ item.title }}</span>
+                        <span class="quick-desc">{{ item.description }}</span>
+                    </span>
+                    <ArrowUpRight
+                        class="quick-arrow"
+                        :size="18"
+                        aria-hidden="true"
                     />
-                </div>
-            </template>
-        </Card>
-
-        <Card class="mt-4">
-            <template #title>
-                <div class="card-title">
-                    <i class="pi pi-list" />
-                    <span>API 端点</span>
-                </div>
-            </template>
-            <template #content>
-                <div class="api-list">
-                    <div class="api-item">
-                        <code>GET /api/health</code>
-                        <span>健康检查</span>
-                    </div>
-                    <div class="api-item">
-                        <code>GET /api/health/database</code>
-                        <span>数据库状态</span>
-                    </div>
-                    <div class="api-item">
-                        <code>POST /api/auth/register</code>
-                        <span>用户注册</span>
-                    </div>
-                    <div class="api-item">
-                        <code>POST /api/auth/login</code>
-                        <span>用户登录</span>
-                    </div>
-                    <div class="api-item">
-                        <code>GET /api/auth/session</code>
-                        <span>获取会话</span>
-                    </div>
-                    <div class="api-item">
-                        <code>POST /api/auth/logout</code>
-                        <span>用户登出</span>
-                    </div>
-                </div>
-            </template>
-        </Card>
+                </NuxtLink>
+            </div>
+        </section>
     </div>
 </template>
 
 <style scoped>
 .home-page {
-    max-width: 800px;
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    width: 100%;
+    max-width: 1040px;
     margin: 0 auto;
 }
 
-.card-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.welcome-text {
-    color: var(--text-color-secondary);
-    margin-bottom: 1.5rem;
-}
-
-.status-section h3 {
-    margin-bottom: 1rem;
-    font-size: 1rem;
-    color: var(--text-color-secondary);
-}
-
-.status-grid {
+.home-header {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.375rem;
 }
 
-.status-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+.home-eyebrow {
+    margin: 0;
+    color: var(--caomei-color-primary-text);
+    font-size: var(--caomei-font-size-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
-.status-item .label {
-    min-width: 100px;
-    color: var(--text-color-secondary);
+.home-header h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 700;
+    line-height: 1.25;
 }
 
-.actions {
-    display: flex;
-    gap: 0.75rem;
-    margin-top: 1.5rem;
+.home-subtitle {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-lg);
+    line-height: 1.5;
 }
 
-.api-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.api-item {
-    display: flex;
-    align-items: center;
+.home-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
-    padding: 0.5rem;
-    background-color: var(--surface-color);
-    border-radius: 4px;
 }
 
-.api-item code {
-    background-color: var(--border-color);
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: 0.875rem;
+.home-card {
+    height: 100%;
 }
 
-.api-item span {
-    color: var(--text-color-secondary);
+.card-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
-.mt-4 {
-    margin-top: 1rem;
+.user-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+}
+
+.user-meta > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.user-meta dt {
+    min-width: 4.5rem;
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-sm);
+}
+
+.user-meta dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--caomei-font-size-md);
+    font-weight: 500;
+}
+
+.coming-desc {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-md);
+    line-height: 1.6;
+}
+
+.quick-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.quick-section h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.quick-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+    background-color: var(--caomei-color-bg-elevated);
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-lg);
+    color: var(--caomei-color-text);
+    text-decoration: none;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.quick-link:hover {
+    border-color: var(--caomei-color-primary);
+    color: var(--caomei-color-text);
+    transform: translateY(-1px);
+}
+
+.quick-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: var(--caomei-radius-md);
+    background-color: var(--caomei-color-bg-selected);
+    color: var(--caomei-color-primary-text);
+}
+
+.quick-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.quick-title {
+    font-size: var(--caomei-font-size-md);
+    font-weight: 600;
+}
+
+.quick-desc {
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-sm);
+    line-height: 1.5;
+}
+
+.quick-arrow {
+    flex-shrink: 0;
+    color: var(--caomei-color-text-muted);
+}
+
+@media (width <= 860px) {
+    .home-grid,
+    .quick-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .quick-link {
+        transition: none;
+    }
 }
 </style>
