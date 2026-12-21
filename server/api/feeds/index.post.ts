@@ -11,6 +11,7 @@ import { logger } from '@/server/utils/logger'
 import { createFeedSchema } from '@/server/schemas/rss'
 import { FeedFetchService } from '@/server/services/feed-fetch.service'
 import { RSS_CRON_DEFAULT } from '@/lib/rss/constants'
+import { sanitizeLogText } from '@/server/utils/log-sanitize'
 
 /**
  * 创建订阅源
@@ -58,7 +59,7 @@ export default defineEventHandler(async (event) => {
     if (feed.isEnabled) {
         const fetchService = new FeedFetchService()
         const result = await fetchService.fetchFeed(feed)
-        logger.info(`订阅源创建后首次抓取完成（${feed.title ?? feed.url}）: 新增 ${result.newArticleCount} 篇`)
+        logger.info(`订阅源创建后首次抓取完成（${sanitizeLogText(feed.title ?? feed.url, 256)}）: 新增 ${result.newArticleCount} 篇`)
     }
 
     // 重新查询以返回抓取后更新的采集状态（lastFetchedAt 等）

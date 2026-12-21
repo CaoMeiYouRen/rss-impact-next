@@ -10,6 +10,7 @@ import { feedUrlSchema, opmlImportSchema } from '@/server/schemas/rss'
 import { OpmlParseError, parseOpml } from '@/lib/rss/opml'
 import { RSS_CRON_DEFAULT } from '@/lib/rss/constants'
 import { logger } from '@/server/utils/logger'
+import { sanitizeLogText } from '@/server/utils/log-sanitize'
 
 /**
  * 导入 OPML 订阅源（仅创建未存在的 URL，跳过重复；不立即抓取）
@@ -75,14 +76,15 @@ export default defineEventHandler(async (event) => {
                 url,
                 title: (item.title?.trim().slice(0, 256)) || url.slice(0, 256),
                 cron: RSS_CRON_DEFAULT,
-                isEnabled: true,
+                // 导入默认停用，需用户显式启用后再触发抓取，避免批量导入放大外联/写入压力
+                isEnabled: false,
                 isFullText: false,
                 categoryId,
             }))
             imported++
         } catch (error: unknown) {
             failed++
-            logger.warn(`OPML 导入写入订阅源失败（${url}）: ${error instanceof Error ? error.message : '未知错误'}`)
+            logger.warn(`OPML 导入写入订阅源失败（${sanitizeLogText(url, 256)}）: ${sanitizeLogText(error, 300)}`)
             errors.push('写入失败')
         }
     }
