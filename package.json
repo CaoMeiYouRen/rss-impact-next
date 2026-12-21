@@ -78,7 +78,7 @@
     "@types/jsdom": "^27.0.0",
     "@types/lodash-es": "^4.17.12",
     "@types/pg": "^8.23.1",
-    "commitizen": "^4.3.1",
+    "commitizen": "^6.1.0",
     "commitlint": "^20.4.3",
     "commitlint-config-cmyr": "^1.0.0",
     "cross-env": "^10.0.0",
