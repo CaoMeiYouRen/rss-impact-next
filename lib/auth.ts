@@ -52,11 +52,28 @@ export const auth = betterAuth({
             updatedAt: 'updated_at',
         },
     },
+    verification: {
+        fields: {
+            expiresAt: 'expires_at',
+            createdAt: 'created_at',
+            updatedAt: 'updated_at',
+        },
+    },
     emailAndPassword: {
         enabled: true,
+        disableSignUp: process.env.DISABLE_REGISTRATION === 'true',
     },
     advanced: {
         cookiePrefix: 'rss-impact',
+        ipAddress: {
+            // 由 server/middleware/client-ip.ts 覆盖写入的可信客户端 IP，避免伪造 X-Forwarded-For
+            ipAddressHeaders: ['x-rss-impact-client-ip'],
+        },
+    },
+    rateLimit: {
+        // 统一由 server/middleware/rate-limit.ts 基于可信客户端 IP 执行认证限流，
+        // 关闭内置限流避免其读取不到 SSR 内部请求 IP 时回退共享桶
+        enabled: false,
     },
     databaseHooks: {
         user: {

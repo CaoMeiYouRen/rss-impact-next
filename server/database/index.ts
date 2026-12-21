@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync } from 'fs'
-import { dirname } from 'path'
+import { dirname, resolve } from 'path'
 import type { Database as BetterSqliteDatabase } from 'better-sqlite3'
 import type { DataSource, DataSourceOptions, NamingStrategyInterface } from 'typeorm'
 import { getDateType } from './type'
+import { bundledMigrations } from './migrations'
 import { logger } from '@/server/utils/logger'
 
 // 兼容导出：getDateType 的权威定义在 ./type（供装饰器与文档指向），此处 re-export 保持既有引用可用
@@ -43,6 +44,7 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
         { CustomQuery },
         { Resource },
         { DailyCount },
+        { Verification },
     ] = await Promise.all([
         import('@/server/entities/user.entity'),
         import('@/server/entities/session.entity'),
@@ -56,18 +58,21 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
         import('@/server/entities/custom-query.entity'),
         import('@/server/entities/resource.entity'),
         import('@/server/entities/daily-count.entity'),
+        import('@/server/entities/verification.entity'),
     ])
-    const entities = [User, Session, Account, Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount]
+    const entities = [User, Session, Account, Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount, Verification]
 
+    // Nitro 构建产物（Docker/单文件部署）不含源码 migrations 目录，回退到静态打包的迁移类
+    const hasMigrationDirectory = existsSync('server/migrations') || existsSync(resolve(process.cwd(), 'server/migrations'))
     const baseConfig: Partial<DataSourceOptions> = {
         namingStrategy,
         // schema 由迁移统一管理：仅当显式开启 DB_SYNCHRONIZE 时才同步（开发调试兜底）
         synchronize: process.env.DB_SYNCHRONIZE === 'true',
-        // 开发环境启动时自动执行迁移，生产环境由部署流程显式 migration:run
+        // 开发环境启动时自动执行迁移，生产环境由部署流程显式 migration:run 或设置 DB_MIGRATIONS_RUN=true
         migrationsRun: isDev || process.env.DB_MIGRATIONS_RUN === 'true',
         logging: process.env.DB_LOGGING === 'true',
         entities,
-        migrations: ['server/migrations/**/*{.ts,.js}'],
+        migrations: hasMigrationDirectory ? ['server/migrations/**/*{.ts,.js}'] : bundledMigrations,
     }
 
     switch (dbType) {
