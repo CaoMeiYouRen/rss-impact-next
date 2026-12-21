@@ -39,7 +39,7 @@
     "animate.css": "^4.1.1",
     "bcrypt": "^6.0.0",
     "better-auth": "^1.7.31",
-    "better-sqlite3": "^12.6.2",
+    "better-sqlite3": "^12.11.1",
     "caomei-ui": "1.9.0",
     "consola": "^3.4.2",
     "dayjs": "^1.11.19",
