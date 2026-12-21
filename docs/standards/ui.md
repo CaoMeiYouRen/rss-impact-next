@@ -1,6 +1,6 @@
 # RSS Impact Next UI 与组件库规范
 
-> 适用阶段：2026-12-21 起（阶段 1 S1.0–S1.4 已完成：接入 `caomei-ui@1.9.0` + 根 Provider/应用壳/认证/三态主题/i18n/a11y 基线，重做全部业务页，移除 PrimeVue）。组件 API、主题 token 与迁移差异以上游文档为唯一事实源，本文只保留项目级接入约定与验证要求。
+> 适用阶段：2026-12-21 起（阶段 1 S1.0–S1.4 实现与全量验证完成（Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）：接入 `caomei-ui@1.9.0` + 根 Provider/应用壳/认证/三态主题/i18n/a11y 基线，重做全部业务页，移除 PrimeVue）。组件 API、主题 token 与迁移差异以上游文档为唯一事实源，本文只保留项目级接入约定与验证要求。
 
 ## 1. 技术栈与版本
 
@@ -22,8 +22,8 @@
 - **Dialog / Drawer**：`v-model:open`、`title`；宽度用 `size` / `breakpoints` / `--caomei-dialog-width`，不写 inline `:style="{width}"`；1.9.0 支持 `maximizable`；1.8.0 起自动浮层堆栈，应用级常驻浮层使用 `--caomei-z-global: 2000`。
 - **Toast / Confirm**：根部放置 `CaomeiToastProvider` / `CaomeiConfirmDialog` 一次；后代用 `useToast().show` / `useConfirm().confirm`（`Promise<boolean>`）；不在根层外调用，否则运行时报错。
 - **FormItem / 表单**：使用 `--caomei-form-item-message-gap` 等 token，不写负 margin 补偿；错误与 label 关联需可访问。
-- **i18n**：`@nuxtjs/i18n`（`zh-CN` 默认根路径 + `en-US` `/en-US` 前缀，`prefix_except_default`；cookie `ri_locale`；`i18n/config/locale-registry.ts` 为语言与词条文件唯一来源）；`app.vue` 以 `useCaomeiLocale()` 同步 `CaomeiConfigProvider :locale`；`plugins/caomei-locale.ts` 预留非预注册语言静态注册；新增/重做页面与壳层文案禁止硬编码，词条放 `i18n/locales/{zh-CN,en-US}/{common,app,nav,auth,errors}.json` 并保持 key parity。
-- **主题 / 暗色**：`caomeiUI.darkMode: 'class'`；项目兼容变量（`--primary-color` 等）桥接至 `--caomei-*`；`useAppTheme()` 提供 light/dark/system 三态（cookie `ri-theme` + localStorage 兜底），`app.vue` 的 `useHead` 内联首帧脚本在 hydration 前设置 `<html>` 状态，`plugins/theme.client.ts` 绑定系统偏好监听；浅/深色都须验证对比度与 token。
+- **i18n**：`@nuxtjs/i18n`（`zh-CN` 默认根路径 + `en-US` `/en-US` 前缀，`prefix_except_default`；cookie `ri_locale`；`i18n/config/locale-registry.ts` 为语言与词条文件唯一来源）；`app.vue` 以 `useCaomeiLocale()` 同步 `CaomeiConfigProvider :locale`；`plugins/caomei-locale.ts` 预留非预注册语言静态注册；新增/重做页面与壳层文案禁止硬编码，词条放 `i18n/locales/{zh-CN,en-US}/{common,app,nav,auth,errors,feeds,features}.json` 并保持 key parity。
+- **主题 / 暗色**：`caomeiUI.darkMode: 'class'`；旧的 `--primary-color` 等桥接变量已随 PrimeVue 移除（S1.4），统一使用 `--caomei-*`；`useAppTheme()` 提供 light/dark/system 三态（cookie `ri-theme` + localStorage 兜底），`app.vue` 的 `useHead` 内联首帧脚本在 hydration 前设置 `<html>` 状态，`plugins/theme.client.ts` 绑定系统偏好监听；浅/深色都须验证对比度与 token。
 
 ## 4. 响应式、暗色与无障碍
 

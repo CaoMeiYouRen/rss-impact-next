@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * i18n 词条一致性检查：所有启用语言的 JSON 模块、key 集合与值需完全对齐且无空值。
+ * i18n 词条一致性检查：校验 locale registry 与 locale 目录一致，且各语言 JSON 模块、key 集合与值完全对齐且无空值。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -19,7 +19,22 @@ function flatten(value, prefix = '') {
     }, {})
 }
 
+const registrySource = readFileSync(path.join(ROOT, 'i18n', 'config', 'locale-registry.ts'), 'utf-8')
+const localeCodesMatch = /LOCALE_CODES\s*=\s*\[([^\]]+)\]/.exec(registrySource)
+const moduleNamesMatch = /LOCALE_MESSAGE_MODULES\s*=\s*\[([^\]]+)\]/.exec(registrySource)
+if (!localeCodesMatch || !moduleNamesMatch) {
+    console.error('i18n 一致性检查失败：无法从 locale-registry 读取 LOCALE_CODES / LOCALE_MESSAGE_MODULES')
+    process.exit(1)
+}
+const parseQuoted = (value) => [...value.matchAll(/['"]([^'"]+)['"]/g)].map((match) => match[1])
+const registryLocales = parseQuoted(localeCodesMatch[1]).sort()
+const registryModules = parseQuoted(moduleNamesMatch[1]).sort()
+
 const locales = readdirSync(LOCALES_DIR).filter((entry) => statSync(path.join(LOCALES_DIR, entry)).isDirectory()).sort()
+if (JSON.stringify(locales) !== JSON.stringify(registryLocales)) {
+    console.error(`i18n 一致性检查失败：locale 目录 ${locales.join(',')} 与 registry ${registryLocales.join(',')} 不一致`)
+    process.exit(1)
+}
 if (locales.length < 2) {
     console.error('i18n 一致性检查失败：至少需要两个 locale。')
     process.exit(1)
@@ -29,6 +44,11 @@ const data = {}
 for (const locale of locales) {
     const dir = path.join(LOCALES_DIR, locale)
     const files = readdirSync(dir).filter((file) => file.endsWith('.json')).sort()
+    const fileModules = files.map((file) => file.replace(/\.json$/, '')).sort()
+    if (JSON.stringify(fileModules) !== JSON.stringify(registryModules)) {
+        console.error(`i18n 一致性检查失败：${locale} 模块 ${fileModules.join(',')} 与 registry ${registryModules.join(',')} 不一致`)
+        process.exit(1)
+    }
     const messages = {}
     for (const file of files) {
         const json = JSON.parse(readFileSync(path.join(dir, file), 'utf-8'))

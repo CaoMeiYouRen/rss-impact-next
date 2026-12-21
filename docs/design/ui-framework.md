@@ -1,6 +1,6 @@
 # UI 框架设计文档
 
-> **2026-12-21 S1.4 状态**：阶段 1 UI 重构已完成，PrimeVue 已全部移除；全站统一使用 `caomei-ui@1.9.0` + `@lucide/vue`。规范与验证要求见 [UI 规范](../standards/ui.md) 与 [测试规范](../standards/testing.md)。
+> **2026-12-21 S1.4 状态**：阶段 1 UI 重构与 PrimeVue 清理的实现与全量验证完成（独立 Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；全站统一使用 `caomei-ui@1.9.0` + `@lucide/vue`。规范与验证要求见 [UI 规范](../standards/ui.md) 与 [测试规范](../standards/testing.md)。
 
 ## 1. 概述
 

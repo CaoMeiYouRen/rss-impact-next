@@ -22,12 +22,15 @@ const ROOTS = [
     'plugins',
     'server',
     'utils',
+    'tests',
+    'scripts',
 ]
 const EXTENSIONS = new Set(['.ts', '.vue', '.css', '.scss', '.json', '.mjs', '.js'])
 const PATTERNS = [
     { name: 'primevue import/dependency', re: /\b(?:@?primevue(?:\/[\w-]+)?)\b/i },
     { name: 'PrimeIcons class', re: /\bpi pi-[\w-]+/ },
-    { name: 'PrimeVue component class', re: /\bp-(?:button|component|dialog|datatable|inputtext|tag)\b/ },
+    { name: 'PrimeVue component class', re: /\bp-(?:button|component|dialog|datatable|inputtext|tag|dropdown|overlay|toast|confirm|paginator|select|inputswitch|focus-ring)\b/ },
+    { name: 'PrimeVue CSS variable', re: /--p-[a-z]/i },
     { name: 'PrimeVue tooltip directive', re: /\bv-tooltip\b/ },
 ]
 
@@ -59,7 +62,7 @@ for (const root of ROOTS) {
 }
 const violations = []
 for (const file of files) {
-    if (file === fileURLToPath(import.meta.url)) {
+    if (file === fileURLToPath(import.meta.url) || file.includes(`${path.sep}scripts${path.sep}quality${path.sep}`)) {
         continue
     }
     const content = readFileSync(file, 'utf-8')

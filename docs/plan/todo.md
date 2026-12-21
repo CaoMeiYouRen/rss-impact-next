@@ -23,15 +23,15 @@
 
 - [x] **S1.2 `/feeds` 样板页** (Priority: High)
   - 范围：caomei-ui 列表/筛选/分页、快速添加预览、编辑/新建抽屉、启停/刷新/删除、OPML 导入导出 API+UI、OPML 纯函数与单测、E2E；移除 `/feeds` PrimeVue/中文硬编码。
-  - 状态：已完成（2026-12-21，提交 feat(feeds)；证据见 artifacts/ui-validation/2026-12-21-s1.4/ 与 E2E）。
+  - 状态：实现与全量验证完成（2026-12-21，提交 feat(feeds) + 修复；证据见 artifacts/ui-validation/2026-12-21-s1.4/、API 集成测试与 E2E；Review Gate 记录见 artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md）。
 
 - [x] **S1.3 分类/文章/首页/代理/个人中心页重做** (Priority: High)
   - 范围：categories CRUD、articles 筛选/批量已读/详情 Dialog maximizable/移动卡片、首页工作台统计/最近文章、proxy-configs CRUD、personal 账户/改密；sidebar 导航更新；全部 caomei-ui + i18n。
-  - 状态：已完成（2026-12-21，提交 feat(ui)；Playwright/axe 业务页覆盖通过）。
+  - 状态：实现与全量验证完成（2026-12-21，提交 feat(ui) + 806e421 修复；Playwright/axe 业务页覆盖通过；Review Gate 记录见 artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md）。
 
 - [x] **S1.4 PrimeVue 清理与阶段 1 收口** (Priority: High)
   - 范围：删除 plugins/primevue.ts 与 PrimeVue 依赖、移除布局兼容挂载与旧主题变量、新增 `pnpm run check`（UI 残留 + i18n parity）并接入 CI、重写 docs/design/ui-framework.md、同步文档与阶段收口；证据 artifacts/ui-validation/2026-12-21-s1.4/ 与 artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md。
-  - 状态：已完成（2026-12-21）。
+  - 状态：实现与全量验证完成（2026-12-21，Review Gate 记录见 artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md）。
 
 ## 当前迭代：Phase 2 RSS 核心引擎 (RSS Core & Harvesting)
 
