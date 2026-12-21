@@ -20,12 +20,12 @@
 >
 > **推送前强制纪律**：推送必须经用户明确确认；推送前须检查远端可得性、确认不含秘密/环境变量/密钥，并完成安全审计与 UI 审计；不得自动 push、发布或创建 PR/issue。本轮仅本地提交。
 
-- [ ] **2A 数据模型、共享类型与校验** (Priority: High)
+- [x] **2A 数据模型、共享类型与校验** (Priority: High)
   - 范围：新增 Hook / HookLog / CustomQuery / Resource / DailyCount 实体与显式连接表、数据库注册、SQLite/PostgreSQL/MySQL 分支迁移与回滚；`lib/hooks` 类型/常量/filter-out 语义、`lib/utils/bytes`、Zod 配置/查询 Schema、旧配置 fixture 兼容与实体/迁移/单测。
   - 验收标准：实体关系/索引/唯一约束/级联与 SET NULL 测试通过；迁移 SQLite 全量执行、重复执行幂等、可回滚再应用，PG/MySQL 分支 SQL 断言通过；6 类旧 Hook fixture 与 CustomQuery fixture 可解析且保留未知配置字段；filter/filterout 与旧语义对齐；`lint`/`typecheck`/`test`/`build` 通过；独立 Review Gate Pass。
-  - 进度：实现与测试完成，待独立 Review Gate 与提交收口（2026-12-22）；已新增 `xregexp@5.1.3`、升级并锁定 `push-all-in-one@4.7.2`（含 WPush 渠道兼容，供应链校验通过），`engines.node` 同步为 `^22.23.4 || ^24.22.1 || >=26.12.1`（Docker 基座 Node 24.18 低于该范围，待 Docker 交付链修复时一并升级，不作为本轮前置）。
+  - 进度：已完成（2026-12-22）；已新增 `xregexp@5.1.3`、升级并锁定 `push-all-in-one@4.7.2`（含 WPush 渠道兼容，供应链校验通过），`engines.node` 同步为 `^22.23.4 || ^24.22.1 || >=26.12.1`（Docker 基座 Node 24.18 低于该范围，待 Docker 交付链修复时一并升级，不作为本轮前置）。
   - 验证边界：SQLite 已做迁移全量执行/幂等/回滚再应用实测；PostgreSQL/MySQL 分支仅做 SQL 静态断言，未连接真实实例执行（MySQL 双引号标识符/表达式默认值为既有迁移基线限制，后续真实实例验证或交付前补齐）；未读取真实密钥。
-  - 验收证据：待 Review Gate Pass 后补提交号与记录路径。
+  - 验收证据：提交 `dd15821`（依赖）、`3096d53`（共享过滤/类型/bytes）、`f7372ae`（实体/迁移/注册）、`26b52ca`（Zod Schema）、`50d54f2`（共享校验与旧配置测试）、`3dc418a`（实体/迁移测试）；独立 Review Gate Round 2 Pass，记录 `artifacts/review-gate/2026-12-22-phase2-2a-hook-model-schema.md`；验证：`pnpm test` 24 files / 181 tests passed、`lint` 0 error、`typecheck`/`build`/`check`/`docs:build`/`lint-md` 通过、`frozen-lockfile` 通过、`git diff --check` 无输出（Node `v24.22.1`）。
 
 - [ ] **2B 出站安全、通知包装、队列、日志与触发挂点** (Priority: High)
   - 范围：共享出站 HTTP/SSRF 守卫（连接时校验/重定向/私网 env）、push-all-in-one 本地/远程包装、Hook 队列/并发/超时、HookLog 脱敏/截断与写入、保留清理任务、FeedFetchService 正常/反转派发挂点。

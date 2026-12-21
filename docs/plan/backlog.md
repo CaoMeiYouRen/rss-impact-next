@@ -21,7 +21,7 @@
   - 验收：见实施方案 §3 与 S1.0–S1.4 验收标准；S1.1 起 Playwright + axe 基线已落地，独立 Review Gate 按切片执行。
   - 风险/放弃：见实施方案 §3.9；caomei-ui 阻塞可按切片暂停回退，不引入第二套长期 UI 库。
 - [ ] **阶段 2：Hook 与自定义查询承接**（估算 20–32 人日，2026-12-22 正式立项/进行中）
-  - 状态：进行中（已进入 `todo.md` 2A–2F 当前迭代）；规划依据见 [阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)，用户已确认规划及 §8 全部裁定（裁定记录见 `todo.md` 阶段 2 章节）。
+  - 状态：进行中（已进入 `todo.md` 2A–2F 当前迭代；2A 数据模型/迁移/共享校验已完成并通过独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-22-phase2-2a-hook-model-schema.md`；2B–2F 待实施）；规划依据见 [阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)，用户已确认规划及 §8 全部裁定（裁定记录见 `todo.md` 阶段 2 章节）。
   - 切片：2A 实体/迁移/共享校验 → 2B 出站安全/队列/日志/触发挂点 → 2C 通知/Webhook/正则/AI + 反转触发 → 2D 下载/BitTorrent/资源 → 2E 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2F 页面（hooks/custom-queries/resources/hook-logs）/i18n/E2E。
   - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估；Docker `scripts/minify-docker.mjs` 修复不作为阶段 2 前置（可延后至阶段 3D 前/适合时处理）。
   - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate；推送前须经用户确认并完成安全审计、UI 审计与秘密数据检查。
