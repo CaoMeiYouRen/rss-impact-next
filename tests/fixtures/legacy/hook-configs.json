@@ -1,0 +1,120 @@
+[
+    {
+        "name": "推送通知示例",
+        "type": "notification",
+        "config": {
+            "type": "WPush",
+            "config": {
+                "WPUSH_TOKEN": "example-token"
+            },
+            "option": {},
+            "isMergePush": false,
+            "isMarkdown": true,
+            "isSnippet": false,
+            "onlySummary": false,
+            "useAiSummary": true,
+            "appendAiSummary": false,
+            "maxLength": 4096,
+            "isRemotePush": false,
+            "remotePushUrl": "",
+            "remoteForwardKey": ""
+        },
+        "filter": {
+            "limit": 20,
+            "time": 86400,
+            "title": "更新|发布",
+            "categories": "技术|AI"
+        },
+        "filterout": {
+            "title": "广告",
+            "author": "spam"
+        },
+        "isReversed": false,
+        "proxyConfigId": null
+    },
+    {
+        "name": "Webhook 示例",
+        "type": "webhook",
+        "config": {
+            "url": "https://example.com/hook",
+            "method": "POST",
+            "query": {
+                "token": "example"
+            },
+            "data": {
+                "event": "new-articles"
+            },
+            "headers": {
+                "X-Custom": "example"
+            },
+            "timeout": 60
+        },
+        "filter": {},
+        "filterout": {},
+        "isReversed": true,
+        "proxyConfigId": null
+    },
+    {
+        "name": "下载示例",
+        "type": "download",
+        "config": {
+            "suffixes": ".(jpe?g|png|gif)$",
+            "skipHashes": "",
+            "timeout": 60
+        },
+        "filter": {},
+        "filterout": {}
+    },
+    {
+        "name": "BitTorrent 示例",
+        "type": "bitTorrent",
+        "config": {
+            "type": "qBittorrent",
+            "baseUrl": "http://localhost:8080/",
+            "username": "admin",
+            "password": "example-password",
+            "downloadPath": "/downloads",
+            "maxSize": "1 GiB",
+            "minDiskSize": "2 GiB",
+            "autoRemove": false
+        },
+        "filter": {},
+        "filterout": {}
+    },
+    {
+        "name": "AI 摘要示例",
+        "type": "aiSummary",
+        "config": {
+            "type": "openAI",
+            "action": "generateCategory",
+            "apiKey": "example-api-key",
+            "model": "gpt-3.5-turbo",
+            "endpoint": "",
+            "prompt": "",
+            "timeout": 120,
+            "temperature": 0.1,
+            "maxContextLength": 4096,
+            "maxTokens": 2048,
+            "responseFormat": "json",
+            "minContentLength": 1024,
+            "isOnlySummaryEmpty": false,
+            "isSplit": true,
+            "isIncludeTitle": true,
+            "contentType": "text"
+        },
+        "filter": {
+            "title": "文章"
+        },
+        "filterout": {}
+    },
+    {
+        "name": "正则替换示例",
+        "type": "regular",
+        "config": {
+            "contentRegular": "<img[^>]+src=\"([^\"]+)\"",
+            "contentReplace": "[图片]"
+        },
+        "filter": {},
+        "filterout": {}
+    }
+]

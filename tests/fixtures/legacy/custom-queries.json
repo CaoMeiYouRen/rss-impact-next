@@ -1,0 +1,69 @@
+[
+    {
+        "name": "全部更新",
+        "scope": "all",
+        "format": "rss2.0",
+        "useAiSummary": false,
+        "appendAiSummary": false,
+        "key": "custom-query-key:00000000-0000-4000-8000-000000000001",
+        "filter": {
+            "limit": 20,
+            "time": 86400,
+            "title": "更新|发布"
+        },
+        "filterout": {
+            "title": "广告"
+        },
+        "categories": [],
+        "feeds": []
+    },
+    {
+        "name": "技术分类 Atom",
+        "scope": "category",
+        "format": "atom",
+        "useAiSummary": true,
+        "appendAiSummary": false,
+        "key": "custom-query-key:00000000-0000-4000-8000-000000000002",
+        "filter": {
+            "limit": 30
+        },
+        "filterout": {},
+        "categoryIds": [
+            "cat-1"
+        ],
+        "categories": [
+            {
+                "id": "cat-1"
+            }
+        ],
+        "feeds": []
+    },
+    {
+        "name": "指定订阅 JSON",
+        "scope": "feed",
+        "format": "json",
+        "useAiSummary": true,
+        "appendAiSummary": true,
+        "key": "custom-query-key:00000000-0000-4000-8000-000000000003",
+        "filter": {
+            "title": "AI|LLM",
+            "enclosureLength": "100 MiB"
+        },
+        "filterout": {
+            "categories": "广告"
+        },
+        "feedIds": [
+            "feed-1",
+            "feed-2"
+        ],
+        "feeds": [
+            {
+                "id": "feed-1"
+            },
+            {
+                "id": "feed-2"
+            }
+        ],
+        "categories": []
+    }
+]
