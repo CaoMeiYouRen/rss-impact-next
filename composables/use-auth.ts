@@ -39,7 +39,7 @@ function useAuthSessionFetch() {
     return useFetch<AuthSessionData | null>('/api/auth/get-session', {
         key: AUTH_SESSION_KEY,
         // 仅在服务端转发请求 cookie；客户端由浏览器自动携带
-        headers: import.meta.server ? useRequestHeaders(['cookie']) : undefined,
+        headers: import.meta.server ? useRequestHeaders(['cookie', 'x-rss-impact-client-ip']) : undefined,
         default: () => null,
     })
 }

@@ -43,7 +43,7 @@ async function onChangePassword(): Promise<void> {
         const result = await authClient.changePassword({
             currentPassword: currentPassword.value,
             newPassword: newPassword.value,
-            revokeOtherSessions: false,
+            revokeOtherSessions: true,
         })
         if (result.error) {
             toast.danger({ title: t('personal.passwordFailed'), description: t('errors.generic') })
