@@ -21,6 +21,7 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
             DB_MIGRATIONS_RUN: 'true',
             ALLOW_PRIVATE_FEED_URLS: 'false',
             BETTER_AUTH_SECRET: 'rss-impact-next-guard-test-secret-0123456789',
+            BETTER_AUTH_URL: 'http://localhost:3000',
             HEALTH_CHECK_SECRET: 'guard-health-check-secret',
         },
     })
@@ -62,6 +63,7 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
             'http://[::ffff:127.0.0.1]/feed.xml',
             'http://[::ffff:10.0.0.1]/',
             'http://[::ffff:169.254.169.254]/latest/meta-data',
+            'http://[::127.0.0.1]/feed.xml',
             'ftp://example.com/feed.xml',
             'file:///etc/passwd',
         ]
@@ -76,5 +78,25 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
             expect(serialized, blocked).not.toContain('禁止访问')
             expect(serialized, blocked).not.toContain('ENOTFOUND')
         }
+    })
+
+    it('伪造不同 X-Forwarded-For 不能绕过认证接口限流', async () => {
+        let rateLimited = false
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const response = await fetch(url('/api/auth/sign-in/email'), {
+                method: 'POST',
+                headers: {
+                    'content-type': 'application/json',
+                    origin: url('/'),
+                    'x-forwarded-for': `203.0.113.${attempt + 1}`,
+                },
+                body: JSON.stringify({ email: 'guard@example.com', password: 'wrong-password' }),
+            })
+            if (response.status === 429) {
+                rateLimited = true
+                break
+            }
+        }
+        expect(rateLimited).toBe(true)
     })
 })

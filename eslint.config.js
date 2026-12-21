@@ -12,6 +12,8 @@ export default withNuxt(cmyrConfig)
             '.opencode/**',
             '.claude/**',
             '.agents/**',
+            'test-results/**',
+            'playwright-report/**',
         ],
     })
     .append({

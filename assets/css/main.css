@@ -20,6 +20,7 @@ html:root.dark {
 
 html,
 body,
+/* stylelint-disable-next-line selector-id-pattern */
 #__nuxt {
     height: 100%;
     width: 100%;

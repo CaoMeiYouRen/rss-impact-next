@@ -20,6 +20,11 @@ export function buildE2eServerEnv(): Record<string, string> {
         BETTER_AUTH_URL: E2E_BASE_URL,
         HEALTH_CHECK_SECRET: E2E_HEALTH_SECRET,
         ALLOW_PRIVATE_FEED_URLS: 'true',
+        ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION: 'true',
+        // E2E 在同一 127.0.0.1 上注册/登录大量用户；认证限流另有独立集成测试验证默认严格值
+        AUTH_RATE_LIMIT_MAX: '1000',
+        RATE_LIMIT_AUTH_MAX_REQUESTS: '1000',
+        RATE_LIMIT_MAX_REQUESTS: '1000',
     }
 }
 

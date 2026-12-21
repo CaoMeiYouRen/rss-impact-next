@@ -159,7 +159,9 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
             // 测试服务器以 production 构建运行：显式开启迁移建表 + 提供非默认密钥
             DB_MIGRATIONS_RUN: 'true',
             ALLOW_PRIVATE_FEED_URLS: 'true',
+            ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION: 'true',
             BETTER_AUTH_SECRET: 'rss-impact-next-e2e-test-secret-0123456789',
+            BETTER_AUTH_URL: 'http://localhost:3000',
             HEALTH_CHECK_SECRET: 'e2e-health-check-secret',
         },
     })
@@ -484,6 +486,36 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
 
     // ---------- ProxyConfigs ----------
 
+    describe('安全边界（请求体/Origin/健康检查）', () => {
+        it('超大请求体返回 413，跨站 Origin 写请求返回 403', async () => {
+            await expect(api('/api/categories', {
+                method: 'POST',
+                body: { name: '超大请求', description: 'a'.repeat(300000) },
+            })).rejects.toMatchObject({ statusCode: 413 })
+
+            await expect(api('/api/categories', {
+                method: 'POST',
+                body: { name: '跨站请求' },
+                headers: { origin: 'https://evil.example' },
+            })).rejects.toMatchObject({ statusCode: 403 })
+        })
+
+        it('健康检查不暴露版本/数据库类型，错误 token 返回 401', async () => {
+            const health = await $fetch<ApiEnvelope<Record<string, unknown>>>('/api/health')
+            expect(health.data.status).toBe('ok')
+            expect(health.data).not.toHaveProperty('version')
+            expect(health.data).not.toHaveProperty('uptime')
+
+            await expect($fetch('/api/health/database', {
+                headers: { authorization: 'Bearer wrong-token' },
+            })).rejects.toMatchObject({ statusCode: 401 })
+            const databaseHealth = await $fetch<ApiEnvelope<Record<string, unknown>>>('/api/health/database', {
+                headers: { authorization: 'Bearer e2e-health-check-secret' },
+            })
+            expect(databaseHealth.data).not.toHaveProperty('databaseType')
+        })
+    })
+
     describe('ProxyConfigs API', () => {
         it('CRUD 主链路（http/socks 协议合法）', async () => {
             const created = await api<ProxyConfigItem>('/api/proxy-configs', {
@@ -515,10 +547,18 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
             await api(`/api/proxy-configs/${created.data.id}`, { method: 'DELETE' })
         })
 
-        it('非法协议（ftp://）返回 400，同名返回 409', async () => {
+        it('非法协议/凭据/畸形代理 URL 返回 400，同名返回 409', async () => {
             await expect(api('/api/proxy-configs', {
                 method: 'POST',
                 body: { name: '非法代理', url: 'ftp://127.0.0.1:21' },
+            })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(api('/api/proxy-configs', {
+                method: 'POST',
+                body: { name: '凭据代理', url: 'http://user:pass@127.0.0.1:7890' },
+            })).rejects.toMatchObject({ statusCode: 400 })
+            await expect(api('/api/proxy-configs', {
+                method: 'POST',
+                body: { name: '畸形代理', url: 'http://' },
             })).rejects.toMatchObject({ statusCode: 400 })
 
             const created = await api<ProxyConfigItem>('/api/proxy-configs', {

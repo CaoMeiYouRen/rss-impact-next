@@ -1,0 +1,89 @@
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+function read(path: string): string {
+    return readFileSync(resolve(process.cwd(), path), 'utf8')
+}
+
+describe('容器与 CI 安全加固静态检查', () => {
+    it('.dockerignore 排除本地秘密、数据与构建产物', () => {
+        const ignore = read('.dockerignore').split(/\r?\n/u).map((line) => line.trim())
+        for (const entry of ['.env', '.env.*', '.data', '.session', 'artifacts', '.output', '.nuxt', 'tests', 'test', 'docs', '.git']) {
+            expect(ignore, entry).toContain(entry)
+        }
+    })
+
+    it('Dockerfile 使用显式 COPY、Nuxt 入口、非 root 与固定 Node 版本', () => {
+        const dockerfile = read('Dockerfile')
+        expect(dockerfile).not.toMatch(/COPY\s+\.\s+\/app/u)
+        expect(dockerfile).not.toContain('minify-docker.mjs')
+        expect(dockerfile).not.toContain('<%=')
+        expect(dockerfile).not.toMatch(/pnpm\s+add/u)
+        expect(dockerfile).toContain('FROM node:24.22.2-alpine3.23')
+        expect(dockerfile).toContain('USER node')
+        expect(dockerfile).toContain('CMD ["node", ".output/server/index.mjs"]')
+        expect(dockerfile).toContain('HEALTHCHECK')
+        expect(dockerfile).toContain('apk add --no-cache python3 make g++')
+    })
+
+    it('Compose 要求必需密钥、仅绑定本机端口并挂载持久卷', () => {
+        const compose = read('docker-compose.yml')
+        expect(compose).toContain('BETTER_AUTH_SECRET:?')
+        expect(compose).toContain('BETTER_AUTH_URL:?')
+        expect(compose).toContain('HEALTH_CHECK_SECRET:?')
+        expect(compose).toContain('127.0.0.1:3000:3000')
+        expect(compose).toContain('rss-impact-data:/app/.data')
+        expect(compose).toContain('DB_MIGRATIONS_RUN: "true"')
+    })
+
+    it('CI 工作流固定 pnpm/action 版本与 action SHA，docker workflow 不再登录/暴露 registry 凭据', () => {
+        const testWorkflow = read('.github/workflows/test.yml')
+        const releaseWorkflow = read('.github/workflows/release.yml')
+        const dockerWorkflow = read('.github/workflows/docker.yml')
+        const todoWorkflow = read('.github/workflows/todo.yml')
+        for (const workflow of [testWorkflow, releaseWorkflow, dockerWorkflow]) {
+            expect(workflow).not.toContain('version: "latest"')
+            expect(workflow).toContain('version: "11.28.5"')
+        }
+        expect(testWorkflow).toContain('permissions:\n  contents: read')
+        expect(releaseWorkflow).toContain('permissions:\n  contents: read')
+        expect(releaseWorkflow).not.toContain('id-token: write')
+        expect(dockerWorkflow).not.toContain('docker/login-action')
+        expect(dockerWorkflow).not.toContain('sync-readme')
+        expect(dockerWorkflow).toContain('push: false')
+        expect(todoWorkflow).toContain('actions/checkout@')
+        expect(todoWorkflow).toContain('alstr/todo-to-issue-action@')
+        for (const workflow of [testWorkflow, releaseWorkflow, dockerWorkflow, todoWorkflow]) {
+            for (const line of workflow.split(/\r?\n/u).filter((item) => item.includes('uses:'))) {
+                expect(line, line).toMatch(/@[0-9a-f]{40}(?:\s|$|")/u)
+            }
+        }
+    })
+
+    it('生产构建内置迁移清单包含 verification 迁移与启动初始化中间件', () => {
+        const bundled = read('server/database/migrations.ts')
+        expect(bundled).toContain('InitialSchema1786791415173')
+        expect(bundled).toContain('AddHookCustomQuerySchema1797907200000')
+        expect(bundled).toContain('AddVerificationTable1797993600000')
+        const middleware = read('server/middleware/database.ts')
+        expect(middleware).toContain('DB_MIGRATIONS_RUN')
+        expect(middleware).toContain('ensureDatabaseReady')
+    })
+
+    it('switch-models 脚本拒绝路径遍历预设名且不写入配置', () => {
+        const result = spawnSync(process.execPath, ['scripts/setup/switch-models.mjs', '../../etc/passwd'], {
+            cwd: resolve(process.cwd()),
+            encoding: 'utf8',
+        })
+        expect(result.status).toBe(1)
+        expect(result.stdout).not.toContain('已切换')
+        expect(result.stderr).toContain('无效的预设名称')
+    })
+
+    it('package.json 固定 packageManager', () => {
+        const pkg = JSON.parse(read('package.json')) as { packageManager?: string }
+        expect(pkg.packageManager).toBe('pnpm@11.28.5')
+    })
+})
