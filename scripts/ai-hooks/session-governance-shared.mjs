@@ -1,5 +1,5 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { exec } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import path from 'node:path'
 import yaml from 'js-yaml'
 
@@ -18,11 +18,11 @@ const PATH_HINT_KEY = /(file(Path)?s?|paths?|path)$/iu
 const PATCH_FILE_MARKER = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/gmu
 const EDIT_LIKE_TOOLS = new Set(['create', 'create_file', 'edit', 'edit_notebook_file', 'multiedit', 'apply_patch', 'write'])
 
-function execPromise(command, options) {
+function execFilePromise(file, args, options = {}) {
     return new Promise((resolve, reject) => {
-        exec(command, { ...options, timeout: 120000 }, (error, stdout, stderr) => {
+        execFile(file, args, { ...options, timeout: 120000, shell: false }, (error, stdout, stderr) => {
             if (error) {
-                reject(error)
+                reject(error instanceof Error ? error : new Error('命令执行失败'))
             } else {
                 resolve({ stdout, stderr })
             }
@@ -691,18 +691,17 @@ export async function handleSessionGovernanceEvent({ eventName, payload = {}, pl
             return { additionalContext: null, compactionContext: null }
         }
 
-        const changedFiles = sessionState.runtimeState.file_edits
+        const changedFileList = sessionState.runtimeState.file_edits
             .filter((f) => /\\.(ts|vue|js|mjs)$/iu.test(f))
-            .join(' ')
 
         let lintResult = null
         let typecheckResult = null
         let allPassed = true
 
-        // Run lint on changed files (or full lint if no specific files tracked)
-        if (changedFiles) {
+        // Run lint on changed files (arguments passed directly, never through a shell)
+        if (changedFileList.length > 0) {
             try {
-                await execPromise(`pnpm exec eslint ${changedFiles} --quiet --max-warnings 0`, { cwd: projectRoot })
+                await execFilePromise('pnpm', ['exec', 'eslint', '--quiet', '--max-warnings', '0', '--', ...changedFileList], { cwd: projectRoot })
                 lintResult = 'pass'
             } catch {
                 lintResult = 'fail'
@@ -712,7 +711,7 @@ export async function handleSessionGovernanceEvent({ eventName, payload = {}, pl
 
         // Run typecheck
         try {
-            await execPromise('pnpm run typecheck', { cwd: projectRoot })
+            await execFilePromise('pnpm', ['run', 'typecheck'], { cwd: projectRoot })
             typecheckResult = 'pass'
         } catch {
             typecheckResult = 'fail'

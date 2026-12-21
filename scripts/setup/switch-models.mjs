@@ -15,7 +15,7 @@
  */
 
 import { readFile, writeFile, readdir } from 'node:fs/promises'
-import { join, dirname, resolve } from 'node:path'
+import { join, dirname, resolve, relative, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -73,9 +73,21 @@ async function readJson(filePath) {
     return JSON.parse(content)
 }
 
+function getPresetPath(presetName) {
+    if (typeof presetName !== 'string' || !/^[a-z0-9][a-z0-9-]*$/iu.test(presetName)) {
+        throw new Error(`无效的预设名称：${presetName}`)
+    }
+    const presetPath = resolve(CONFIGS_DIR, `opencode.${presetName}.json`)
+    const relativePath = relative(CONFIGS_DIR, presetPath)
+    if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) {
+        throw new Error(`无效的预设名称：${presetName}`)
+    }
+    return presetPath
+}
+
 async function buildPresetConfig(presetName) {
     const sharedConfig = await readJson(SHARED_CONFIG)
-    const presetPath = join(CONFIGS_DIR, `opencode.${presetName}.json`)
+    const presetPath = getPresetPath(presetName)
     const presetConfig = await readJson(presetPath)
 
     return normalizeConfig(mergeConfig(sharedConfig, presetConfig))
@@ -106,7 +118,13 @@ async function getCurrentPreset() {
 }
 
 async function switchPreset(presetName) {
-    const presetPath = join(CONFIGS_DIR, `opencode.${presetName}.json`)
+    let presetPath
+    try {
+        presetPath = getPresetPath(presetName)
+    } catch (error) {
+        console.error(`❌ ${error instanceof Error ? error.message : '无效的预设名称'}`)
+        process.exit(1)
+    }
 
     try {
         await readFile(presetPath, 'utf-8')
