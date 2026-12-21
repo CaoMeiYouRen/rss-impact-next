@@ -33,6 +33,11 @@ function startServer(): Promise<{ server: Server, baseUrl: string }> {
             res.end()
             return
         }
+        if (url === '/large') {
+            res.writeHead(200, { 'content-type': 'text/plain' })
+            res.end('x'.repeat(2048))
+            return
+        }
         res.writeHead(404, { 'content-type': 'text/plain' })
         res.end('Not Found')
     })
@@ -204,6 +209,10 @@ describe('fetchUrl', () => {
         await expect(fetchUrl(`${baseUrl}/slow`, { timeoutMs: 500 })).rejects.toThrow(/超时|timeout/i)
     })
 
+    it('响应超过 maxBytes 上限时中止', async () => {
+        await expect(fetchUrl(`${baseUrl}/large`, { maxBytes: 100 })).rejects.toThrow('响应内容超过大小限制')
+    })
+
     it('跟随重定向（302 → 200）', async () => {
         const text = await fetchUrl(`${baseUrl}/redirect`)
         expect(text).toContain('<channel><title>测试</title></channel>')
@@ -234,8 +243,60 @@ describe('fetchUrl', () => {
             .rejects.toThrow('HTTP 404')
     })
 
-    it('无效代理协议回退直连', async () => {
-        const text = await fetchUrl(`${baseUrl}/feed.xml`, { proxyUrl: 'ftp://127.0.0.1:21' })
-        expect(text).toContain('<channel><title>测试</title></channel>')
+    it('无效代理协议与代理凭据直接拒绝', async () => {
+        await expect(fetchUrl(`${baseUrl}/feed.xml`, { proxyUrl: 'ftp://127.0.0.1:21' }))
+            .rejects.toThrow('仅支持 http/https/socks/socks5 代理协议')
+        await expect(fetchUrl(`${baseUrl}/feed.xml`, { proxyUrl: `http://user:pass@127.0.0.1:${httpProxyPort}` }))
+            .rejects.toThrow('代理 URL 不能包含凭据')
+    })
+
+    it('代理接受连接但不应答 CONNECT 时超时并关闭 socket', async () => {
+        let acceptedSocket: Socket | null = null
+        let closed = false
+        const hangingProxy = createNetServer((socket) => {
+            acceptedSocket = socket
+            socket.resume()
+            socket.on('close', () => {
+                closed = true
+            })
+        })
+        await new Promise<void>((resolve) => {
+            hangingProxy.listen(0, '127.0.0.1', () => resolve())
+        })
+        const address = hangingProxy.address()
+        const port = typeof address === 'object' && address ? address.port : 0
+        try {
+            await expect(fetchUrl(`${baseUrl}/feed.xml`, {
+                proxyUrl: `http://127.0.0.1:${port}`,
+                timeoutMs: 300,
+            })).rejects.toThrow(/超时|timeout/i)
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            expect(acceptedSocket).not.toBeNull()
+            expect(closed).toBe(true)
+        } finally {
+            if (acceptedSocket && !closed) {
+                (acceptedSocket as Socket).destroy()
+            }
+            await new Promise<void>((resolve) => {
+                hangingProxy.close(() => resolve())
+                setTimeout(() => resolve(), 500)
+            })
+        }
+    })
+
+    it('默认拒绝连接私网代理（环境开关关闭时）', async () => {
+        const previous = process.env.ALLOW_PRIVATE_FEED_URLS
+        delete process.env.ALLOW_PRIVATE_FEED_URLS
+        try {
+            await expect(fetchUrl('https://example.com/feed.xml', {
+                proxyUrl: `http://127.0.0.1:${httpProxyPort}`,
+            })).rejects.toThrow('禁止访问本地或内网地址')
+        } finally {
+            if (previous === undefined) {
+                delete process.env.ALLOW_PRIVATE_FEED_URLS
+            } else {
+                process.env.ALLOW_PRIVATE_FEED_URLS = previous
+            }
+        }
     })
 })
