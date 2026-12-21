@@ -84,7 +84,7 @@
     "cross-env": "^10.0.0",
     "cz-conventional-changelog-cmyr": "^2.0.0",
     "eslint": "^9.39.4",
-    "eslint-config-cmyr": "^2.1.4",
+    "eslint-config-cmyr": "^2.4.0",
     "eslint-plugin-vue": "^10.8.0",
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
