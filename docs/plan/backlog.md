@@ -8,17 +8,17 @@
 >
 > 条目状态以来源文件为准；由 `@product-manager` 评估后，按优先级进入 [当前待办](./todo.md)。
 
-## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，具体方案待确认）
+## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，已立项推进）
 
-> 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”。
-> 状态：**具体实施方案待用户确认，未立项执行**；尚未写入 roadmap 新阶段状态、未分配阶段编号。
+> 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；2026-12-21 确认按 4 项决策推荐与四阶段方案推进。
+> 状态：**阶段 1 进行中**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2 `/feeds` 样板页待后续任务；阶段 2–4 尚未启动。
 > 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
-> 以下条目按用户已采纳的 4 阶段顺序保留为待确认候选；确认后按 [规划规范](../standards/planning.md) 拆迭代进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
+> 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
 - [ ] **阶段 1：caomei-ui 1.9.0 接入 + UI/UX 基线 + 现有 RSS 核心重做**（估算 15–22 人日）
-  - 切片：S1.0 预检与 1.9.0 基座 → S1.1 应用壳/登录/注册/主题/暗色/i18n/a11y → S1.2 `/feeds` 样板页（含 OPML/预览 API）→ S1.3 分类/文章/首页/代理页 → S1.4 移除 PrimeVue/文档/收口。
-  - 前置：用户确认本方案与阶段 1 切片；Node >=22 与 CI/Docker 验证；首批决策（i18n、admin 边界等）。
-  - 验收：见实施方案 §3 与 S1.0–S1.4 验收标准；浏览器 E2E/a11y/视觉基线、独立 Review Gate。
+  - 进度：S1.0（完成，2026-12-21）→ S1.1 应用壳/登录/注册/主题/i18n/a11y（完成，2026-12-21）→ S1.2 `/feeds` 样板页（待开始）→ S1.3 分类/文章/首页/代理页（待开始）→ S1.4 移除 PrimeVue/文档/收口（待开始）。
+  - 前置：已确认方案与决策（i18n zh-CN/en-US、admin 边界、旧库迁移、AI 范围）；Node >=22 与 CI Node 24 已对齐（Docker 基座已钉 Node 24 + Alpine 3.23，但既有 `scripts/minify-docker.mjs` 缺失仍需在阶段 3 前单独修复）。
+  - 验收：见实施方案 §3 与 S1.0–S1.4 验收标准；S1.1 起 Playwright + axe 基线已落地，独立 Review Gate 按切片执行。
   - 风险/放弃：见实施方案 §3.9；caomei-ui 阻塞可按切片暂停回退，不引入第二套长期 UI 库。
 - [ ] **阶段 2：Hook 与自定义查询承接**（估算 20–32 人日）
   - 切片：2A 实体/迁移 → 2B Hook 执行引擎（6 类/过滤排除/反转触发/日志重试）→ 2C 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2D 页面（hooks/custom-queries/resources/hook-logs）。

@@ -16,8 +16,13 @@
   - 验收标准：`lint`/`typecheck`/`test`/`build` 通过；真实浏览器 computed style/主题 token/SSR 冒烟与页面无 console/page error；现有 PrimeVue 页面无回归；未迁移页面/未移除 PrimeVue。
   - 状态：已完成（2026-12-21）；验证证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`，独立 Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.0-caomei-ui-baseline.md`。
 
-- [ ] **S1.1 应用壳 + 登录/注册 + 主题/i18n/a11y 基线**（待后续任务）
-  - 范围：按 [决策细化与实施就绪计划 §4](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md) 推进；不包含在本轮 S1.0 范围。
+- [x] **S1.1 应用壳 + 登录/注册 + 主题/i18n/a11y 基线** (Priority: High)
+  - 范围：根 Provider（Caomei Config/Toast/Confirm/Tooltip + 项目三态主题 + PrimeVue 旧页兼容）、响应式应用壳（default/auth 布局、header/sidebar/theme-toggle/language-switcher）、`/login`/`/register`/`/`/`about` 页、三态主题（SSR 防 FOUC）、`@nuxtjs/i18n`（zh-CN 默认 + en-US，`prefix_except_default`）、`use-auth` 的 `isAdmin` 与全局鉴权中间件、Playwright/axe 基线、文档与 AI 基建最小同步。
+  - 验收标准：应用壳/认证/首页仅用 caomei-ui；登录/注册/退出/会话恢复/重定向/`isAdmin` 正确；zh-CN/en-US 切换与 `<html lang>` 正确；浅/深/system 主题持久化无 FOUC；1440/768/390 无横向溢出，skip link/landmark/可访问名/表单关联通过，axe 无 serious/critical；lint/typecheck/test/build/test:e2e 全绿，旧 PrimeVue 页面仍可服务。
+  - 状态：已完成（2026-12-21）；验证证据见 `artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md` 与 `artifacts/ui-validation/2026-12-21-s1.1/`，独立 Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`。
+
+- [ ] **S1.2 `/feeds` 样板页**（待后续任务）
+  - 范围：按 [决策细化与实施就绪计划 §4 / 四阶段方案 §3.4](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) 重做列表/移动卡片、快速添加预览、编辑/新建抽屉、启用/刷新/删除、OPML 导入导出 API+UI 与三态/确认/Toast；移除 `/feeds` 的 PrimeVue 引用与中文硬编码。
 
 ## 当前迭代：Phase 2 RSS 核心引擎 (RSS Core & Harvesting)
 
