@@ -81,10 +81,14 @@ export function extractFullText(html: string, url: string): FullTextResult {
  *
  * @throws 拉取失败（非 2xx / 超时 / 空响应）时抛出错误
  */
+/** 全文 HTML 拉取字节上限（默认 2 MiB） */
+export const FULLTEXT_MAX_BYTES = 2 * 1024 * 1024
+
 export async function getFullText(url: string, options: FetchUrlOptions = {}): Promise<FullTextResult> {
     const html = await fetchUrl(url, {
         ...options,
         timeoutMs: options.timeoutMs ?? 2 * 60 * 1000,
+        maxBytes: options.maxBytes ?? FULLTEXT_MAX_BYTES,
     })
     return extractFullText(html, url)
 }

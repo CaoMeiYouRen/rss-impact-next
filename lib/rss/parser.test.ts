@@ -158,4 +158,15 @@ describe('normalizeFeed', () => {
         expect(feed.title).toBe('测试')
         expect(feed.items[0]!.title).toBe('条目')
     })
+
+    it('非 http(s) 的频道 imageUrl 被置空', async () => {
+        const feed = await parseFeed('<rss version="2.0"><channel><title>图标源</title><image><url>javascript:alert(1)</url></image></channel></rss>')
+        expect(feed.imageUrl).toBeNull()
+    })
+
+    it('超过最大条目数时截断，避免超大 Feed 造成写入放大', async () => {
+        const items = Array.from({ length: 1005 }, (_, index) => `<item><title>i${index}</title><guid>https://example.com/${index}</guid></item>`).join('')
+        const feed = await parseFeed(`<rss version="2.0"><channel><title>大源</title>${items}</channel></rss>`)
+        expect(feed.items).toHaveLength(1000)
+    })
 })

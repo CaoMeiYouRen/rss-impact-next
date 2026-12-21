@@ -39,22 +39,24 @@ export function rssItemToArticleInput(item: RssItem, channelAuthor?: string | nu
     let enclosureType: string | null = null
     let enclosureLength: number | null = null
     if (enclosure?.url) {
-        // URL 规范化（如 bangumi.moe 的 URL 编码问题）
+        // URL 规范化（如 bangumi.moe 的 URL 编码问题）；仅接受 http(s)/magnet，其它协议丢弃
         if (isHttpUrl(enclosure.url)) {
             try {
                 enclosureUrl = new URL(enclosure.url).toString()
             } catch {
                 enclosureUrl = enclosure.url
             }
-        } else {
+        } else if (/^magnet:/i.test(enclosure.url)) {
             enclosureUrl = enclosure.url
         }
-        enclosureType = enclosure.type ?? null
-        const length = enclosure.length
-        if (typeof length === 'string' && length.trim()) {
-            enclosureLength = Number(length)
-        } else if (typeof length === 'number') {
-            enclosureLength = length
+        if (enclosureUrl) {
+            enclosureType = enclosure.type ?? null
+            const length = enclosure.length
+            if (typeof length === 'string' && length.trim()) {
+                enclosureLength = Number(length)
+            } else if (typeof length === 'number') {
+                enclosureLength = length
+            }
         }
     }
 

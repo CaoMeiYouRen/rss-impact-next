@@ -78,6 +78,16 @@ describe('rssItemToArticleInput', () => {
         expect(input.enclosureLength).toBeNull()
     })
 
+    it('非 http(s)/magnet 协议的 enclosure 被丢弃', () => {
+        const item: RssItem = {
+            guid: 'https://example.com/posts/7',
+            enclosure: { url: 'javascript:alert(1)', type: 'text/html' },
+        }
+        const input = rssItemToArticleInput(item)
+        expect(input.enclosureUrl).toBeNull()
+        expect(input.enclosureType).toBeNull()
+    })
+
     it('enclosure 缺失时字段为 null', () => {
         const item: RssItem = { guid: 'https://example.com/posts/6' }
         const input = rssItemToArticleInput(item)

@@ -23,6 +23,9 @@ export function isHttpUrl(value: unknown): value is string {
 /** 未来时间容差：超过当前时间 5 分钟以上认定为无效（对齐旧版逻辑） */
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000
 
+/** 单次解析最大条目数（防止超大 Feed 触发内存/写入放大） */
+export const MAX_FEED_ITEMS = 1000
+
 /**
  * 校验并归一化发布时间
  *
@@ -121,7 +124,7 @@ function firstString(...values: unknown[]): string | null {
  */
 export function normalizeFeed(raw: RawFeed): ParsedFeed {
     const trimmed = trimStringFields(raw) as RawFeed
-    const items: RssItem[] = (trimmed.items ?? []).map((item) => {
+    const items: RssItem[] = (trimmed.items ?? []).slice(0, MAX_FEED_ITEMS).map((item) => {
         const guid = normalizeGuid(item)
         const pubDateRaw = item.pubDate ?? item.isoDate
         return {
@@ -137,11 +140,12 @@ export function normalizeFeed(raw: RawFeed): ParsedFeed {
             enclosure: item.enclosure ?? null,
         }
     })
+    const imageUrl = firstString(trimmed.image?.url)
     return {
         title: firstString(trimmed.title),
         description: firstString(trimmed.description),
         link: firstString(trimmed.link),
-        imageUrl: firstString(trimmed.image?.url),
+        imageUrl: imageUrl && isHttpUrl(imageUrl) ? imageUrl : null,
         author: firstString(trimmed.itunes?.author),
         items,
     }
