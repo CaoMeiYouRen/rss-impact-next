@@ -39,11 +39,82 @@ body,
     width: 100%;
 }
 
+html {
+    color-scheme: light;
+}
+
+html.dark {
+    color-scheme: dark;
+}
+
 body {
+    min-height: 100%;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    line-height: 1.5;
     background-color: var(--background-color);
     color: var(--text-color);
     transition: background-color 0.3s, color 0.3s;
+}
+
+img,
+svg {
+    max-width: 100%;
+}
+
+/* 跳过导航链接：聚焦时显示于左上角 */
+.skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: var(--caomei-z-global);
+    padding: 0.5rem 0.875rem;
+    border-radius: var(--caomei-radius-md);
+    background-color: var(--caomei-color-primary);
+    color: var(--caomei-color-primary-foreground);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+    outline: 2px solid var(--caomei-color-primary-foreground);
+    outline-offset: 2px;
+}
+
+/* 视觉隐藏但对读屏器可见 */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+a:focus-visible {
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+@media (width <= 640px) {
+    :root {
+        /* 移动端触控密度：控件高度与字号不小于 44px / 16px */
+        --caomei-control-height-sm: 44px;
+        --caomei-control-height-md: 44px;
+        --caomei-control-height-lg: 52px;
+        --caomei-font-size-md: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body {
+        transition: none;
+    }
 }
 
 /* 滚动条样式 */
