@@ -158,8 +158,8 @@ importers:
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.66.1)
       '@lint-md/cli':
-        specifier: 2.2.4
-        version: 2.2.4
+        specifier: 3.0.0
+        version: 3.0.0
       '@nuxt/eslint':
         specifier: ^1.17.0
         version: 1.17.0(@nuxt/schema@4.7.1)(@typescript-eslint/utils@8.76.0(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))(@vue/compiler-sfc@3.5.48)(confbox@0.3.2)(crossws@0.4.17(srvx@1.0.11))(dotenv@17.4.2)(esbuild@0.25.12)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(giget@3.3.1)(jiti@2.7.0)(magic-string@1.5.1)(oxc-parser@0.159.0)(rolldown@1.5.1)(rollup@4.71.1)(srvx@1.0.11)(supports-color@10.2.2)(typescript@5.9.3)(unplugin@3.8.0(esbuild@0.25.12)(rolldown@1.3.4)(rollup@4.71.1)(vite@8.4.5(@types/node@25.3.3)(esbuild@0.25.12)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.5(@types/node@25.3.3)(esbuild@0.25.12)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(yaml@2.9.1))
@@ -1298,23 +1298,24 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@lint-md/cli@2.2.4':
-    resolution: {integrity: sha512-cSdXi6/IlWSe4fkOtb/TTH1clnGGlb8snE6kk0AF3camGLxdy3im7yA1jz759pmZkort22fCxg1s0IKvNJVRnA==}
+  '@lint-md/cli@3.0.0':
+    resolution: {integrity: sha512-DLDWw5WbYK3OycSB/GX6UbEt8hD6GDYHejC4YZm9SQyr9XmhvFHvFqw18hh9UBQDHUGtp5hVkTYaZ7H+puU7OA==}
+    engines: {node: '>=22'}
     hasBin: true
 
   '@lint-md/core@2.0.0':
     resolution: {integrity: sha512-DbjU4NhmddVM2GaeUz+f+urFLt0IoTomwJglrRGuUKBCr4udpVe/rnh26R02zQKXm/+ocQ5WfU0iLCCWBsXoYA==}
 
-  '@lint-md/core@2.3.2':
-    resolution: {integrity: sha512-4lbVhQ36hfMvfYUrkCWdmLYJ3UOyPGgsylKTjOmpdcPhHQH0ebCTDCZmiOs6rLY5dFfhsnMtaQQPVePEGW+m4g==}
+  '@lint-md/core@2.7.0':
+    resolution: {integrity: sha512-mBzLQKnP6OISF+sFD73ev8naOWOczmDsrE9f+r8d0O3Lg2EYM96/JwVLUvod+a5Dho9JrgFnXMpME7ldaPX1rw==}
     engines: {node: '>=20'}
 
   '@lint-md/parser@0.0.14':
     resolution: {integrity: sha512-kFFq6TowN2MBe+EFctnn6VluPWHV/9i/mHGQG/d5qGcR7EnA7JSURaxw9kQDHG11bwUK+pHOoXjSOp/6VzM/1w==}
 
-  '@lint-md/parser@0.2.1':
-    resolution: {integrity: sha512-tgnfSiid5qxFs+i9gFeJcuQDhWmPNQnVns8G2FwIhE0PhbKglEXiuVvowE3cns+4scRBE+VWI4JXzAvBQYK69g==}
-    engines: {node: '>=20'}
+  '@lint-md/parser@0.6.0':
+    resolution: {integrity: sha512-vZd/jc89J4tvnHWr37w7YcU58ZdseCnyAwY6qKuD8cEZEmjrVdVUMlchtrGAcmsd0Cv1gOdBTAIWyVHuTJSEqw==}
+    engines: {node: '>=22'}
 
   '@lucide/vue@1.94.0':
     resolution: {integrity: sha512-p5Zn9teNLyrZqF3hC5ZnynqXqOOmw+Ax5d1aZ8QgqvkU1tQ9sI+m2M3AQdz4q2JwGWnkY6sz1q0CpD2jsGIfZQ==}
@@ -2749,6 +2750,9 @@ packages:
 
   '@types/esrecurse@4.3.1':
     resolution: {integrity: sha512-xJBAbDifo5hpffDBuHl0Y8ywswbiAp/Wi7Y/GtAgSlZyIABppyurxVueOPE8LUQOxdlgi6Zqce7uoEpqNTeiUw==}
+
+  '@types/estree-jsx@1.0.5':
+    resolution: {integrity: sha512-52CcUVNFyfb1A2ALocQw/Dd1BQFNmSdkuC3BkZ6iqhdMfQz7JWOFRuJFloOzjk+6WijU56m9oKXFAXc7o3Towg==}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -6382,10 +6386,6 @@ packages:
   mimic-response@3.1.0:
     resolution: {integrity: sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==}
     engines: {node: '>=10'}
-
-  minimatch@11.0.19:
-    resolution: {integrity: sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q==}
-    engines: {node: 20 || >=22}
 
   minimatch@11.0.20:
     resolution: {integrity: sha512-X7fy4MvfXcAfczUoo+PJm3HGgJQW6AeDXTjrfTSj3CQe7kWrSP34FataWix0jI5+nyhWFoLtnP9nuyKWjpOqhw==}
@@ -10189,14 +10189,13 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@lint-md/cli@2.2.4':
+  '@lint-md/cli@3.0.0':
     dependencies:
-      '@lint-md/core': 2.3.2
+      '@lint-md/core': 2.7.0
       chalk: 4.1.2
       commander: 9.4.1
       glob: 14.0.9
       piscina: 5.4.0
-      strip-ansi: 6.0.1
       text-table: 0.2.0
 
   '@lint-md/core@2.0.0(supports-color@10.2.2)':
@@ -10206,9 +10205,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@lint-md/core@2.3.2':
+  '@lint-md/core@2.7.0':
     dependencies:
-      '@lint-md/parser': 0.2.1
+      '@lint-md/parser': 0.6.0
 
   '@lint-md/parser@0.0.14(supports-color@10.2.2)':
     dependencies:
@@ -10222,8 +10221,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@lint-md/parser@0.2.1':
+  '@lint-md/parser@0.6.0':
     dependencies:
+      '@types/estree-jsx': 1.0.5
       '@types/mdast': 3.0.15
 
   '@lucide/vue@1.94.0(vue@3.5.48(typescript@5.9.3))':
@@ -11771,6 +11771,10 @@ snapshots:
   '@types/deep-eql@4.0.2': {}
 
   '@types/esrecurse@4.3.1': {}
+
+  '@types/estree-jsx@1.0.5':
+    dependencies:
+      '@types/estree': 1.0.11
 
   '@types/estree@1.0.11': {}
 
@@ -14409,7 +14413,7 @@ snapshots:
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.19
+      minimatch: 11.0.20
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -15775,11 +15779,6 @@ snapshots:
 
   mimic-response@3.1.0: {}
 
-  minimatch@11.0.19:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.9
-      brace-expansion: 2.1.8
-
   minimatch@11.0.20:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.9
@@ -16557,7 +16556,7 @@ snapshots:
 
   path-scurry@3.0.3:
     dependencies:
-      lru-cache: 11.6.3
+      lru-cache: 11.6.2
       minipass: 7.1.3
 
   path-type@4.0.0: {}
