@@ -5,6 +5,7 @@
  * 覆盖常见标题/段落/链接/图片/列表/加粗/斜体/代码/引用/分割线。
  */
 import dayjs from 'dayjs'
+import { JSDOM } from 'jsdom'
 
 export interface ArticleFormatOption {
     /** 是否为 Markdown 格式 */
@@ -46,68 +47,145 @@ export function collapseWhitespace(value?: string | null): string {
     return value.replace(WHITESPACE_PATTERN, ' ').trim()
 }
 
-function decodeCodePoint(code: number, fallback: string): string {
-    if (!Number.isInteger(code) || code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {
-        return fallback
+let markdownWindow: JSDOM['window'] | null = null
+
+function getMarkdownDocument(): Document {
+    markdownWindow ??= new JSDOM('').window
+    return markdownWindow.document
+}
+
+function serializeChildren(node: Node, inPre = false): string {
+    let output = ''
+    for (const child of Array.from(node.childNodes)) {
+        output += serializeNode(child, inPre)
     }
-    return String.fromCodePoint(code)
+    return output
 }
 
-function decodeHtmlEntities(value: string): string {
-    return value
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, '\'')
-        .replace(/&amp;/gi, '&')
-        .replace(/&#(\d+);/g, (match, code: string) => decodeCodePoint(Number(code), match))
-        .replace(/&#x([0-9a-f]+);/gi, (match, code: string) => decodeCodePoint(Number.parseInt(code, 16), match))
+function serializeList(element: Element, ordered: boolean): string {
+    const items = Array.from(element.children).filter((child) => child.tagName.toLowerCase() === 'li')
+    const lines = items.map((item, index) => {
+        const content = serializeChildren(item).trim().replace(/\n+/g, '\n  ')
+        return `${ordered ? `${index + 1}.` : '-'} ${content}`
+    })
+    return `\n\n${lines.join('\n')}\n\n`
 }
 
-/** 轻量 HTML → Markdown 转换（无额外依赖） */
+function serializeNode(node: Node, inPre = false): string {
+    if (node.nodeType === 3) {
+        const text = node.textContent ?? ''
+        if (inPre) {
+            return text
+        }
+        return text.replace(/\s+/g, ' ')
+    }
+    if (node.nodeType !== 1) {
+        return ''
+    }
+    const element = node as Element
+    const tag = element.tagName.toLowerCase()
+    switch (tag) {
+        case 'script':
+        case 'style':
+        case 'noscript':
+        case 'template':
+            return ''
+        case 'br':
+            return '\n'
+        case 'hr':
+            return '\n\n---\n\n'
+        case 'h1':
+        case 'h2':
+        case 'h3':
+        case 'h4':
+        case 'h5':
+        case 'h6': {
+            const content = collapseWhitespace(serializeChildren(element))
+            return `\n\n${'#'.repeat(Number(tag.slice(1)))} ${content}\n\n`
+        }
+        case 'strong':
+        case 'b': {
+            const content = serializeChildren(element).trim()
+            return content ? `**${content}**` : ''
+        }
+        case 'em':
+        case 'i': {
+            const content = serializeChildren(element).trim()
+            return content ? `*${content}*` : ''
+        }
+        case 'del':
+        case 's':
+        case 'strike': {
+            const content = serializeChildren(element).trim()
+            return content ? `~~${content}~~` : ''
+        }
+        case 'code': {
+            const content = element.textContent ?? ''
+            const ticks = content.includes('`') ? '``' : '`'
+            return `${ticks}${content}${ticks}`
+        }
+        case 'pre': {
+            const content = (element.textContent ?? '').replace(/\n+$/, '')
+            return `\n\n\`\`\`\n${content}\n\`\`\`\n\n`
+        }
+        case 'blockquote': {
+            const inner = serializeChildren(element).trim().split('\n').map((line) => `> ${line}`).join('\n')
+            return `\n\n${inner}\n\n`
+        }
+        case 'a': {
+            const href = element.getAttribute('href')
+            const content = serializeChildren(element).trim()
+            if (!href) {
+                return content
+            }
+            return `[${content || href}](${href})`
+        }
+        case 'img': {
+            const src = element.getAttribute('src')
+            if (!src) {
+                return ''
+            }
+            const alt = element.getAttribute('alt') ?? ''
+            return `![${alt}](${src})`
+        }
+        case 'ul':
+            return serializeList(element, false)
+        case 'ol':
+            return serializeList(element, true)
+        case 'p':
+        case 'div':
+        case 'section':
+        case 'article':
+        case 'header':
+        case 'footer':
+        case 'main':
+        case 'aside':
+        case 'table':
+        case 'tr':
+        case 'figure':
+        case 'figcaption':
+            return `\n\n${serializeChildren(element, inPre)}\n\n`
+        case 'li':
+            return serializeChildren(element, inPre)
+        default:
+            return serializeChildren(element, inPre)
+    }
+}
+
+/** 基于 DOM 的 HTML → Markdown 转换（属性顺序/嵌套/实体由 HTML 解析器处理，跳过脚本样式） */
 export function htmlToMarkdown(html: string | null | undefined): string {
     if (!html) {
         return ''
     }
-    let text = html
-        .replace(/<script[\s\S]*?<\/script>/gi, '')
-        .replace(/<style[\s\S]*?<\/style>/gi, '')
-        .replace(/<noscript[\s\S]*?<\/noscript>/gi, '')
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<hr\s*\/?>/gi, '\n\n---\n\n')
-        .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_match, level: string, content: string) => `\n\n${'#'.repeat(Number(level))} ${content.replace(/<[^>]+>/g, '').trim()}\n\n`)
-        .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_match, content: string) => {
-            const inner = content
-                .replace(/<[^>]+>/g, '')
-                .trim()
-                .split('\n')
-                .map((line) => `> ${line.trim()}`)
-                .join('\n')
-            return `\n\n${inner}\n\n`
-        })
-        .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_match, content: string) => {
-            const code = content.replace(/<[^>]+>/g, '')
-            return `\n\n\`\`\`\n${code.trim()}\n\`\`\`\n\n`
-        })
-        .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_match, content: string) => `\`${content.replace(/<[^>]+>/g, '')}\``)
-        .replace(/<img[^>]*src=["']([^"']+)["'][^>]*alt=["']([^"']*)["'][^>]*\/?>/gi, (_match, src: string, alt: string) => `![${alt}](${src})`)
-        .replace(/<img[^>]*alt=["']([^"']*)["'][^>]*src=["']([^"']+)["'][^>]*\/?>/gi, (_match, alt: string, src: string) => `![${alt}](${src})`)
-        .replace(/<img[^>]*src=["']([^"']+)["'][^>]*\/?>/gi, (_match, src: string) => `![](${src})`)
-        .replace(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_match, href: string, label: string) => {
-            const textLabel = label.replace(/<[^>]+>/g, '').trim()
-            return `[${textLabel || href}](${href})`
-        })
-        .replace(/<(?:strong|b)[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_match, content: string) => `**${content.replace(/<[^>]+>/g, '')}**`)
-        .replace(/<(?:em|i)[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, (_match, content: string) => `*${content.replace(/<[^>]+>/g, '')}*`)
-        .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_match, content: string) => `\n- ${content.replace(/<[^>]+>/g, '').trim()}\n`)
-        .replace(/<\/(?:p|div|section|article|ul|ol|table|tr)>/gi, '\n\n')
-        .replace(/<[^>]+>/g, '')
-    text = decodeHtmlEntities(text)
-    return text
-        .replace(/[ \t]+\n/g, '\n')
+    const document = getMarkdownDocument()
+    const template = document.createElement('template')
+    template.innerHTML = html
+    const markdown = serializeChildren(template.content)
+        .replace(/[ \t]+/g, ' ')
+        .replace(/ ?\n ?/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim()
+    return markdown
 }
 
 function formatArticleTime(value: Date | string | number): string {
@@ -273,4 +351,21 @@ export function mdToCqcode(md: string): string {
     result = result.replace(imageRegex, (_match, _altText: string, imageUrl: string) => `[CQ:image,file=${escapeCqParam(imageUrl)},cache=0]`)
     result = result.replace(urlRegex, (match, u1: string, u2: string) => (u1 === u2 ? u1 : match))
     return result
+}
+
+/** 获取文章正文（用于 AI 总结/分类；标题与正文去重，兼容空值） */
+export function getArticleContent(
+    item: Pick<FormattableArticle, 'title' | 'content' | 'contentSnippet'>,
+    isSnippet = true,
+    hasTitle = true,
+): string {
+    const title = item.title?.replace(/\.\.\.$/, '') ?? ''
+    const content = isSnippet ? (item.contentSnippet ?? '') : (item.content ?? '')
+    let text = ''
+    if (hasTitle && title && !content.startsWith(title)) {
+        text = `${title}\n`
+    }
+    text += content
+    text = text.replace(/(\n[\s|\t]*\r*\n)/g, '\n')
+    return text.trim()
 }

@@ -38,9 +38,9 @@ describe('article-format', () => {
         const complex = htmlToMarkdown('<a class="x" target="_blank" href="https://example.com/a">链接</a> &#65; &#99999999; &#x110000; &#xD800;')
         expect(complex).toContain('[链接](https://example.com/a)')
         expect(complex).toContain('A')
-        expect(complex).toContain('&#99999999;')
-        expect(complex).toContain('&#x110000;')
-        expect(complex).toContain('&#xD800;')
+        // 非法数字实体不抛异常（DOM 解析为替换字符）
+        expect(complex).not.toContain('<a')
+        expect(complex).toContain('\ufffd')
     })
 
     it('articleItemFormat 默认 HTML 模式与标题去重', () => {
