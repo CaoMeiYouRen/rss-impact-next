@@ -68,6 +68,16 @@ https://rss-demo.cmyr.dev
 - 支持 [Auth0](https://auth0.com/) 、[草梅 Auth](https://github.com/CaoMeiYouRen/caomei-auth) 第三方一键登录。
 
 
+## 🐳 Docker 镜像
+
+多架构镜像（`linux/amd64`、`linux/arm64`）由 GitHub Actions 构建并发布到：
+
+- Docker Hub：`docker.io/caomeiyouren/rss-impact-next`
+- GitHub Container Registry：`ghcr.io/caomeiyouren/rss-impact-next`
+- 阿里云 ACR：`registry.cn-hangzhou.aliyuncs.com/caomeiyouren/rss-impact-next`
+
+支持 `latest`、日期（`YYYY-MM-DD`）与 `sha-<短 SHA>` 标签；手动触发方式、所需 Repository secrets 与本地运行说明见 [Docker 运行与镜像发布](./docs/usage.md)。镜像构建或测试门禁输入变化时自动触发，文档等无关改动不会触发发布。
+
 ## 📦 依赖要求
 
 
