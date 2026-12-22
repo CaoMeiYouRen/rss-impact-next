@@ -5,13 +5,15 @@
  * statusCode/statusText/data/headers/retryCount。data/headers 写入前统一脱敏并截断 8KB。
  * 仅允许 notification / webhook 两类写入 HookLog（其余 Hook 类型走应用日志）。
  */
-import { MoreThanOrEqual, type DataSource } from 'typeorm'
+import { In, MoreThanOrEqual, type DataSource } from 'typeorm'
 import {
     buildHookErrorLog,
     sanitizeAndTruncateLogValue,
 } from './hook-log-sanitize'
 import { getDataSource } from '@/server/database'
 import { HookLog } from '@/server/entities/hook-log.entity'
+import { Hook } from '@/server/entities/hook.entity'
+import { Feed } from '@/server/entities/feed.entity'
 import type { Article } from '@/server/entities/article.entity'
 import { HOOK_LOG_TYPES } from '@/lib/hooks/constants'
 import type { HookLogStatus, HookLogType } from '@/lib/hooks/types'
@@ -46,6 +48,30 @@ export interface HookLogListQuery {
 
 export interface HookLogPage {
     items: HookLog[]
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+}
+
+export interface HookLogSummary {
+    id: string
+    type: HookLogType
+    status: HookLogStatus
+    statusCode: number | null
+    statusText: string | null
+    retryCount: number
+    hookId: string | null
+    feedId: string | null
+    hook: { id: string, name: string, type: string } | null
+    feed: { id: string, title: string, url: string } | null
+    articles: { id: string, title: string | null, link: string | null }[]
+    createdAt: Date
+    updatedAt: Date
+}
+
+export interface HookLogSummaryPage {
+    items: HookLogSummary[]
     total: number
     page: number
     limit: number
@@ -183,6 +209,104 @@ export class HookLogService {
             where: { id, userId },
             relations: { articles: true },
         })
+    }
+
+
+    /** 列表摘要：不返回 data/headers，仅附关联 Hook/Feed 摘要与文章摘要（严格按 userId 隔离） */
+    async listSummariesByUser(userId: string, query: HookLogListQuery = {}): Promise<HookLogSummaryPage> {
+        const page = await this.listByUser(userId, query)
+        const dataSource = await this.getSource()
+        const hookIds = Array.from(new Set(page.items.map((item) => item.hookId).filter((id): id is string => Boolean(id))))
+        const feedIds = Array.from(new Set(page.items.map((item) => item.feedId).filter((id): id is string => Boolean(id))))
+        const logIds = page.items.map((item) => item.id)
+        const [hooks, feeds, articleRows] = await Promise.all([
+            hookIds.length
+                ? dataSource.getRepository(Hook).find({ where: { id: In(hookIds), userId }, select: { id: true, name: true, type: true } })
+                : Promise.resolve([]),
+            feedIds.length
+                ? dataSource.getRepository(Feed).find({ where: { id: In(feedIds), userId }, select: { id: true, title: true, url: true } })
+                : Promise.resolve([]),
+            logIds.length
+                ? dataSource.getRepository(HookLog).createQueryBuilder('log')
+                    .leftJoin('log.articles', 'article')
+                    .select('log.id', 'logId')
+                    .addSelect('article.id', 'articleId')
+                    .addSelect('article.title', 'articleTitle')
+                    .addSelect('article.link', 'articleLink')
+                    .where('log.id IN (:...ids)', { ids: logIds })
+                    .getRawMany<{ logId: string, articleId: string | null, articleTitle: string | null, articleLink: string | null }>()
+                : Promise.resolve([]),
+        ])
+        const hookMap = new Map(hooks.map((hook) => [hook.id, { id: hook.id, name: hook.name, type: hook.type }]))
+        const feedMap = new Map(feeds.map((feed) => [feed.id, { id: feed.id, title: feed.title, url: feed.url }]))
+        const articleMap = new Map<string, { id: string, title: string | null, link: string | null }[]>()
+        for (const row of articleRows) {
+            if (!row.articleId) {
+                continue
+            }
+            const list = articleMap.get(row.logId) ?? []
+            list.push({ id: row.articleId, title: row.articleTitle, link: row.articleLink })
+            articleMap.set(row.logId, list)
+        }
+        return {
+            items: page.items.map((log) => ({
+                id: log.id,
+                type: log.type,
+                status: log.status,
+                statusCode: log.statusCode ?? null,
+                statusText: log.statusText ?? null,
+                retryCount: log.retryCount,
+                hookId: log.hookId ?? null,
+                feedId: log.feedId ?? null,
+                hook: log.hookId ? hookMap.get(log.hookId) ?? null : null,
+                feed: log.feedId ? feedMap.get(log.feedId) ?? null : null,
+                articles: articleMap.get(log.id) ?? [],
+                createdAt: log.createdAt,
+                updatedAt: log.updatedAt,
+            })),
+            total: page.total,
+            page: page.page,
+            limit: page.limit,
+            totalPages: page.totalPages,
+        }
+    }
+
+    /** 详情：data/headers 已脱敏截断，附关联 Hook/Feed/文章摘要 */
+    async getDetailForUser(userId: string, id: string): Promise<(HookLogSummary & { data: unknown, headers: Record<string, unknown> | null }) | null> {
+        const log = await this.getForUser(userId, id)
+        if (!log) {
+            return null
+        }
+        const dataSource = await this.getSource()
+        const [hook, feed] = await Promise.all([
+            log.hookId
+                ? dataSource.getRepository(Hook).findOne({ where: { id: log.hookId, userId }, select: { id: true, name: true, type: true } })
+                : Promise.resolve(null),
+            log.feedId
+                ? dataSource.getRepository(Feed).findOne({ where: { id: log.feedId, userId }, select: { id: true, title: true, url: true } })
+                : Promise.resolve(null),
+        ])
+        return {
+            id: log.id,
+            type: log.type,
+            status: log.status,
+            statusCode: log.statusCode ?? null,
+            statusText: log.statusText ?? null,
+            retryCount: log.retryCount,
+            hookId: log.hookId ?? null,
+            feedId: log.feedId ?? null,
+            hook: hook ? { id: hook.id, name: hook.name, type: hook.type } : null,
+            feed: feed ? { id: feed.id, title: feed.title, url: feed.url } : null,
+            articles: (log.articles ?? []).map((article) => ({
+                id: article.id,
+                title: article.title ?? null,
+                link: article.link ?? null,
+            })),
+            data: log.data ?? null,
+            headers: log.headers ?? null,
+            createdAt: log.createdAt,
+            updatedAt: log.updatedAt,
+        }
     }
 
     /** 统计指定订阅源在时间窗口内的日志数（反转触发限流） */
