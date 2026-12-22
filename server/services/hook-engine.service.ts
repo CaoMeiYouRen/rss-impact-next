@@ -19,6 +19,8 @@ import { HookLogService } from './hook-log.service'
 import { runPushAllInOne } from './hook-notification'
 import { executeRegularHook } from './executors/regular.executor'
 import { executeAiSummaryHook } from './executors/ai-summary.executor'
+import { executeDownloadHook } from './executors/download.executor'
+import { executeBitTorrentHook } from './executors/bit-torrent.executor'
 import { retryBackoff } from '@/lib/rss/retry'
 import { getDataSource } from '@/server/database'
 import { Feed } from '@/server/entities/feed.entity'
@@ -28,6 +30,8 @@ import { Article } from '@/server/entities/article.entity'
 import { filterArticles } from '@/lib/hooks/filter'
 import type {
     AISummaryHookConfig,
+    BitTorrentHookConfig,
+    DownloadHookConfig,
     NotificationHookConfig,
     RegularHookConfig,
     WebhookHookConfig,
@@ -48,6 +52,12 @@ export interface HookEngineOptions {
     pushRunner?: typeof runPushAllInOne
     /** 通知 Hook 等待 AI 总结完成的重试参数（默认 10 次 / 10s / 1h） */
     aiSummaryWaitOptions?: {
+        maxRetries?: number
+        initialInterval?: number
+        maxInterval?: number
+    }
+    /** BitTorrent 体积未知轮询参数（测试可注入更短间隔） */
+    bitTorrentPollOptions?: {
         maxRetries?: number
         initialInterval?: number
         maxInterval?: number
@@ -183,6 +193,7 @@ export class HookEngineService {
     private readonly logService: HookLogService
     private readonly pushRunner: typeof runPushAllInOne
     private readonly aiSummaryWaitOptions: NonNullable<HookEngineOptions['aiSummaryWaitOptions']>
+    private readonly bitTorrentPollOptions: NonNullable<HookEngineOptions['bitTorrentPollOptions']>
 
     constructor(options: HookEngineOptions = {}) {
         this.dataSource = options.dataSource
@@ -190,6 +201,7 @@ export class HookEngineService {
         this.logService = options.logService ?? new HookLogService(options.dataSource)
         this.pushRunner = options.pushRunner ?? runPushAllInOne
         this.aiSummaryWaitOptions = options.aiSummaryWaitOptions ?? {}
+        this.bitTorrentPollOptions = options.bitTorrentPollOptions ?? {}
     }
 
     private async getSource(): Promise<DataSource> {
@@ -313,8 +325,10 @@ export class HookEngineService {
                     await this.executeAiSummaryHook(hook, articles)
                     return
                 case 'download':
+                    await this.executeDownloadHook(hook, articles)
+                    return
                 case 'bitTorrent':
-                    logger.debug(`Hook 类型 ${hook.type}（${sanitizeLogText(hook.id, 120)}）将在后续切片启用`)
+                    await this.executeBitTorrentHook(hook, articles)
                     return
                 default:
                     logger.warn(`未匹配到任何类型的 Hook：${sanitizeLogText(String(hook.type), 64)}`)
@@ -354,6 +368,47 @@ export class HookEngineService {
             logger.debug(`aiSummary Hook 执行完成（${sanitizeLogText(hook.id, 120)}）：处理 ${result.processed} 篇，更新 ${result.updated} 篇`)
         } catch (error) {
             logger.error(`aiSummary Hook 执行失败（${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+        }
+    }
+
+    private async executeDownloadHook(hook: Hook, articles: Article[]): Promise<void> {
+        try {
+            const dataSource = await this.getSource()
+            const proxyUrl = this.getOwnedProxyUrl(hook)
+            const result = await executeDownloadHook({
+                config: hook.config as unknown as DownloadHookConfig,
+                articles,
+                userId: hook.userId,
+                proxyUrl,
+                dataSource,
+                schedule: (task, url) => this.queues.addDownload(task, {
+                    label: `download:${hook.id}:${url.slice(0, 64)}`,
+                }),
+            })
+            logger.debug(`download Hook 执行完成（${sanitizeLogText(hook.id, 120)}）：成功 ${result.success}，复用 ${result.reused}，跳过 ${result.skipped}，失败 ${result.failed}`)
+        } catch (error) {
+            logger.error(`download Hook 执行失败（${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+        }
+    }
+
+    private async executeBitTorrentHook(hook: Hook, articles: Article[]): Promise<void> {
+        try {
+            const dataSource = await this.getSource()
+            const proxyUrl = this.getOwnedProxyUrl(hook)
+            const result = await executeBitTorrentHook({
+                config: hook.config as unknown as BitTorrentHookConfig,
+                articles,
+                userId: hook.userId,
+                proxyUrl,
+                dataSource,
+                schedule: (task, article) => this.queues.addBitTorrent(task, {
+                    label: `bitTorrent:${hook.id}:${article.id}`,
+                }),
+                pollOptions: this.bitTorrentPollOptions,
+            })
+            logger.debug(`bitTorrent Hook 执行完成（${sanitizeLogText(hook.id, 120)}）：成功 ${result.success}，跳过 ${result.skipped}，失败 ${result.failed}`)
+        } catch (error) {
+            logger.error(`bitTorrent Hook 执行失败（${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
         }
     }
 

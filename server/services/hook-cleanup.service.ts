@@ -6,6 +6,7 @@
  * Resource 记录与下载孤儿文件清理由 2D 在资源服务中接入。
  */
 import { LessThan, type DataSource } from 'typeorm'
+import { ResourceService } from './resource.service'
 import { getDataSource } from '@/server/database'
 import { HookLog } from '@/server/entities/hook-log.entity'
 
@@ -13,6 +14,11 @@ export interface HookCleanupResult {
     logSaveDays: number
     cutoff: string
     deletedLogs: number
+    resourceSaveDays?: number
+    resourceCutoff?: string
+    deletedResources?: number
+    removedFiles?: number
+    skippedFiles?: number
 }
 
 export function resolveLogSaveDays(env: NodeJS.ProcessEnv = process.env): number {
@@ -21,7 +27,11 @@ export function resolveLogSaveDays(env: NodeJS.ProcessEnv = process.env): number
 }
 
 export class HookCleanupService {
-    constructor(private readonly dataSource?: DataSource) {}
+    private readonly resourceService: ResourceService
+
+    constructor(private readonly dataSource?: DataSource) {
+        this.resourceService = new ResourceService(dataSource)
+    }
 
     private async getSource(): Promise<DataSource> {
         return this.dataSource ?? getDataSource()
@@ -43,8 +53,17 @@ export class HookCleanupService {
         }
     }
 
-    /** 任务入口（2D 可扩展 Resource 清理） */
+    /** 任务入口：清理过期 HookLog、过期 Resource 记录与下载目录孤儿文件 */
     async run(now: Date = new Date()): Promise<HookCleanupResult> {
-        return this.cleanupHookLogs(now)
+        const logs = await this.cleanupHookLogs(now)
+        const resources = await this.resourceService.cleanupResources(now)
+        return {
+            ...logs,
+            resourceSaveDays: resources.resourceSaveDays,
+            resourceCutoff: resources.cutoff,
+            deletedResources: resources.deletedResources,
+            removedFiles: resources.removedFiles,
+            skippedFiles: resources.skippedFiles,
+        }
     }
 }
