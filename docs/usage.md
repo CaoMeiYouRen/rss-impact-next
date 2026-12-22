@@ -51,7 +51,25 @@ npm run build
 3. 执行 `docker compose up -d`（Compose 已设置 `DB_MIGRATIONS_RUN=true`，首次启动自动在 `rss-impact-data` 卷内执行迁移），通过 `docker compose ps`/健康检查确认 `/api/health` 正常。
 4. 使用 `docker compose down` 停止服务（数据保留在 `rss-impact-data` 卷）。
 
-> 首次推送前 CI 的 `docker.yml` 仅执行构建（`push: false`），不推送镜像；发布镜像前需另行确认 registry 凭据与推送开关。
+### 3.1 镜像发布（GitHub Actions）
+
+`.github/workflows/docker.yml` 负责测试、原生多架构构建与镜像发布：
+
+- 触发方式：`push` 到 `master`（仅当镜像构建输入变化，如 `Dockerfile`、依赖/源码与工作流文件变化；文档等无关改动不触发），或通过 Actions 页面 / `gh workflow run docker.yml --ref master` 手动触发（`workflow_dispatch`；构建与发布仅针对 `master` 分支，其他分支手动触发仅执行 `test`）。
+- 构建阶段：先运行 `test`（`pnpm install --frozen-lockfile`、`check`、`lint`、`typecheck`、`build`、`test`）；测试通过后按矩阵在原生 runner 分别构建 `linux/amd64`（`ubuntu-latest`）与 `linux/arm64`（`ubuntu-24.04-arm`），通过 `push-by-digest=true` 推送单平台镜像并上传 digest artifact，再由独立 `publish` job 合并 manifest list 并打标签。
+- 兼容性：构建步骤显式关闭 `provenance` 与 `sbom`（`provenance: false`、`sbom: false`），避免 ACR 不识别 OCI attestation manifest。
+- 标签策略：`latest`、`YYYY-MM-DD`（`Asia/Shanghai`）、`sha-<短提交 SHA>`；`docker/metadata-action` 使用 `flavor: latest=false` 避免自动生成额外 latest 标签。
+- ARM runner 回退：仓库为公开仓库，使用 GitHub 托管 `ubuntu-24.04-arm`；如后续不可用，应将矩阵中的 `runner` 切换为可用的自托管 `arm64` runner 标签，或暂时移除 arm64 矩阵项，不要通过 QEMU 模拟绕过。
+
+目标镜像仓库（`<owner>` 为 GitHub 仓库所有者小写形式，工作流会自动对 `github.repository` 转小写）：
+
+| Registry | 镜像地址 | 登录凭据 |
+| :--- | :--- | :--- |
+| Docker Hub | `docker.io/<owner>/rss-impact-next` | Repository secrets：`DOCKER_USERNAME`、`DOCKER_PASSWORD`（建议 Docker Hub Access Token） |
+| GitHub Container Registry | `ghcr.io/<owner>/rss-impact-next` | 自动 `secrets.GITHUB_TOKEN`（工作流授予 `packages: write`） |
+| 阿里云容器镜像服务（ACR） | `registry.cn-hangzhou.aliyuncs.com/<owner>/rss-impact-next` | Repository secrets：`ALIYUN_USERNAME`、`ALIYUN_PASSWORD` |
+
+> 所需 Repository secrets 已配置为：`DOCKER_USERNAME`、`DOCKER_PASSWORD`、`ALIYUN_USERNAME`、`ALIYUN_PASSWORD`；`GITHUB_TOKEN` 由 Actions 自动注入，无需手动配置。工作流不打印、不硬编码任何凭据，最小权限为 `contents: read` 与必要的 `packages: write`。
 
 ## 4. 数据库配置
 
