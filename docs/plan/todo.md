@@ -27,9 +27,12 @@
   - 验证边界：SQLite 已做迁移全量执行/幂等/回滚再应用实测；PostgreSQL/MySQL 分支仅做 SQL 静态断言，未连接真实实例执行（MySQL 双引号标识符/表达式默认值为既有迁移基线限制，后续真实实例验证或交付前补齐）；未读取真实密钥。
   - 验收证据：提交 `dd15821`（依赖）、`3096d53`（共享过滤/类型/bytes）、`f7372ae`（实体/迁移/注册）、`26b52ca`（Zod Schema）、`50d54f2`（共享校验与旧配置测试）、`3dc418a`（实体/迁移测试）；独立 Review Gate Round 2 Pass，记录 `artifacts/review-gate/2026-12-22-phase2-2a-hook-model-schema.md`；验证：`pnpm test` 24 files / 181 tests passed、`lint` 0 error、`typecheck`/`build`/`check`/`docs:build`/`lint-md` 通过、`frozen-lockfile` 通过、`git diff --check` 无输出（Node `v24.22.1`）。
 
-- [ ] **2B 出站安全、通知包装、队列、日志与触发挂点** (Priority: High)
+- [x] **2B 出站安全、通知包装、队列、日志与触发挂点** (Priority: High)
   - 范围：共享出站 HTTP/SSRF 守卫（连接时校验/重定向/私网 env）、push-all-in-one 本地/远程包装、Hook 队列/并发/超时、HookLog 脱敏/截断与写入、保留清理任务、FeedFetchService 正常/反转派发挂点。
   - 验收标准：SSRF/密钥脱敏/队列优先级/清理幂等/跨用户不触发测试与本地 mock；Review Gate Pass。
+  - 进度：已完成（2026-12-22）；新增 `lib/outbound/{url-guard,request}.ts`、`server/services/{hook-secret,hook-log-sanitize,hook-queue,hook-log.service,hook-engine.service,hook-cleanup.service,hook-notification}.ts`、`server/tasks/hook-retention.ts`、`lib/hooks/article-format.ts`，修改 `server/services/feed-fetch.service.ts`（正常/反转派发挂点）与 `nuxt.config.ts`（每日 04:00 `hook-retention`），同步 `.env.example`/`docs/usage.md`；按 2B 范围实现 notification/webhook 基础执行，regular/aiSummary/download/bitTorrent 执行器留待 2C/2D；未新增依赖、未修改 `AGENTS.md`/`.env`、未读取真实密钥。独立 Review Gate Round 1 Reject（RG-B01 通知代理字段 SSRF、RG-B02 解压输出上限、RG-B03 渠道凭据字段掩码）已全部修复并补齐测试，Round 2 Pass（同时关闭 RG-W01/02/03/04/06/07/08）。
+  - 验证边界：SSRF 与通知/Webhook 测试均为本地 mock/本地 HTTP/SOCKS5 代理测试，不访问真实外网；未覆盖 HTTPS-over-HTTP/SOCKS 代理真实 TLS 链路；`htmlToMarkdown` 采用无新增依赖的轻量实现，与旧版 Turndown 在复杂 HTML/嵌套标签上存在差异，列为 2C 前补强项（RG-W05，需用旧版夹具对照）；反转限流“计数后入队”非原子，2C 评估同 feed 去抖（RG-S04）；未连接真实 qBittorrent/OpenAI/邮件/通知渠道；PostgreSQL/MySQL 未连接真实实例（2B 不含 schema 变更）；进程内队列/清理按单实例幂等口径验证，未做多实例并发实测；未跑浏览器 E2E（无 UI 变更）。
+  - 验收证据：独立 Review Gate Round 2 Pass，记录 `artifacts/review-gate/2026-12-22-phase2-2b-outbound-hooks.md`；验证：`pnpm test` 43 files / 369 tests passed（含新增 SSRF/请求/脱敏/密钥/队列/日志/清理/引擎/通知/抓取挂点测试）、`lint` 0 error（9 个既有 warning）、`typecheck`/`build`/`check`/`docs:build`/`lint:md`/`git diff --check` 通过（Node `v24.22.1`）；本地提交批次：`a59191d`（SSRF 守卫）、`d64b9bf`（出站请求层）、`c0ea42d`（文章格式化）、`97d455f`（密钥/日志脱敏）、`9013016`（HookLog/清理服务）、`2a0eef3`（Hook 队列）、`d8d12b0`（通知包装）、`195b054`（执行引擎）、`c0a4523`（抓取挂点/保留任务），文档与规划收口随本次 docs 提交更新（未 push）。
 
 - [ ] **2C 轻量 Hook、AI Hook 与反转触发** (Priority: High)
   - 范围：notification / webhook / regular / aiSummary 执行器；Hook CRUD/options API 与 HookLog 只读 API；反转通知/Webhook；配置脱敏与掩码保留。
