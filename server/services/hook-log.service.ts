@@ -130,12 +130,12 @@ export class HookLogService {
             patch.data = sanitizeAndTruncateLogValue(update.data)
         }
         if (update.headers !== undefined) {
-            patch.headers = sanitizeAndTruncateLogValue(update.headers) as Record<string, unknown> | null
+            patch.headers = sanitizeAndTruncateLogValue(update.headers)
         }
         if (update.retryCount !== undefined) {
             patch.retryCount = update.retryCount
         }
-        await repository.update({ id }, patch as never)
+        await repository.update({ id }, patch)
         return repository.findOneBy({ id })
     }
 
