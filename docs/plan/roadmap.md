@@ -18,7 +18,7 @@
   - 工程基础设施：统一响应/校验/错误处理、TypeORM 多数据库层、Better-Auth 认证、PrimeVue 基础布局、Nitro Tasks 后台任务骨架、用户/会话/账户实体。
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
 - 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
-- 进行中：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 正式立项，2A–2F 见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)）。
+- 已完成：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 完成 2A–2F，见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)；独立 Review Gate Pass）。
 - 未开始：阶段 3~4（管理端/旧库迁移/交付、AI 友好增强可选）及 Phase 2 剩余历史条目（阅读体验、Hook 引擎、AI 扩展、发布交付）。
 
 ## 3. 阶段规划
@@ -47,7 +47,7 @@
 - [x] **S1.3 分类/文章/首页/代理配置页重做**：categories、articles（列表/详情/批量已读）、首页工作台、proxy-configs、个人中心基础（已完成，Review Gate Pass）。
 - [x] **S1.4 清理 PrimeVue 与阶段收口**：移除 PrimeVue 依赖/插件/图标类、文档同步、残留检查、全量门禁与独立复审（已完成，Review Gate Pass）。
 
-### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中）
+### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中；新定位阶段 2 已完成收口）
 
 - [x] 数据模型：建立 `Category` (分类), `Feed` (订阅源), `Article` (文章) 模型（含 `ProxyConfig`，提交 `9d9ae70`）。
 - [x] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。

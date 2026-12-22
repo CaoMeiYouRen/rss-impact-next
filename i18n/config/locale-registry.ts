@@ -15,7 +15,7 @@ export const DEFAULT_LOCALE: LocaleCode = 'zh-CN'
 export const LOCALE_COOKIE_KEY = 'ri_locale'
 
 /** 词条模块：文件名与目录 `i18n/locales/<locale>/<module>.json` 一一对应 */
-export const LOCALE_MESSAGE_MODULES = ['common', 'app', 'nav', 'auth', 'errors', 'feeds', 'features'] as const
+export const LOCALE_MESSAGE_MODULES = ['common', 'app', 'nav', 'auth', 'errors', 'feeds', 'features', 'hooks', 'customQueries', 'resources', 'hookLogs'] as const
 
 export type LocaleMessageModule = (typeof LOCALE_MESSAGE_MODULES)[number]
 
