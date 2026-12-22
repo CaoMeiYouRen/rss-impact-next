@@ -1,0 +1,47 @@
+{
+  "hookLogs": {
+    "title": "Hook 日志",
+    "subtitle": "查看通知与 Webhook 执行记录（只读，敏感字段已脱敏）。",
+    "empty": "暂无 Hook 日志。",
+    "loadFailed": "加载 Hook 日志失败",
+    "detailTitle": "日志详情",
+    "detailFailed": "加载日志详情失败",
+    "filterType": "按类型筛选",
+    "allTypes": "全部类型",
+    "filterStatus": "按状态筛选",
+    "allStatuses": "全部状态",
+    "columnType": "类型",
+    "columnStatus": "状态",
+    "columnCode": "状态码",
+    "columnHook": "Hook",
+    "columnFeed": "订阅源",
+    "columnArticles": "文章数",
+    "columnCreated": "时间",
+    "columnActions": "操作",
+    "viewDetail": "查看详情",
+    "fieldStatus": "状态",
+    "fieldCode": "状态码",
+    "fieldMessage": "状态信息",
+    "fieldHeaders": "响应头",
+    "fieldData": "响应数据",
+    "fieldArticles": "关联文章",
+    "fieldHook": "Hook",
+    "fieldFeed": "订阅源",
+    "fieldCreated": "创建时间",
+    "fieldUpdated": "更新时间",
+    "fieldRetry": "重试次数",
+    "fieldType": "类型",
+    "truncatedHint": "敏感字段已替换为 [REDACTED]，超长内容按 8KB 截断。",
+    "noData": "无数据",
+    "noArticles": "无关联文章",
+    "status": {
+      "success": "成功",
+      "fail": "失败",
+      "unknown": "进行中"
+    },
+    "type": {
+      "notification": "通知推送",
+      "webhook": "Webhook"
+    }
+  }
+}
