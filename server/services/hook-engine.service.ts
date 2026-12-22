@@ -1,0 +1,520 @@
+/**
+ * Hook 执行引擎（2B 基础设施 + notification / webhook 基础执行）
+ *
+ * - 正常触发：文章入库后按 feeed 关联 Hook 过滤文章，按类型优先级进入 p-queue
+ * - 反转触发：抓取/解析/入库失败时仅派发该 feed 的 isReversed notification/webhook Hook，
+ *   最近 1 小时日志数达到 REVERSE_TRIGGER_LIMIT 时跳过，防止错误风暴
+ * - 严格归属：仅加载 hook.userId === feed.userId 且关联该 feed 的 Hook，代理配置也校验归属
+ * - 单任务异常/超时隔离，不向调用方抛出；HookLog 生命周期由 HookLogService 负责
+ * - regular / aiSummary / download / bitTorrent 执行器在 2C/2D 接入，本切片仅记录调试日志
+ */
+import dayjs from 'dayjs'
+import type { DataSource } from 'typeorm'
+import {
+    getHookPriority,
+    hookQueues,
+    type HookQueues,
+} from './hook-queue'
+import { HookLogService } from './hook-log.service'
+import { runPushAllInOne } from './hook-notification'
+import { getDataSource } from '@/server/database'
+import { Feed } from '@/server/entities/feed.entity'
+import { Hook } from '@/server/entities/hook.entity'
+import { HookLog } from '@/server/entities/hook-log.entity'
+import type { Article } from '@/server/entities/article.entity'
+import { filterArticles } from '@/lib/hooks/filter'
+import type {
+    NotificationHookConfig,
+    WebhookHookConfig,
+} from '@/lib/hooks/types'
+import {
+    articlesFormat,
+    articleItemFormat,
+    splitStringWithLineBreak,
+} from '@/lib/hooks/article-format'
+import { outboundRequest, isSsrfBlockedError, type OutboundHeaders } from '@/lib/outbound/request'
+import { logger } from '@/server/utils/logger'
+import { sanitizeLogText } from '@/server/utils/log-sanitize'
+
+export interface HookEngineOptions {
+    dataSource?: DataSource
+    queues?: HookQueues
+    logService?: HookLogService
+    pushRunner?: typeof runPushAllInOne
+}
+
+const DEFAULT_NOTIFICATION_MAX_LENGTH = 4096
+const MAX_MERGED_CHUNKS = 5
+const MAX_SINGLE_CHUNKS = 3
+const SAFE_FEED_FIELDS = ['id', 'title', 'url', 'description', 'imageUrl'] as const
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+    if (!value) {
+        return fallback
+    }
+    const parsed = Number(value)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
+}
+
+/** 反转触发默认限流（最近 1 小时同一 feed 的 HookLog 数） */
+export function resolveReverseTriggerLimit(env: NodeJS.ProcessEnv = process.env): number {
+    return parsePositiveInt(env.REVERSE_TRIGGER_LIMIT, 10)
+}
+
+function isProduction(): boolean {
+    return process.env.NODE_ENV === 'production'
+}
+
+function toError(error: unknown): Error {
+    if (error instanceof Error) {
+        return error
+    }
+    return new Error(typeof error === 'string' ? error : '未知错误')
+}
+
+function normalizeCause(cause: unknown): unknown {
+    if (cause === undefined) {
+        return undefined
+    }
+    if (cause instanceof Error) {
+        return { name: cause.name, message: cause.message, stack: cause.stack }
+    }
+    if (typeof cause === 'string' || typeof cause === 'number' || typeof cause === 'boolean') {
+        return cause
+    }
+    try {
+        return JSON.parse(JSON.stringify(cause)) as unknown
+    } catch {
+        return '无法序列化的错误原因'
+    }
+}
+
+function formatCauseForText(cause: unknown): string {
+    const normalized = normalizeCause(cause)
+    if (normalized === undefined) {
+        return ''
+    }
+    if (typeof normalized === 'string') {
+        return normalized
+    }
+    return JSON.stringify(normalized)
+}
+
+function extractResponseHeaders(error: unknown): unknown {
+    if (!error || typeof error !== 'object') {
+        return undefined
+    }
+    const response = (error as { response?: { headers?: unknown }, cause?: unknown }).response
+    if (response?.headers !== undefined) {
+        return response.headers
+    }
+    const cause = (error as { cause?: unknown }).cause
+    if (cause && typeof cause === 'object' && cause !== error) {
+        return extractResponseHeaders(cause)
+    }
+    return undefined
+}
+
+function normalizeWebhookHeaders(headers?: Record<string, unknown>): OutboundHeaders | undefined {
+    if (!headers) {
+        return undefined
+    }
+    const result: OutboundHeaders = {}
+    for (const [key, value] of Object.entries(headers)) {
+        if (value === undefined || value === null) {
+            continue
+        }
+        if (Array.isArray(value)) {
+            result[key] = value.map((item) => String(item))
+        } else if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+            result[key] = value
+        } else {
+            result[key] = JSON.stringify(value)
+        }
+    }
+    return result
+}
+
+/** 文章 → Webhook 安全 payload（显式字段映射，排除 userId/关联等内部字段） */
+export function serializeArticleForHook(article: Article): Record<string, unknown> {
+    const date = article.pubDate ? new Date(article.pubDate) : null
+    const pubDate = date && !Number.isNaN(date.getTime()) ? date.toISOString() : null
+    return {
+        id: article.id,
+        guid: article.guid,
+        link: article.link ?? null,
+        title: article.title ?? null,
+        content: article.content ?? null,
+        contentSnippet: article.contentSnippet ?? null,
+        summary: article.summary ?? null,
+        aiSummary: article.aiSummary ?? null,
+        pubDate,
+        author: article.author ?? null,
+        categories: article.categories ?? null,
+        enclosureUrl: article.enclosureUrl ?? null,
+        enclosureType: article.enclosureType ?? null,
+        enclosureLength: article.enclosureLength ?? null,
+    }
+}
+
+/** Feed 安全摘要（反转 Webhook/通知使用，不暴露 userId/代理等内部字段） */
+export function serializeFeedSummary(feed: Pick<Feed, 'id' | 'title' | 'url' | 'description' | 'imageUrl'>): Record<string, unknown> {
+    const result: Record<string, unknown> = {}
+    for (const field of SAFE_FEED_FIELDS) {
+        result[field] = feed[field] ?? null
+    }
+    return result
+}
+
+export class HookEngineService {
+    private readonly dataSource?: DataSource
+    private readonly queues: HookQueues
+    private readonly logService: HookLogService
+    private readonly pushRunner: typeof runPushAllInOne
+
+    constructor(options: HookEngineOptions = {}) {
+        this.dataSource = options.dataSource
+        this.queues = options.queues ?? hookQueues
+        this.logService = options.logService ?? new HookLogService(options.dataSource)
+        this.pushRunner = options.pushRunner ?? runPushAllInOne
+    }
+
+    private async getSource(): Promise<DataSource> {
+        return this.dataSource ?? getDataSource()
+    }
+
+    private async loadHooksForFeed(feed: Feed, mode: 'normal' | 'reverse'): Promise<Hook[]> {
+        const dataSource = await this.getSource()
+        const repository = dataSource.getRepository(Hook)
+        const qb = repository.createQueryBuilder('hook')
+            .leftJoinAndSelect('hook.proxyConfig', 'proxyConfig')
+            .innerJoin('hook.feeds', 'feed', 'feed.id = :feedId', { feedId: feed.id })
+            .where('hook.userId = :userId', { userId: feed.userId })
+        if (mode === 'normal') {
+            qb.andWhere('hook.isReversed = :isReversed', { isReversed: false })
+        } else {
+            qb.andWhere('hook.isReversed = :isReversed', { isReversed: true })
+                .andWhere('hook.type IN (:...types)', { types: ['notification', 'webhook'] })
+        }
+        const hooks = await qb.getMany()
+        return hooks.filter((hook) => hook.userId === feed.userId)
+    }
+
+    private getOwnedProxyUrl(hook: Hook): string | null {
+        const proxyConfig = hook.proxyConfig
+        if (!proxyConfig) {
+            return null
+        }
+        if (proxyConfig.userId !== hook.userId) {
+            logger.warn(`Hook（${sanitizeLogText(hook.id, 120)}）代理配置归属异常，已忽略该代理`)
+            return null
+        }
+        return proxyConfig.url
+    }
+
+    /** 正常触发 Hook（过滤后文章为空则跳过；不等待执行完成） */
+    async triggerHooks(feed: Feed, articles: Article[]): Promise<void> {
+        if (!articles?.length) {
+            return
+        }
+        try {
+            const hooks = await this.loadHooksForFeed(feed, 'normal')
+            for (const hook of hooks) {
+                const filtered = filterArticles(articles, {
+                    filter: hook.filter,
+                    filterout: hook.filterout,
+                })
+                if (!filtered.length) {
+                    continue
+                }
+                void this.queues.addHook(
+                    () => this.executeNormalHook(hook, feed, filtered),
+                    {
+                        priority: getHookPriority(hook.type),
+                        label: `hook:${hook.type}:${hook.id}`,
+                    },
+                )
+            }
+        } catch (error) {
+            logger.error(`Hook 正常派发失败（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(error, 400)}`)
+        }
+    }
+
+    /** 别名：正常派发 */
+    dispatchNormalHooks(feed: Feed, articles: Article[]): Promise<void> {
+        return this.triggerHooks(feed, articles)
+    }
+
+    /** 反转触发 Hook（抓取/解析/入库失败；仅 isReversed notification/webhook） */
+    async reverseTriggerHooks(feed: Feed, error: unknown): Promise<void> {
+        try {
+            const normalizedError = toError(error)
+            const since = dayjs().subtract(1, 'hour').toDate()
+            const recentCount = await this.logService.countRecentByFeed(feed.id, since)
+            const limit = resolveReverseTriggerLimit()
+            if (recentCount >= limit) {
+                logger.warn(`订阅（${sanitizeLogText(feed.id, 120)}）在一小时内 Hook 日志超过 ${limit} 次，跳过反转触发`)
+                return
+            }
+            const hooks = await this.loadHooksForFeed(feed, 'reverse')
+            for (const hook of hooks) {
+                if (hook.userId !== feed.userId || !hook.isReversed) {
+                    continue
+                }
+                if (hook.type !== 'notification' && hook.type !== 'webhook') {
+                    continue
+                }
+                void this.queues.addHook(
+                    () => this.executeReverseHook(hook, feed, normalizedError),
+                    {
+                        priority: getHookPriority(hook.type),
+                        label: `reverse:${hook.type}:${hook.id}`,
+                    },
+                )
+            }
+        } catch (dispatchError) {
+            logger.error(`Hook 反转派发失败（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(dispatchError, 400)}`)
+        }
+    }
+
+    /** 别名：反转派发 */
+    dispatchReverseHooks(feed: Feed, error: unknown): Promise<void> {
+        return this.reverseTriggerHooks(feed, error)
+    }
+
+    private async executeNormalHook(hook: Hook, feed: Feed, articles: Article[]): Promise<void> {
+        try {
+            switch (hook.type) {
+                case 'notification':
+                    await this.executeNotificationHook(hook, feed, articles)
+                    return
+                case 'webhook': {
+                    const payload = articles.map(serializeArticleForHook)
+                    await this.executeWebhook(hook, feed, payload, articles)
+                    return
+                }
+                case 'regular':
+                case 'aiSummary':
+                case 'download':
+                case 'bitTorrent':
+                    logger.debug(`Hook 类型 ${hook.type}（${sanitizeLogText(hook.id, 120)}）将在后续切片启用`)
+                    return
+                default:
+                    logger.warn(`未匹配到任何类型的 Hook：${sanitizeLogText(String(hook.type), 64)}`)
+            }
+        } catch (error) {
+            logger.error(`Hook 执行异常（${sanitizeLogText(hook.type, 32)}:${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 400)}`)
+        }
+    }
+
+    private async executeReverseHook(hook: Hook, feed: Feed, error: Error): Promise<void> {
+        try {
+            const includeStack = !isProduction()
+            const message = sanitizeLogText(error.message, 1024)
+            if (hook.type === 'notification') {
+                const config = hook.config as unknown as NotificationHookConfig
+                const lines = [
+                    `URL：${feed.url}`,
+                    `错误名称：${error.name}`,
+                    `错误信息：${message}`,
+                ]
+                if (includeStack) {
+                    lines.push(`错误堆栈：${error.stack ?? ''}`, `错误原因：${formatCauseForText(error.cause)}`)
+                }
+                lines.push(`发生时间：${dayjs().format('YYYY-MM-DD HH:mm:ss.SSS')}`)
+                let desp = lines.join('\n')
+                if (config.isMarkdown) {
+                    desp = desp.replace(/\n/g, '\n\n')
+                }
+                const title = `检测到【 ${feed.title} 】发生错误，请及时检查`
+                await this.queues.addNotification(
+                    () => this.sendNotification(hook, feed, [], title, desp),
+                    { label: `reverse:notification:${hook.id}` },
+                )
+                return
+            }
+            if (hook.type === 'webhook') {
+                const payload: Record<string, unknown> = {
+                    feed: serializeFeedSummary(feed),
+                    message,
+                    date: new Date(),
+                }
+                if (includeStack) {
+                    if (error.stack) {
+                        payload.stack = error.stack
+                    }
+                    const cause = normalizeCause(error.cause)
+                    if (cause !== undefined) {
+                        payload.cause = cause
+                    }
+                }
+                await this.executeWebhook(hook, feed, payload, null)
+                return
+            }
+            logger.warn(`Hook 类型 ${hook.type} 无法反转触发`)
+        } catch (hookError) {
+            logger.error(`Hook 反转执行异常（${sanitizeLogText(hook.type, 32)}:${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(hookError, 400)}`)
+        }
+    }
+
+    private async createUnknownLog(
+        hook: Hook,
+        feed: Feed,
+        type: 'notification' | 'webhook',
+        articles: Pick<Article, 'id'>[] | null,
+    ): Promise<HookLog | null> {
+        try {
+            return await this.logService.startLog({
+                userId: hook.userId,
+                hookId: hook.id,
+                feedId: feed.id,
+                type,
+                articles,
+            })
+        } catch (error) {
+            logger.error(`HookLog 初始写入失败（${type}:${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+            return null
+        }
+    }
+
+    private async executeNotificationHook(hook: Hook, feed: Feed, articles: Article[]): Promise<void> {
+        const config = hook.config as unknown as NotificationHookConfig
+        const {
+            isMergePush = false,
+            isMarkdown = false,
+            isSnippet = false,
+            onlySummary = false,
+            useAiSummary = false,
+            appendAiSummary = false,
+            maxLength = DEFAULT_NOTIFICATION_MAX_LENGTH,
+        } = config
+        const effectiveMaxLength = maxLength > 0 ? maxLength : DEFAULT_NOTIFICATION_MAX_LENGTH
+        const formatOption = { isMarkdown, isSnippet, onlySummary, useAiSummary, appendAiSummary }
+        const defaultTitle = `检测到【 ${feed.title} 】有更新`
+        const notifications: { title: string, desp: string, articles: Article[] }[] = []
+        if (isMergePush) {
+            const desp = articlesFormat(articles, formatOption)
+            const chunks = splitStringWithLineBreak(desp, effectiveMaxLength)
+                .filter((chunk) => chunk.trim().length > 0)
+                .slice(0, MAX_MERGED_CHUNKS)
+            for (const chunk of chunks) {
+                notifications.push({ title: defaultTitle, desp: chunk, articles })
+            }
+        } else {
+            for (const article of articles) {
+                const formatted = articleItemFormat(article, formatOption)
+                const chunks = splitStringWithLineBreak(formatted.text, effectiveMaxLength)
+                    .filter((chunk) => chunk.trim().length > 0)
+                    .slice(0, MAX_SINGLE_CHUNKS)
+                for (const chunk of chunks) {
+                    notifications.push({
+                        title: formatted.title || defaultTitle,
+                        desp: chunk,
+                        articles: [article],
+                    })
+                }
+            }
+        }
+        await Promise.all(notifications.map((notification) => this.queues.addNotification(
+            () => this.sendNotification(
+                hook,
+                feed,
+                notification.articles,
+                notification.title,
+                notification.desp,
+            ),
+            { label: `notification:${hook.id}` },
+        )))
+    }
+
+    private async sendNotification(
+        hook: Hook,
+        feed: Feed,
+        articles: Article[],
+        title: string,
+        desp: string,
+    ): Promise<void> {
+        const config = hook.config as unknown as NotificationHookConfig
+        const maxLength = config.maxLength && config.maxLength > 0 ? config.maxLength : DEFAULT_NOTIFICATION_MAX_LENGTH
+        const safeTitle = title.slice(0, 256)
+        const safeDesp = desp.slice(0, maxLength)
+        const proxyUrl = this.getOwnedProxyUrl(hook)
+        const log = await this.createUnknownLog(hook, feed, 'notification', articles)
+        try {
+            const response = await this.pushRunner(safeTitle, safeDesp, config, proxyUrl)
+            const responseRecord = response && typeof response === 'object'
+                ? response as Record<string, unknown>
+                : {}
+            if (log) {
+                await this.logService.completeLog(log, {
+                    status: 'success',
+                    statusCode: typeof responseRecord.status === 'number' ? responseRecord.status : undefined,
+                    statusText: typeof responseRecord.statusText === 'string' ? responseRecord.statusText : undefined,
+                    data: responseRecord.data !== undefined ? responseRecord.data : response,
+                    headers: responseRecord.headers ?? undefined,
+                })
+            }
+            logger.debug(`通知推送成功（${sanitizeLogText(config.type, 64)}）`)
+        } catch (error) {
+            if (isSsrfBlockedError(error)) {
+                logger.warn(`通知推送被安全策略拒绝（hook ${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+            } else {
+                logger.error(`通知推送失败（hook ${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+            }
+            if (log) {
+                await this.logService.failLog(log, error, {
+                    headers: extractResponseHeaders(error),
+                })
+            }
+        }
+    }
+
+    private async executeWebhook(
+        hook: Hook,
+        feed: Feed,
+        payload: unknown,
+        articles: Article[] | null,
+    ): Promise<void> {
+        const config = hook.config as unknown as WebhookHookConfig
+        const proxyUrl = this.getOwnedProxyUrl(hook)
+        const log = await this.createUnknownLog(hook, feed, 'webhook', articles)
+        try {
+            if (!config?.url) {
+                throw new Error('Webhook 未配置请求地址')
+            }
+            const timeoutMs = (config.timeout && config.timeout > 0 ? config.timeout : 60) * 1000
+            const response = await outboundRequest({
+                url: config.url,
+                method: (config.method ?? 'GET').toUpperCase(),
+                headers: normalizeWebhookHeaders(config.headers),
+                query: config.query,
+                data: payload,
+                timeoutMs,
+                proxyUrl,
+                responseType: 'auto',
+            })
+            if (log) {
+                await this.logService.completeLog(log, {
+                    status: 'success',
+                    statusCode: response.status,
+                    statusText: response.statusText,
+                    data: response.data,
+                    headers: response.headers,
+                })
+            }
+            logger.debug(`Webhook 执行成功（${sanitizeLogText(hook.id, 120)}）`)
+        } catch (error) {
+            if (isSsrfBlockedError(error)) {
+                logger.warn(`Webhook 目标地址被安全策略拒绝（hook ${sanitizeLogText(hook.id, 120)}）`)
+            } else {
+                logger.error(`Webhook 执行失败（hook ${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+            }
+            if (log) {
+                await this.logService.failLog(log, error, {
+                    headers: extractResponseHeaders(error),
+                })
+            }
+        }
+    }
+}
+
