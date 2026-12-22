@@ -59,7 +59,7 @@ test('三态主题可切换、持久化并跟随系统偏好', async ({ page }) 
 
 test('语言切换保持当前路由并同步 html lang 与 caomei-ui 文案', async ({ page }) => {
     await page.goto('/login')
-    expect(await page.locator('html').getAttribute('lang')).toBe('zh-CN')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
     await expect(page.getByRole('heading', { level: 1, name: '登录' })).toBeVisible()
 
     const switcher = page.getByTestId('language-switcher')
@@ -68,7 +68,7 @@ test('语言切换保持当前路由并同步 html lang 与 caomei-ui 文案', a
     const englishOption = options.filter({ hasNotText: '中文' })
     await englishOption.first().click()
     await expect(page).toHaveURL(/\/en-US\/login$/)
-    expect(await page.locator('html').getAttribute('lang')).toBe('en-US')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
     expect((await page.context().cookies()).find((cookie) => cookie.name === 'ri_locale')?.value).toBe('en-US')
 
@@ -76,7 +76,7 @@ test('语言切换保持当前路由并同步 html lang 与 caomei-ui 文案', a
     const chineseOption = page.getByRole('menuitemradio').filter({ hasText: /中文|Chinese/ }).first()
     await chineseOption.click()
     await expect(page).toHaveURL(/\/login$/)
-    expect(await page.locator('html').getAttribute('lang')).toBe('zh-CN')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
     await expect(page.getByRole('heading', { level: 1, name: '登录' })).toBeVisible()
 })
 
