@@ -25,6 +25,8 @@ export function buildE2eServerEnv(): Record<string, string> {
         AUTH_RATE_LIMIT_MAX: '1000',
         RATE_LIMIT_AUTH_MAX_REQUESTS: '1000',
         RATE_LIMIT_MAX_REQUESTS: '1000',
+        SSRF_ALLOW_PRIVATE_NETWORK: 'true',
+        RESOURCE_DOWNLOAD_PATH: 'test/.tmp/e2e-resources',
     }
 }
 

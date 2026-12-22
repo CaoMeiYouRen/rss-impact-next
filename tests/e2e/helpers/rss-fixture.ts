@@ -6,10 +6,11 @@ export let rssServer: Server
 export let rssBaseUrl = ''
 
 export function feedXml(title: string, articleTitle: string, body: string): string {
+    const slug = encodeURIComponent(title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))
     return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
   <title>${title}</title><link>http://example.com/</link><description>E2E feed</description>
-  <item><title>${articleTitle}</title><link>http://example.com/a</link><guid>${title}-1</guid><description>${body}</description></item>
+  <item><title>${articleTitle}</title><link>http://example.com/${slug}/1</link><guid>${title}-1</guid><description>${body}</description></item>
 </channel></rss>`
 }
 
