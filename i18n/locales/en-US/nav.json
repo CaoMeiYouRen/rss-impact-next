@@ -19,6 +19,10 @@
     "loggedOut": "Signed out",
     "userMenu": "User menu",
     "adminTitle": "Administration",
-    "adminUsers": "User management"
+    "adminUsers": "User management",
+    "hooks": "Hooks",
+    "customQueries": "Custom queries",
+    "resources": "Resources",
+    "hookLogs": "Hook logs"
   }
 }

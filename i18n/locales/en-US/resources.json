@@ -1,0 +1,33 @@
+{
+  "resources": {
+    "title": "Resources",
+    "subtitle": "View downloaded and BitTorrent resources and their status.",
+    "empty": "No resources yet.",
+    "loadFailed": "Failed to load resources",
+    "deleteTitle": "Delete resource?",
+    "deleteDesc": "The record will be deleted and the local file removed when unreferenced.",
+    "deleteSuccess": "Resource deleted",
+    "deleteFailed": "Failed to delete resource",
+    "filterStatus": "Filter by status",
+    "allStatuses": "All statuses",
+    "filterType": "Filter by type",
+    "allTypes": "All types",
+    "keywordPlaceholder": "Search name or URL",
+    "search": "Search",
+    "columnName": "Name",
+    "columnUrl": "URL",
+    "columnType": "Type",
+    "columnSize": "Size",
+    "columnStatus": "Status",
+    "columnHash": "Hash",
+    "columnCreated": "Created",
+    "columnActions": "Actions",
+    "noName": "(no name)",
+    "status": {
+      "success": "Success",
+      "fail": "Failed",
+      "skip": "Skipped",
+      "unknown": "Unknown"
+    }
+  }
+}
