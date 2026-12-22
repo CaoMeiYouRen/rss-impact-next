@@ -38,7 +38,7 @@ describe('容器与 CI 安全加固静态检查', () => {
         expect(compose).toContain('DB_MIGRATIONS_RUN: "true"')
     })
 
-    it('CI 工作流固定 pnpm/action 版本与 action SHA，docker workflow 不再登录/暴露 registry 凭据', () => {
+    it('CI 工作流固定 pnpm/action 版本与 action SHA，docker workflow 仅以 secrets 引用登录并推送多仓库', () => {
         const testWorkflow = read('.github/workflows/test.yml')
         const releaseWorkflow = read('.github/workflows/release.yml')
         const dockerWorkflow = read('.github/workflows/docker.yml')
@@ -50,9 +50,22 @@ describe('容器与 CI 安全加固静态检查', () => {
         expect(testWorkflow).toContain('permissions:\n  contents: read')
         expect(releaseWorkflow).toContain('permissions:\n  contents: read')
         expect(releaseWorkflow).not.toContain('id-token: write')
-        expect(dockerWorkflow).not.toContain('docker/login-action')
+        expect(dockerWorkflow).toContain('permissions:\n  contents: read')
+        expect(dockerWorkflow).toContain('packages: write')
+        expect(dockerWorkflow).toContain('secrets.DOCKER_USERNAME')
+        expect(dockerWorkflow).toContain('secrets.DOCKER_PASSWORD')
+        expect(dockerWorkflow).toContain('secrets.GITHUB_TOKEN')
+        expect(dockerWorkflow).toContain('secrets.ALIYUN_USERNAME')
+        expect(dockerWorkflow).toContain('secrets.ALIYUN_PASSWORD')
+        expect(dockerWorkflow).not.toMatch(/echo[^\n]*secrets\./u)
+        expect(dockerWorkflow).toContain('push-by-digest=true')
+        expect(dockerWorkflow).toContain('docker buildx imagetools create')
+        expect(dockerWorkflow).toContain('provenance: false')
+        expect(dockerWorkflow).toContain('sbom: false')
+        expect(dockerWorkflow).toContain('ubuntu-24.04-arm')
+        expect(dockerWorkflow).not.toContain('docker/setup-qemu-action')
+        expect(dockerWorkflow).toContain('paths:')
         expect(dockerWorkflow).not.toContain('sync-readme')
-        expect(dockerWorkflow).toContain('push: false')
         expect(todoWorkflow).toContain('actions/checkout@')
         expect(todoWorkflow).toContain('alstr/todo-to-issue-action@')
         for (const workflow of [testWorkflow, releaseWorkflow, dockerWorkflow, todoWorkflow]) {

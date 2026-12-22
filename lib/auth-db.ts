@@ -33,17 +33,15 @@ export function createAuthDb(): Kysely<never> {
             })
         }
         case 'mysql': {
-            // kysely 0.28 的 MysqlPool 类型基于 mysql2 2.x 编译，3.x 的 Pool 类型需断言对齐
-            type MysqlPoolOption = NonNullable<ConstructorParameters<typeof MysqlDialect>[0]>['pool']
             return new Kysely({
                 dialect: new MysqlDialect({
-                    pool: (() => Promise.resolve(createMysqlPool({
+                    pool: () => Promise.resolve(createMysqlPool({
                         host: process.env.DB_HOST ?? 'localhost',
                         port: Number(process.env.DB_PORT ?? 3306),
                         user: process.env.DB_USER ?? 'root',
                         password: process.env.DB_PASSWORD,
                         database: process.env.DB_NAME ?? 'rss_impact',
-                    }))) as unknown as MysqlPoolOption,
+                    })),
                 }),
             })
         }
