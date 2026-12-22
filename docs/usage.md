@@ -55,7 +55,7 @@ npm run build
 
 `.github/workflows/docker.yml` 负责测试、原生多架构构建与镜像发布：
 
-- 触发方式：`push` 到 `master`（仅当镜像构建输入变化，如 `Dockerfile`、依赖/源码与工作流文件变化；文档等无关改动不触发），或通过 Actions 页面 / `gh workflow run docker.yml --ref master` 手动触发（`workflow_dispatch`；构建与发布仅针对 `master` 分支，其他分支手动触发仅执行 `test`）。
+- 触发方式：`push` 到 `master`（仅当镜像构建输入或内置 `test` 作业的 Vitest 输入变化，如 `Dockerfile`、依赖/源码、`tests/unit/**`、`vitest.config.ts` 与工作流文件变化；文档等无关改动不触发），或通过 Actions 页面 / `gh workflow run docker.yml --ref master` 手动触发（`workflow_dispatch`；构建与发布仅针对 `master` 分支，其他分支手动触发仅执行 `test`）。
 - 构建阶段：先运行 `test`（`pnpm install --frozen-lockfile`、`check`、`lint`、`typecheck`、`build`、`test`）；测试通过后按矩阵在原生 runner 分别构建 `linux/amd64`（`ubuntu-latest`）与 `linux/arm64`（`ubuntu-24.04-arm`），通过 `push-by-digest=true` 推送单平台镜像并上传 digest artifact，再由独立 `publish` job 合并 manifest list 并打标签。
 - 兼容性：构建步骤显式关闭 `provenance` 与 `sbom`（`provenance: false`、`sbom: false`），避免 ACR 不识别 OCI attestation manifest。
 - 标签策略：`latest`、`YYYY-MM-DD`（`Asia/Shanghai`）、`sha-<短提交 SHA>`；`docker/metadata-action` 使用 `flavor: latest=false` 避免自动生成额外 latest 标签。
