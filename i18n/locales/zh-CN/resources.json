@@ -1,0 +1,33 @@
+{
+  "resources": {
+    "title": "资源管理",
+    "subtitle": "查看下载与 BitTorrent 资源及其状态。",
+    "empty": "暂无资源。",
+    "loadFailed": "加载资源失败",
+    "deleteTitle": "删除资源？",
+    "deleteDesc": "将删除记录并在无其他引用时清理本地文件。",
+    "deleteSuccess": "资源已删除",
+    "deleteFailed": "删除资源失败",
+    "filterStatus": "按状态筛选",
+    "allStatuses": "全部状态",
+    "filterType": "按类型筛选",
+    "allTypes": "全部类型",
+    "keywordPlaceholder": "搜索名称或 URL",
+    "search": "搜索",
+    "columnName": "名称",
+    "columnUrl": "URL",
+    "columnType": "类型",
+    "columnSize": "体积",
+    "columnStatus": "状态",
+    "columnHash": "Hash",
+    "columnCreated": "创建时间",
+    "columnActions": "操作",
+    "noName": "（无名称）",
+    "status": {
+      "success": "成功",
+      "fail": "失败",
+      "skip": "跳过",
+      "unknown": "未知"
+    }
+  }
+}

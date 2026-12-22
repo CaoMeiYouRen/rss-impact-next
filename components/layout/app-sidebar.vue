@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { FileText, Folder, Globe, Home, Info, Rss, UserRound, Users } from '@lucide/vue'
+import { Database, FileText, Folder, Globe, Home, Info, Link as LinkIcon, Rss, ScrollText, UserRound, Users, Webhook } from '@lucide/vue'
 import { stripLocalePrefix } from '~/i18n/config/locale-registry'
 import { useAuth } from '~/composables/use-auth'
 
@@ -32,6 +32,10 @@ const navItems: NavItem[] = [
     { to: '/feeds', labelKey: 'nav.feeds', icon: Rss },
     { to: '/categories', labelKey: 'nav.categories', icon: Folder },
     { to: '/articles', labelKey: 'nav.articles', icon: FileText },
+    { to: '/hooks', labelKey: 'nav.hooks', icon: Webhook },
+    { to: '/custom-queries', labelKey: 'nav.customQueries', icon: LinkIcon },
+    { to: '/resources', labelKey: 'nav.resources', icon: Database },
+    { to: '/hook-logs', labelKey: 'nav.hookLogs', icon: ScrollText },
     { to: '/proxy-configs', labelKey: 'workbench.proxy', icon: Globe },
     { to: '/personal', labelKey: 'workbench.personal', icon: UserRound },
     { to: '/about', labelKey: 'nav.about', icon: Info },

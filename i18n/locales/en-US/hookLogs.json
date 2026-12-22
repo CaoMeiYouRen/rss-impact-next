@@ -1,0 +1,47 @@
+{
+  "hookLogs": {
+    "title": "Hook logs",
+    "subtitle": "Read-only notification and webhook execution records (sensitive fields are redacted).",
+    "empty": "No hook logs yet.",
+    "loadFailed": "Failed to load hook logs",
+    "detailTitle": "Log detail",
+    "detailFailed": "Failed to load log detail",
+    "filterType": "Filter by type",
+    "allTypes": "All types",
+    "filterStatus": "Filter by status",
+    "allStatuses": "All statuses",
+    "columnType": "Type",
+    "columnStatus": "Status",
+    "columnCode": "Code",
+    "columnHook": "Hook",
+    "columnFeed": "Feed",
+    "columnArticles": "Articles",
+    "columnCreated": "Time",
+    "columnActions": "Actions",
+    "viewDetail": "View detail",
+    "fieldStatus": "Status",
+    "fieldCode": "Code",
+    "fieldMessage": "Message",
+    "fieldHeaders": "Response headers",
+    "fieldData": "Response data",
+    "fieldArticles": "Articles",
+    "fieldHook": "Hook",
+    "fieldFeed": "Feed",
+    "fieldCreated": "Created",
+    "fieldUpdated": "Updated",
+    "fieldRetry": "Retries",
+    "fieldType": "Type",
+    "truncatedHint": "Sensitive fields are replaced with [REDACTED] and oversized content is truncated at 8KB.",
+    "noData": "No data",
+    "noArticles": "No related articles",
+    "status": {
+      "success": "Success",
+      "fail": "Failed",
+      "unknown": "Unknown"
+    },
+    "type": {
+      "notification": "Notification",
+      "webhook": "Webhook"
+    }
+  }
+}
