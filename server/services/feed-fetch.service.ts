@@ -6,6 +6,7 @@
 
 import { In, type DataSource } from 'typeorm'
 import PQueue from 'p-queue'
+import { HookEngineService } from './hook-engine.service'
 import { getDataSource } from '@/server/database'
 import { Feed } from '@/server/entities/feed.entity'
 import { Article } from '@/server/entities/article.entity'
@@ -98,29 +99,31 @@ export class FeedFetchService {
         const feedId = feed.id
         const feedTitle = feed.title
         const result: FeedFetchResult = { feedId, feedTitle, ok: false, newArticleCount: 0, skippedCount: 0 }
+        let loadedFeed: Feed | null = null
         try {
             const dataSource = await this.getSource()
             const feedRepository = dataSource.getRepository(Feed)
             const articleRepository = dataSource.getRepository(Article)
 
             // 加载代理配置关系（对齐旧版 proxyConfig 复用）
-            const loadedFeed = await feedRepository.findOne({
+            loadedFeed = await feedRepository.findOne({
                 where: { id: feedId },
                 relations: { proxyConfig: true },
             })
             if (!loadedFeed) {
                 throw new Error(`订阅源不存在（id: ${feedId}）`)
             }
-            const proxyUrl = loadedFeed.proxyConfig?.url ?? null
+            const activeFeed = loadedFeed
+            const proxyUrl = activeFeed.proxyConfig?.url ?? null
 
             // 拉取 + 解析（指数退避重试，对齐旧版 maxRetries 语义）
             let parsed: ParsedFeed
             if (options.rss) {
                 parsed = options.rss
             } else {
-                const maxRetries = Math.min(loadedFeed.maxRetries ?? 0, MAX_EFFECTIVE_RETRIES)
+                const maxRetries = Math.min(activeFeed.maxRetries ?? 0, MAX_EFFECTIVE_RETRIES)
                 const xml = await retryBackoff(
-                    () => fetchUrl(loadedFeed.url, { proxyUrl, timeoutMs: FETCH_TIMEOUT_MS, maxBytes: MAX_FEED_XML_BYTES }),
+                    () => fetchUrl(activeFeed.url, { proxyUrl, timeoutMs: FETCH_TIMEOUT_MS, maxBytes: MAX_FEED_XML_BYTES }),
                     {
                         maxRetries,
                         initialInterval: 2 * 1000,
@@ -132,13 +135,13 @@ export class FeedFetchService {
 
             // 元信息兜底：title / description / imageUrl 为空时从 Feed 元数据补齐
             const metadataPatch: Partial<Pick<Feed, 'title' | 'description' | 'imageUrl'>> = {}
-            if (!loadedFeed.title && parsed.title) {
+            if (!activeFeed.title && parsed.title) {
                 metadataPatch.title = parsed.title
             }
-            if (!loadedFeed.description && parsed.description) {
+            if (!activeFeed.description && parsed.description) {
                 metadataPatch.description = parsed.description
             }
-            if (!loadedFeed.imageUrl && isHttpUrl(parsed.imageUrl)) {
+            if (!activeFeed.imageUrl && isHttpUrl(parsed.imageUrl)) {
                 metadataPatch.imageUrl = parsed.imageUrl
             }
             if (Object.keys(metadataPatch).length > 0) {
@@ -159,7 +162,7 @@ export class FeedFetchService {
             for (let i = 0; i < guids.length; i += DB_BATCH_SIZE) {
                 const chunk = guids.slice(i, i + DB_BATCH_SIZE)
                 const existing = await articleRepository.find({
-                    where: { userId: loadedFeed.userId, guid: In(chunk) },
+                    where: { userId: activeFeed.userId, guid: In(chunk) },
                     select: { guid: true },
                 })
                 for (const article of existing) {
@@ -178,7 +181,7 @@ export class FeedFetchService {
             }
 
             // 自动抓取全文（对齐旧版 isFullText；仅当抓取内容不比原文短时采用，避免劣质全文覆盖原文）
-            if (loadedFeed.isFullText) {
+            if (activeFeed.isFullText) {
                 const targets = inputs.slice(0, MAX_FULLTEXT_ARTICLES)
                 const fetched = await this.fetchFullTextForArticles(targets, proxyUrl)
                 inputs = [...fetched, ...inputs.slice(MAX_FULLTEXT_ARTICLES)]
@@ -187,7 +190,7 @@ export class FeedFetchService {
             // 批量入库（分批避免超大事务）
             const articles = inputs.map((input) => articleRepository.create({
                 ...input,
-                userId: loadedFeed.userId,
+                userId: activeFeed.userId,
                 feedId,
             }))
             for (let i = 0; i < articles.length; i += DB_BATCH_SIZE) {
@@ -199,6 +202,7 @@ export class FeedFetchService {
 
             result.ok = true
             result.newArticleCount = articles.length
+            await this.dispatchNormalHooks(dataSource, activeFeed, articles)
             return result
         } catch (error) {
             const message = sanitizeLogText(error instanceof Error ? error.message : String(error), 1024)
@@ -214,7 +218,32 @@ export class FeedFetchService {
             }
             result.ok = false
             result.error = message
+            await this.dispatchReverseHooks(loadedFeed ?? feed, error)
             return result
+        }
+    }
+
+    /** 正常 Hook 派发挂点：仅入队不等待执行；任何异常只记日志，不影响抓取结果 */
+    private async dispatchNormalHooks(dataSource: DataSource, feed: Feed, articles: Article[]): Promise<void> {
+        if (!articles.length) {
+            return
+        }
+        try {
+            const hookEngine = new HookEngineService({ dataSource })
+            await hookEngine.triggerHooks(feed, articles)
+        } catch (error) {
+            logger.error(`Hook 正常派发异常（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+        }
+    }
+
+    /** 反转 Hook 派发挂点：不覆盖原错误处理/错误状态字段 */
+    private async dispatchReverseHooks(feed: Feed, error: unknown): Promise<void> {
+        try {
+            const dataSource = await this.getSource()
+            const hookEngine = new HookEngineService({ dataSource })
+            await hookEngine.reverseTriggerHooks(feed, error)
+        } catch (dispatchError) {
+            logger.error(`Hook 反转派发异常（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(dispatchError, 300)}`)
         }
     }
 
