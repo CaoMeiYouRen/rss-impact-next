@@ -81,7 +81,9 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 自托管的本地 qBittorrent、本地 OpenAI 兼容端点或本地 Webhook 需显式设置 `SSRF_ALLOW_PRIVATE_NETWORK=true` 或将目标加入 `SSRF_ALLOWED_CIDRS`；云元数据地址（如 `169.254.169.254`）默认始终拒绝，除非部署者明确将其加入 allowlist。
 - 请求会在每一跳重定向和连接前解析并固定 IP；Hook 关联代理与通知 `config`/`option` 中的代理字段均需通过同一代理策略校验（禁止内嵌凭据，重定向仅同源保留 Authorization/Cookie 等敏感头）。
 - Hook 队列并发：`HOOK_LIMIT_MAX`（10）、`NOTIFICATION_LIMIT_MAX`（5）、`DOWNLOAD_LIMIT_MAX`（5）、`AI_LIMIT_MAX`（3）、`BIT_TORRENT_LIMIT_MAX`（5）；单任务默认超时 10 分钟，进程内队列（重启丢失未完成任务，多实例重复执行见阶段 2 已知限制）。
-- Hook 日志仅记录 `notification` / `webhook` 两类，写入前递归脱敏并截断 8KB；执行前先落 `unknown`，结束后更新 `success`/`fail`。过期日志由 Nitro 定时任务 `hook-retention` 每日 04:00 按 `LOG_SAVE_DAYS`（默认 30 天）清理，清理操作幂等；`REVERSE_TRIGGER_LIMIT`（默认 10）限制反转触发最近 1 小时同一订阅源的日志数。
+- Hook 日志仅记录 `notification` / `webhook` 两类，写入前递归脱敏并截断 8KB；执行前先落 `unknown`，结束后更新 `success`/`fail`。过期日志与资源由 Nitro 定时任务 `hook-retention` 每日 04:00 清理（日志 `LOG_SAVE_DAYS` 默认 30 天；资源 `RESOURCE_SAVE_DAYS` 默认 30 天，并清理 `RESOURCE_DOWNLOAD_PATH` 内无引用孤儿文件，排除 `.db/.sqlite` 与路径越界），清理操作幂等；`REVERSE_TRIGGER_LIMIT`（默认 10）限制反转触发最近 1 小时同一订阅源的日志数。
+- 资源下载：`RESOURCE_DOWNLOAD_PATH`（默认 `./data/download`）、`RESOURCE_SAVE_DAYS`（默认 30）、`RESOURCE_MAX_FILE_SIZE`（默认 500 MiB，支持 `500 MiB` 等体积格式，`0` 禁用）；BitTorrent/下载 Hook 受同一 Hook SSRF 策略约束，本地 qBittorrent 或本地下载源需显式放行。
+- 自定义查询：`CACHE_EXPIRE`（默认 300 秒，内存有界 TTL 缓存，更新/删除立即失效）；`PUBLIC_BASE_URL`（优先）或 `BETTER_AUTH_URL`/`BASE_URL` 用于派生公开访问 URL；公开路由 `/api/custom-query/rss/:id?key=...` 无登录 envelope，key 恒定时间比较且不写日志。
 
 ## 4. 数据库配置
 
@@ -113,8 +115,12 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - UI 基座（S1.0，2026-12-21）：已接入 `caomei-ui@1.9.0` + `@lucide/vue`（Nuxt 模块、主题 token 桥接与暗色品牌 token）；全部页面已迁移至 caomei-ui，PrimeVue 已移除。
 - UI 基线与认证（S1.1，2026-12-21）：根 Provider（Toast/Confirm/Tooltip/Config）、响应式应用壳（桌面侧边栏 + 移动抽屉）、登录/注册页、三态主题（light/dark/system，SSR 首帧内联脚本防闪烁）、`zh-CN`/`en-US` i18n（`prefix_except_default`）、全局鉴权路由守卫与 `isAdmin` 派生；Playwright + axe E2E/a11y 基线（`pnpm run test:e2e` / `pnpm run test:a11y`）。全部页面已迁移至 caomei-ui 并接入 i18n。
 - 阶段 1 收口（S1.2–S1.4，2026-12-21）：/feeds、/categories、/articles、/ 工作台、/proxy-configs、/personal 已完成 caomei-ui 重做（含快速添加预览、OPML 导入导出、文章筛选/批量已读/详情最大化、代理 CRUD、密码修改）；PrimeVue 依赖/插件/图标/旧主题变量已全部移除，`pnpm run check` 校验残留与 i18n 词条一致性。
-- 阶段 2B（2026-12-22）：Hook 共享出站 HTTP/SSRF 守卫、通知推送包装、密钥掩码与日志脱敏/截断、进程内 Hook 队列与优先级、HookLog 生命周期与 `hook-retention` 清理任务、`FeedFetchService` 正常/反转 Hook 派发挂点已接入（notification / webhook 基础执行）。
-- 规划中：2C 轻量 Hook/AI Hook 与 Hook/日志 API、2D 下载/BitTorrent 与资源管理、2E 自定义查询转 RSS、2F 页面与浏览器验证、管理员功能迁移。
+- 阶段 2B（2026-12-22）：Hook 共享出站 HTTP/SSRF 守卫、通知推送包装、密钥掩码与日志脱敏/截断、进程内 Hook 队列与优先级、HookLog 生命周期与 `hook-retention` 清理任务、`FeedFetchService` 正常/反转 Hook 派发挂点已接入。
+- 阶段 2C（2026-12-22）：notification / webhook / regular / aiSummary 执行器、AI OpenAI 兼容客户端与 token 近似切分、Hook CRUD/options 与 HookLog 只读 API、配置掩码保留与反转触发限流。
+- 阶段 2D（2026-12-22）：download / bitTorrent Hook 执行器、qBittorrent 最小 WebAPI 客户端、流式下载与 MD5/MIME、ResourceService、`/api/resources` 只读/删除 API、受管 `autoRemove` 与资源/孤儿文件清理。
+- 阶段 2E（2026-12-22）：CustomQuery CRUD、有界候选集查询、RSS 2.0 / Atom / JSON Feed 序列化、公开 `key` 授权路由、内存有界 TTL 缓存与更新/删除失效。
+- 阶段 2F（2026-12-22）：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与移动端卡片、共享过滤条件编辑、侧栏入口与双语词条、E2E/axe 验证。
+- 规划中：阶段 3 管理员功能、旧库迁移 CLI、OIDC/账号补齐等。
 
 详情请参考：
 

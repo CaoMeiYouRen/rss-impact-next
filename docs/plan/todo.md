@@ -34,21 +34,33 @@
   - 验证边界：SSRF 与通知/Webhook 测试均为本地 mock/本地 HTTP/SOCKS5 代理测试，不访问真实外网；未覆盖 HTTPS-over-HTTP/SOCKS 代理真实 TLS 链路；`htmlToMarkdown` 采用无新增依赖的轻量实现，与旧版 Turndown 在复杂 HTML/嵌套标签上存在差异，列为 2C 前补强项（RG-W05，需用旧版夹具对照）；反转限流“计数后入队”非原子，2C 评估同 feed 去抖（RG-S04）；未连接真实 qBittorrent/OpenAI/邮件/通知渠道；PostgreSQL/MySQL 未连接真实实例（2B 不含 schema 变更）；进程内队列/清理按单实例幂等口径验证，未做多实例并发实测；未跑浏览器 E2E（无 UI 变更）。
   - 验收证据：独立 Review Gate Round 2 Pass，记录 `artifacts/review-gate/2026-12-22-phase2-2b-outbound-hooks.md`；验证：`pnpm test` 43 files / 369 tests passed（含新增 SSRF/请求/脱敏/密钥/队列/日志/清理/引擎/通知/抓取挂点测试）、`lint` 0 error（9 个既有 warning）、`typecheck`/`build`/`check`/`docs:build`/`lint:md`/`git diff --check` 通过（Node `v24.22.1`）；本地提交批次：`a59191d`（SSRF 守卫）、`d64b9bf`（出站请求层）、`c0ea42d`（文章格式化）、`97d455f`（密钥/日志脱敏）、`9013016`（HookLog/清理服务）、`2a0eef3`（Hook 队列）、`d8d12b0`（通知包装）、`195b054`（执行引擎）、`c0a4523`（抓取挂点/保留任务），文档与规划收口随本次 docs 提交更新（未 push）。
 
-- [ ] **2C 轻量 Hook、AI Hook 与反转触发** (Priority: High)
+- [x] **2C 轻量 Hook、AI Hook 与反转触发** (Priority: High)
   - 范围：notification / webhook / regular / aiSummary 执行器；Hook CRUD/options API 与 HookLog 只读 API；反转通知/Webhook；配置脱敏与掩码保留。
   - 验收标准：旧语义/配置校验/反转限流/密钥不泄漏/CRUD 用户隔离与关联越权测试、外部服务 mock；Review Gate Pass。
+  - 进度：已完成（2026-12-22）；RG-W05 前置以 jsdom DOM 解析重写 `htmlToMarkdown`；新增 `lib/hooks/{token,ai-prompts}.ts`、`server/services/executors/{regular,ai-summary}.executor.ts`、`hook-crud.service.ts` 与 `/api/hooks`、`/api/hook-logs` 路由；Hook 引擎接入 regular/aiSummary 与通知等待 AI 摘要，HookLog 增加摘要/详情查询；未新增依赖（token 为近似估算，AI 使用自建出站 HTTP）。
+  - 验证边界与残留（Review 非阻塞 warning）：本地 mock 测试不访问真实外网；AI 摘要默认重试退避累计超 1h 且可能受队列 10 分钟超时影响、分类分段部分成功仍写回部分标签、regular 批量保存位于单篇隔离外、HookLog 关联文章未二次按 userId 过滤，登记后续收敛。
+  - 验收证据：提交 `aa1e3cd`（RG-W05 DOM Markdown）、`1c8a630`（regular/AI 执行器）、`eeb1f30`（Hook/HookLog API）；独立 Review Gate Pass `artifacts/review-gate/2026-12-22-phase2-2c-hooks-ai-api.md`；`pnpm test` 全量与 `hooks-api.test.ts` 集成通过。
 
-- [ ] **2D 下载 / BitTorrent Hook 与资源服务** (Priority: High)
+- [x] **2D 下载 / BitTorrent Hook 与资源服务** (Priority: High)
   - 范围：download / bitTorrent 执行器、ResourceService 与资源 API、`RESOURCE_MAX_FILE_SIZE` 上限、受管 autoRemove 边界、资源/日志保留清理。
   - 验收标准：本地 mock 文件服务与 qBittorrent 测试、路径/文件引用保护/用户隔离；Review Gate Pass。
+  - 进度：已完成（2026-12-22）；新增 `lib/outbound/download.ts`（流式下载/MD5/大小上限）、`server/services/{resource.service,qbittorrent.client}.ts`、`executors/{download,bit-torrent,torrent-parser}.ts`、`/api/resources` 只读/删除 API；`hook-cleanup` 接入过期资源与孤儿文件清理；自实现最小 qBittorrent WebAPI 与种子/磁力解析，未新增依赖。
+  - 验证边界与残留（Review 非阻塞 warning）：本地 mock 文件服务/qBittorrent 不访问真实外网；同一 URL 并发下载存在 `.part` 竞态、autoRemove 后 Resource 状态未同步与 qBittorrent 实例绑定不足、add 200 `Fails.`/会话过期重登未处理、引用保护按 URL 包含非成功记录与跨用户 skip 复用 path、已存在文件分支未二次校验 `maxFileSize`、未知大小轮询耗尽仍为 unknown，登记后续修复。
+  - 验收证据：提交 `9db4c7a`；独立 Review Gate Pass `artifacts/review-gate/2026-12-22-phase2-2d-download-bittorrent-resources.md`；下载/BT/资源/清理定向测试与 `custom-query-api.test.ts` Resources 断言通过。
 
-- [ ] **2E 自定义查询服务、输出与 CRUD/公开接口** (Priority: High)
+- [x] **2E 自定义查询服务、输出与 CRUD/公开接口** (Priority: High)
   - 范围：CustomQuery CRUD（scope/format/AI 开关/关系归属/key 生成不可变/URL 派生/缓存失效）；查询解析（有界候选集/空 pubDate 安全）；RSS 2.0 / Atom / JSON Feed 输出与精确响应头；`GET /api/custom-query/rss/:id?key=` 兼容（恒定时间比较、无 envelope）。
   - 验收标准：三格式输出/旧契约/key 授权/缓存/跨用户隔离测试；Review Gate Pass。
+  - 进度：已完成（2026-12-22）；新增 `lib/custom-query/{data-item,serializers}.ts`、`server/services/{custom-query.service,custom-query-cache}.ts`、`/api/custom-queries` CRUD 与公开 `/api/custom-query/rss/:id` 路由；自实现三种格式序列化与有界候选集查询（无 feedsmith 新依赖），支持 `PUBLIC_BASE_URL` 派生、恒定时间 key 比较与内存 TTL/LRU 缓存。
+  - 验证边界与残留（Review 非阻塞 warning）：公开路由未绑定用户检查早于 key 比较导致错误文案可区分、XML 序列化未过滤 XML 1.0 非法控制字符，登记后续修复；缓存为单实例内存实现、重启失效。
+  - 验收证据：提交 `0a871ed`；独立 Review Gate Pass `artifacts/review-gate/2026-12-22-phase2-2e-custom-query.md`；`custom-query-api.test.ts` 与其他定向/全量测试通过。
 
-- [ ] **2F 页面、导航、i18n、E2E 与浏览器验证** (Priority: High)
+- [x] **2F 页面、导航、i18n、E2E 与浏览器验证** (Priority: High)
   - 范围：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与组件、共享 filter 编辑、侧栏入口、双语词条、E2E/a11y/暗色/移动端/截图证据；文档更新与阶段收口。
   - 验收标准：`test:e2e`/`test:a11y`/`check`/`lint-md`/`docs:build` 通过，外部触发流程 mock，独立 Review Gate Pass。
+  - 进度：已完成（2026-12-22）；新增 4 个页面、共享过滤条件编辑器、Hook/CustomQuery 表单抽屉、HookLog 详情抽屉、侧栏 4 个入口与 hooks/customQueries/resources/hookLogs 双语词条；新增 `stage2.spec.ts`、`stage2-visual.spec.ts` 并扩展 a11y 测试；证据见 `artifacts/ui-validation/2026-12-22-stage2-ui-validation.md` 与 `artifacts/ui-validation/2026-12-22-stage2/` 截图。
+  - 验证边界与残留（Review 非阻塞 warning）：4 页面错误态与空态未互斥、Hook 表单“留空保留密钥”提示与编辑态必填校验冲突、`/hook-logs` 尚缺 hook/feed 筛选、表单校验失败/未登录跳转/错误态 E2E 覆盖不足、日志 E2E 需等待终态而非仅存在，登记后续修复；本地 Playwright 1260 使用已有 1259 浏览器缓存兼容映射完成验证，CI 按标准安装。
+  - 验收证据：提交 `415e442`（Hook 页/共享组件/词条）、`5ae312e`（查询/资源/日志页）、`8ae4c4b`（E2E/视觉/a11y）；独立 Review Gate Pass `artifacts/review-gate/2026-12-22-phase2-2f-pages-e2e.md`；`pnpm test` 57 files / 426 tests passed；E2E stage2 12 passed、a11y-theme-i18n 18 passed、stage2-visual 3 passed；`lint` 0 error / 9 既有 warning，`typecheck`/`build`/`check`/`docs:build`/`lint:md`/`git diff --check` 通过。
 
 ## 新定位承接 · 阶段 1（2026-12-21 用户确认按方案推进）
 
