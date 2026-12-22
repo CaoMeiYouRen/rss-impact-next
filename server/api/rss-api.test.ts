@@ -148,6 +148,91 @@ let articleRssUrl: string
 let isolationRssUrl: string
 let xssRssUrl: string
 
+async function startRssServer(): Promise<void> {
+    // 本地 RSS 服务器（供手动刷新与创建后自动抓取；按 pathname 匹配以兼容 query 参数）
+    rssServer = createServer((req, res) => {
+        const pathname = new URL(req.url ?? '', 'http://127.0.0.1').pathname
+        if (pathname === '/feed.xml') {
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(basicRss)
+            return
+        }
+        if (pathname === '/feed-a.xml') {
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(articleRss)
+            return
+        }
+        if (pathname === '/feed-b.xml') {
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(isolationRss)
+            return
+        }
+        if (pathname === '/xss.xml') {
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(xssRss)
+            return
+        }
+        res.writeHead(404)
+        res.end()
+    })
+    await new Promise<void>((resolve) => {
+        rssServer.listen(0, '127.0.0.1', () => resolve())
+    })
+    const address = rssServer.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    rssUrl = `http://127.0.0.1:${port}/feed.xml`
+    articleRssUrl = `http://127.0.0.1:${port}/feed-a.xml`
+    xssRssUrl = `http://127.0.0.1:${port}/xss.xml`
+    isolationRssUrl = `http://127.0.0.1:${port}/feed-b.xml`
+}
+
+async function initDatabaseAndLoginUsers(): Promise<{ cookie: string, user2Cookie: string }> {
+    // 触发 TypeORM 初始化与迁移（认证表由迁移创建，需先于 better-auth 请求执行）
+    await $fetch('/api/health/database', {
+        headers: { authorization: 'Bearer e2e-health-check-secret' },
+    })
+
+    // 注册并登录用户 1
+    await $fetch('/api/auth/sign-up/email', {
+        method: 'POST',
+        body: { name: '测试用户', email: 'user1@example.com', password: 'password123' },
+    })
+    const login1 = await fetch(url('/api/auth/sign-in/email'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'user1@example.com', password: 'password123' }),
+    })
+    const cookie = login1.headers.get('set-cookie')?.split(';')[0] ?? ''
+
+    // 注册并登录用户 2（用户隔离测试）
+    await $fetch('/api/auth/sign-up/email', {
+        method: 'POST',
+        body: { name: '测试用户2', email: 'user2@example.com', password: 'password123' },
+    })
+    const login2 = await fetch(url('/api/auth/sign-in/email'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'user2@example.com', password: 'password123' }),
+    })
+    const user2Cookie = login2.headers.get('set-cookie')?.split(';')[0] ?? ''
+
+    return { cookie, user2Cookie }
+}
+
+async function cleanupRssServer(): Promise<void> {
+    await new Promise<void>((resolve) => {
+        rssServer?.close(() => resolve())
+    })
+    // 数据库文件被服务器进程持有（Windows 文件锁），删除失败可忽略
+    try {
+        if (existsSync(DB_PATH)) {
+            rmSync(DB_PATH)
+        }
+    } catch {
+        // ignore: 服务器进程仍持有句柄
+    }
+}
+
 describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
     await setup({
         server: true,
@@ -179,84 +264,14 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
         })
 
     beforeAll(async () => {
-        // 本地 RSS 服务器（供手动刷新与创建后自动抓取；按 pathname 匹配以兼容 query 参数）
-        rssServer = createServer((req, res) => {
-            const pathname = new URL(req.url ?? '', 'http://127.0.0.1').pathname
-            if (pathname === '/feed.xml') {
-                res.writeHead(200, { 'content-type': 'application/rss+xml' })
-                res.end(basicRss)
-                return
-            }
-            if (pathname === '/feed-a.xml') {
-                res.writeHead(200, { 'content-type': 'application/rss+xml' })
-                res.end(articleRss)
-                return
-            }
-            if (pathname === '/feed-b.xml') {
-                res.writeHead(200, { 'content-type': 'application/rss+xml' })
-                res.end(isolationRss)
-                return
-            }
-            if (pathname === '/xss.xml') {
-                res.writeHead(200, { 'content-type': 'application/rss+xml' })
-                res.end(xssRss)
-                return
-            }
-            res.writeHead(404)
-            res.end()
-        })
-        await new Promise<void>((resolve) => {
-            rssServer.listen(0, '127.0.0.1', () => resolve())
-        })
-        const address = rssServer.address()
-        const port = typeof address === 'object' && address ? address.port : 0
-        rssUrl = `http://127.0.0.1:${port}/feed.xml`
-        articleRssUrl = `http://127.0.0.1:${port}/feed-a.xml`
-        xssRssUrl = `http://127.0.0.1:${port}/xss.xml`
-        isolationRssUrl = `http://127.0.0.1:${port}/feed-b.xml`
-
-        // 触发 TypeORM 初始化与迁移（认证表由迁移创建，需先于 better-auth 请求执行）
-        await $fetch('/api/health/database', {
-            headers: { authorization: 'Bearer e2e-health-check-secret' },
-        })
-
-        // 注册并登录用户 1
-        await $fetch('/api/auth/sign-up/email', {
-            method: 'POST',
-            body: { name: '测试用户', email: 'user1@example.com', password: 'password123' },
-        })
-        const login1 = await fetch(url('/api/auth/sign-in/email'), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ email: 'user1@example.com', password: 'password123' }),
-        })
-        cookie = login1.headers.get('set-cookie')?.split(';')[0] ?? ''
-
-        // 注册并登录用户 2（用户隔离测试）
-        await $fetch('/api/auth/sign-up/email', {
-            method: 'POST',
-            body: { name: '测试用户2', email: 'user2@example.com', password: 'password123' },
-        })
-        const login2 = await fetch(url('/api/auth/sign-in/email'), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ email: 'user2@example.com', password: 'password123' }),
-        })
-        user2Cookie = login2.headers.get('set-cookie')?.split(';')[0] ?? ''
+        await startRssServer()
+        const loginCookies = await initDatabaseAndLoginUsers()
+        cookie = loginCookies.cookie
+        user2Cookie = loginCookies.user2Cookie
     })
 
     afterAll(async () => {
-        await new Promise<void>((resolve) => {
-            rssServer?.close(() => resolve())
-        })
-        // 数据库文件被服务器进程持有（Windows 文件锁），删除失败可忽略
-        try {
-            if (existsSync(DB_PATH)) {
-                rmSync(DB_PATH)
-            }
-        } catch {
-            // ignore: 服务器进程仍持有句柄
-        }
+        await cleanupRssServer()
     })
 
     // ---------- 认证 ----------

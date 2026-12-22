@@ -48,6 +48,16 @@ export default defineNuxtConfig({
 
     typescript: {
         typeCheck: false,
+        serverTsConfig: {
+            compilerOptions: {
+                experimentalDecorators: true,
+                emitDecoratorMetadata: true,
+                strictPropertyInitialization: false,
+                useDefineForClassFields: false,
+                skipLibCheck: true,
+                esModuleInterop: true,
+            },
+        },
         tsConfig: {
             compilerOptions: {
                 experimentalDecorators: true,
@@ -77,18 +87,6 @@ export default defineNuxtConfig({
                         experimentalDecorators: true,
                         useDefineForClassFields: false,
                     },
-                },
-            },
-        },
-        typescript: {
-            tsConfig: {
-                compilerOptions: {
-                    experimentalDecorators: true,
-                    emitDecoratorMetadata: true,
-                    strictPropertyInitialization: false,
-                    useDefineForClassFields: false,
-                    skipLibCheck: true,
-                    esModuleInterop: true,
                 },
             },
         },

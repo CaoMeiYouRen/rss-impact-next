@@ -162,7 +162,7 @@ export class QBittorrentClient {
             query: { rid: 0 },
             responseType: 'auto',
         })
-        return parseJsonObject(data) as { server_state?: { free_space_on_disk?: number } }
+        return parseJsonObject(data)
     }
 
     async listTorrents(options: { sort?: string, reverse?: boolean } = {}): Promise<QbTorrentInfo[]> {
