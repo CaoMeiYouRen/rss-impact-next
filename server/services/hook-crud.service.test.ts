@@ -91,7 +91,7 @@ describe('HookCrudService', () => {
             },
             name: 'Webhook 更新',
             feedIds: [feed1.id],
-        } as never)
+        })
         expect(updated.name).toBe('Webhook 更新')
         expect((updated.config as { headers: { Authorization: string } }).headers.Authorization).toBe(HOOK_SECRET_MASK)
         const savedHook = await ds.getRepository(Hook).findOneByOrFail({ id })
@@ -100,7 +100,7 @@ describe('HookCrudService', () => {
 
         // 跨用户不可见/不可改/不可删
         expect(await service.getForUser('user-2', id)).toBeNull()
-        await expect(service.update('user-2', id, { name: 'hijack' } as never)).rejects.toMatchObject({ statusCode: 404 })
+        await expect(service.update('user-2', id, { name: 'hijack' })).rejects.toMatchObject({ statusCode: 404 })
         await expect(service.delete('user-2', id)).rejects.toMatchObject({ statusCode: 404 })
 
         // 日志 hookId 置空，连接表清理
@@ -133,8 +133,8 @@ describe('HookCrudService', () => {
 
         const created = await service.create('user-1', base as never)
         const id = created.id as string
-        await expect(service.update('user-1', id, { feedIds: [feed2.id] } as never)).rejects.toMatchObject({ statusCode: 400 })
-        await expect(service.update('user-1', id, { proxyConfigId: proxy2.id } as never)).rejects.toMatchObject({ statusCode: 400 })
+        await expect(service.update('user-1', id, { feedIds: [feed2.id] })).rejects.toMatchObject({ statusCode: 400 })
+        await expect(service.update('user-1', id, { proxyConfigId: proxy2.id })).rejects.toMatchObject({ statusCode: 400 })
     })
 
     it('通知配置掩码与更新保留、类型切换配置校验、options 枚举', async () => {
@@ -163,7 +163,7 @@ describe('HookCrudService', () => {
                 option: {},
                 maxLength: 4096,
             },
-        } as never)
+        })
         expect((updated.config as { config: Record<string, string> }).config.WPUSH_APIKEY).toBe(HOOK_SECRET_MASK)
         const saved = await ds.getRepository(Hook).findOneByOrFail({ id })
         expect((saved.config.config as Record<string, string>).WPUSH_APIKEY).toBe('old-key')

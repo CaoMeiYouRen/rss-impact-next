@@ -228,7 +228,7 @@ async function lookupWithTimeout(host: string): Promise<{ address: string, famil
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
         return await Promise.race([
-            lookup(host, { all: true, verbatim: true }),
+            lookup(host, { all: true, order: 'verbatim' }),
             new Promise<never>((_, reject) => {
                 timer = setTimeout(() => reject(new Error('无法解析目标主机')), 5000)
             }),

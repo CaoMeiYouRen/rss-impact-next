@@ -418,7 +418,7 @@ function parseProxyUrl(rawUrl: string): URL {
 function lookupWithTimeout(hostname: string, timeoutMs = 5000): Promise<LookupAddress[]> {
     let timer: ReturnType<typeof setTimeout> | undefined
     return Promise.race([
-        dnsLookupPromise(hostname, { all: true, verbatim: true }),
+        dnsLookupPromise(hostname, { all: true, order: 'verbatim' }),
         new Promise<never>((_, reject) => {
             timer = setTimeout(() => reject(new SsrfBlockedError(`域名解析超时：${hostname}`, hostname)), timeoutMs)
         }),
@@ -788,7 +788,7 @@ export function createSafeLookup(options: SsrfGuardOptions = {}): SafeLookupFunc
         const lookupParams: LookupOptions = {
             ...(typeof lookupOptions === 'object' ? lookupOptions : {}),
             all: true,
-            verbatim: true,
+            order: 'verbatim',
         }
         dnsLookup(hostname, lookupParams, (error, addresses) => {
             if (error) {
