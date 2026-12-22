@@ -9,7 +9,7 @@
  * - regular / aiSummary / download / bitTorrent 执行器在 2C/2D 接入，本切片仅记录调试日志
  */
 import dayjs from 'dayjs'
-import type { DataSource } from 'typeorm'
+import { In, type DataSource } from 'typeorm'
 import {
     getHookPriority,
     hookQueues,
@@ -17,14 +17,19 @@ import {
 } from './hook-queue'
 import { HookLogService } from './hook-log.service'
 import { runPushAllInOne } from './hook-notification'
+import { executeRegularHook } from './executors/regular.executor'
+import { executeAiSummaryHook } from './executors/ai-summary.executor'
+import { retryBackoff } from '@/lib/rss/retry'
 import { getDataSource } from '@/server/database'
 import { Feed } from '@/server/entities/feed.entity'
 import { Hook } from '@/server/entities/hook.entity'
 import { HookLog } from '@/server/entities/hook-log.entity'
-import type { Article } from '@/server/entities/article.entity'
+import { Article } from '@/server/entities/article.entity'
 import { filterArticles } from '@/lib/hooks/filter'
 import type {
+    AISummaryHookConfig,
     NotificationHookConfig,
+    RegularHookConfig,
     WebhookHookConfig,
 } from '@/lib/hooks/types'
 import {
@@ -41,6 +46,12 @@ export interface HookEngineOptions {
     queues?: HookQueues
     logService?: HookLogService
     pushRunner?: typeof runPushAllInOne
+    /** 通知 Hook 等待 AI 总结完成的重试参数（默认 10 次 / 10s / 1h） */
+    aiSummaryWaitOptions?: {
+        maxRetries?: number
+        initialInterval?: number
+        maxInterval?: number
+    }
 }
 
 const DEFAULT_NOTIFICATION_MAX_LENGTH = 4096
@@ -171,12 +182,14 @@ export class HookEngineService {
     private readonly queues: HookQueues
     private readonly logService: HookLogService
     private readonly pushRunner: typeof runPushAllInOne
+    private readonly aiSummaryWaitOptions: NonNullable<HookEngineOptions['aiSummaryWaitOptions']>
 
     constructor(options: HookEngineOptions = {}) {
         this.dataSource = options.dataSource
         this.queues = options.queues ?? hookQueues
         this.logService = options.logService ?? new HookLogService(options.dataSource)
         this.pushRunner = options.pushRunner ?? runPushAllInOne
+        this.aiSummaryWaitOptions = options.aiSummaryWaitOptions ?? {}
     }
 
     private async getSource(): Promise<DataSource> {
@@ -294,7 +307,11 @@ export class HookEngineService {
                     return
                 }
                 case 'regular':
+                    await this.executeRegularHook(hook, articles)
+                    return
                 case 'aiSummary':
+                    await this.executeAiSummaryHook(hook, articles)
+                    return
                 case 'download':
                 case 'bitTorrent':
                     logger.debug(`Hook 类型 ${hook.type}（${sanitizeLogText(hook.id, 120)}）将在后续切片启用`)
@@ -304,6 +321,66 @@ export class HookEngineService {
             }
         } catch (error) {
             logger.error(`Hook 执行异常（${sanitizeLogText(hook.type, 32)}:${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 400)}`)
+        }
+    }
+
+    private async executeRegularHook(hook: Hook, articles: Article[]): Promise<void> {
+        try {
+            const dataSource = await this.getSource()
+            const result = await executeRegularHook({
+                config: hook.config as unknown as RegularHookConfig,
+                articles,
+                articleRepository: dataSource.getRepository(Article),
+            })
+            logger.debug(`regular Hook 执行完成（${sanitizeLogText(hook.id, 120)}）：更新 ${result.updated} 篇，跳过 ${result.skipped} 篇`)
+        } catch (error) {
+            logger.error(`regular Hook 执行失败（${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+        }
+    }
+
+    private async executeAiSummaryHook(hook: Hook, articles: Article[]): Promise<void> {
+        try {
+            const dataSource = await this.getSource()
+            const proxyUrl = this.getOwnedProxyUrl(hook)
+            const result = await executeAiSummaryHook({
+                config: hook.config as unknown as AISummaryHookConfig,
+                articles,
+                proxyUrl,
+                articleRepository: dataSource.getRepository(Article),
+                schedule: (task, article) => this.queues.addAi(task, {
+                    label: `ai:${hook.id}:${article.id}`,
+                }),
+            })
+            logger.debug(`aiSummary Hook 执行完成（${sanitizeLogText(hook.id, 120)}）：处理 ${result.processed} 篇，更新 ${result.updated} 篇`)
+        } catch (error) {
+            logger.error(`aiSummary Hook 执行失败（${sanitizeLogText(hook.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+        }
+    }
+
+    private async waitForAiSummaries(ids: string[]): Promise<Article[]> {
+        if (!ids.length) {
+            return []
+        }
+        const dataSource = await this.getSource()
+        const repository = dataSource.getRepository(Article)
+        const maxRetries = this.aiSummaryWaitOptions.maxRetries ?? 10
+        const initialInterval = this.aiSummaryWaitOptions.initialInterval ?? 10 * 1000
+        const maxInterval = this.aiSummaryWaitOptions.maxInterval ?? 60 * 60 * 1000
+        try {
+            return await retryBackoff(async () => {
+                const list = await repository.find({ where: { id: In(ids) } })
+                if (list.length < ids.length || list.some((article) => !article.aiSummary)) {
+                    throw new Error('AI 总结未全部完成')
+                }
+                return list
+            }, { maxRetries, initialInterval, maxInterval })
+        } catch (error) {
+            logger.error(`等待 AI 总结超时，继续使用现有内容（${ids.length} 篇）: ${sanitizeLogText(error, 300)}`)
+            try {
+                return await repository.find({ where: { id: In(ids) } })
+            } catch {
+                return []
+            }
         }
     }
 
@@ -389,6 +466,18 @@ export class HookEngineService {
             maxLength = DEFAULT_NOTIFICATION_MAX_LENGTH,
         } = config
         const effectiveMaxLength = maxLength > 0 ? maxLength : DEFAULT_NOTIFICATION_MAX_LENGTH
+        if (articles.length && (useAiSummary || appendAiSummary)) {
+            const refreshed = await this.waitForAiSummaries(articles.map((article) => article.id))
+            const refreshedById = new Map(refreshed.map((article) => [article.id, article]))
+            for (const article of articles) {
+                const fresh = refreshedById.get(article.id)
+                if (fresh) {
+                    article.aiSummary = fresh.aiSummary
+                    article.categories = fresh.categories
+                    article.summary = fresh.summary
+                }
+            }
+        }
         const formatOption = { isMarkdown, isSnippet, onlySummary, useAiSummary, appendAiSummary }
         const defaultTitle = `检测到【 ${feed.title} 】有更新`
         const notifications: { title: string, desp: string, articles: Article[] }[] = []

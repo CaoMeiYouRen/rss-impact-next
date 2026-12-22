@@ -65,6 +65,11 @@ async function startServer(): Promise<{ server: Server, baseUrl: string }> {
                 res.end(JSON.stringify({ error: 'bad', token: 'upstream-secret' }))
                 return
             }
+            if (parsed.pathname === '/v1/chat/completions') {
+                res.writeHead(200, { 'content-type': 'application/json' })
+                res.end(JSON.stringify({ choices: [{ message: { content: 'AI 摘要结果' } }] }))
+                return
+            }
             if (parsed.pathname === '/forward') {
                 if (parsed.searchParams.get('fail') === '1') {
                     res.writeHead(503, 'Service Unavailable', { 'content-type': 'application/json' })
@@ -527,6 +532,79 @@ describe('HookEngineService', () => {
         expect(requests).toHaveLength(0)
         expect(await ds.getRepository(HookLog).count()).toBe(0)
         expect(regularHook.id).toBeTruthy()
+    })
+
+    it('regular 执行器：替换文章正文与摘要，不写 HookLog', async () => {
+        const feed = await createFeed()
+        const hook = await createHook(feed, {
+            type: 'regular',
+            config: { contentRegular: '正文', contentReplace: '已替换' },
+        })
+        const article = await createArticle(feed, { content: '<p>正文内容</p>', contentSnippet: '正文摘要' })
+        await engine.triggerHooks(feed, [article])
+        await queues.waitForIdle()
+        const saved = await ds.getRepository(Article).findOneByOrFail({ id: article.id })
+        expect(saved.content).toBe('<p>已替换内容</p>')
+        expect(saved.contentSnippet).toBe('已替换摘要')
+        expect(await ds.getRepository(HookLog).count({ where: { hookId: hook.id } })).toBe(0)
+    })
+
+    it('aiSummary 执行器：调用 OpenAI 兼容端点并写回 aiSummary，不写 HookLog', async () => {
+        const feed = await createFeed()
+        const hook = await createHook(feed, {
+            type: 'aiSummary',
+            config: {
+                type: 'openAI',
+                action: 'summary',
+                apiKey: 'sk-engine-secret',
+                endpoint: `${baseUrl}/v1`,
+                minContentLength: 0,
+                maxContextLength: 2048,
+                maxTokens: 256,
+                responseFormat: 'text',
+            },
+        })
+        const article = await createArticle(feed)
+        await engine.triggerHooks(feed, [article])
+        await queues.waitForIdle()
+        const saved = await ds.getRepository(Article).findOneByOrFail({ id: article.id })
+        expect(saved.aiSummary).toBe('AI 摘要结果')
+        const aiRequest = requests.find((item) => item.url === '/v1/chat/completions')
+        expect(aiRequest).toBeDefined()
+        expect(aiRequest!.headers.authorization).toBe('Bearer sk-engine-secret')
+        expect(await ds.getRepository(HookLog).count({ where: { hookId: hook.id } })).toBe(0)
+    })
+
+    it('通知 Hook 等待 AI 总结超时后继续推送（maxRetries=0）', async () => {
+        const feed = await createFeed()
+        await createHook(feed, {
+            type: 'notification',
+            config: {
+                type: 'Telegram',
+                config: { BOT_TOKEN: 'token' },
+                option: {},
+                isRemotePush: true,
+                remotePushUrl: `${baseUrl}/remote`,
+                useAiSummary: true,
+                maxRetries: 0,
+            },
+        })
+        const article = await createArticle(feed)
+        const slowEngine = new HookEngineService({
+            dataSource: ds,
+            queues,
+            aiSummaryWaitOptions: { maxRetries: 0, initialInterval: 1, maxInterval: 1 },
+        })
+        await slowEngine.triggerHooks(feed, [article])
+        await queues.waitForIdle()
+        const forward = requests.find((item) => item.url === '/forward')
+        expect(forward).toBeDefined()
+        const body = forward!.body as { desp: string }
+        expect(body.desp).toContain('文章标题')
+        expect(body.desp).toContain('正文')
+        const logs = await ds.getRepository(HookLog).find({ where: { feedId: feed.id } })
+        expect(logs).toHaveLength(1)
+        expect(logs[0]!.status).toBe('success')
     })
 
     it('序列化工具：文章与 Feed 摘要不包含内部字段', async () => {
