@@ -7,7 +7,7 @@
   <a href="https://github.com/CaoMeiYouRen/rss-impact-next/actions?query=workflow%3ARelease" target="_blank">
     <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/CaoMeiYouRen/rss-impact-next/release.yml?branch=master">
   </a>
-  <img src="https://img.shields.io/badge/node-%3E%3D20-blue.svg" />
+  <img src="https://img.shields.io/badge/node-%5E22.23.4%20%7C%7C%20%5E24.22.1%20%7C%7C%20%3E%3D26.12.1-blue.svg" />
   <a href="https://github.com/CaoMeiYouRen/rss-impact-next#readme" target="_blank">
     <img alt="Documentation" src="https://img.shields.io/badge/documentation-yes-brightgreen.svg" />
   </a>
@@ -81,7 +81,7 @@ https://rss-demo.cmyr.dev
 ## 📦 依赖要求
 
 
-- node >=22.13
+- node `^22.23.4 || ^24.22.1 || >=26.12.1`（与 `package.json` 的 `engines.node` 一致；CI 使用 Node 24，Docker 基座 `node:24.22.2-alpine3.23`）
 
 ## 🚀 安装
 

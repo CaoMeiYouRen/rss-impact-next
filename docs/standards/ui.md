@@ -5,7 +5,7 @@
 ## 1. 技术栈与版本
 
 - **新页面唯一组件库**：`caomei-ui`（当前精确锁定 `1.9.0`），通过 `caomei-ui/nuxt` 模块自动导入 `Caomei*` 组件与 composable。
-- **运行环境**：Node.js `>=22.13`（`@axe-core/playwright@4.14.1` 与 `@intlify/bundle-utils` 的 engines 要求；当前 CI/Docker 使用 Node 24；当前锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前须先升级原生依赖）。
+- **运行环境**：Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`（与 `package.json` 的 `engines.node` 一致，对齐 `push-all-in-one@4.8.0`；当前 CI 使用 Node 24，Docker 基座 `node:24.22.2-alpine3.23`；锁定的 `better-sqlite3@12.11.1` 已声明支持 Node 26）。
 - **图标**：`@lucide/vue` 为直接依赖；使用 `CaomeiButton` 的 `#icon` 插槽或 `CaomeiIcon`，纯图标按钮必须提供 `label`/`aria-label`，不引入 `primeicons`。
 - **样式**：SCSS/BEM 或项目 CSS + `--caomei-*` 语义 token；不引入 Tailwind / UnoCSS；不写 `@layer` 覆盖 caomei-ui 同名声明；主题覆盖优先写在 `html:root` / `html:root.dark` 或与预设同元素。
 - **上游参考**：上游 `caomei-ui` 仓库的 `CHANGELOG.md`、`docs/release-notes/1.9.0-upgrade.md`、`docs/guide/primevue-migration.md`、`docs/components/**`、`docs/design/theming.md`；升级前必须阅读目标版本 `BREAKING CHANGES` 与升级指南。

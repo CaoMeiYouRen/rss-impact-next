@@ -8,7 +8,7 @@
 
 ### 2.1 依赖要求
 
-- Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`（对齐 `push-all-in-one@4.8.0` 的 engines 要求，同时满足 `@axe-core/playwright@4.14.1` 等最低要求；当前 CI 使用 Node 24 最新版，Docker 基座使用 Node 24.22.2，本地验证使用 Node 24.22.1；锁定的 `better-sqlite3@12.6.2` 未验证 Node 26，升级 Node 26 前需先升级原生依赖）
+- Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`（与 `package.json` 的 `engines.node` 一致，对齐 `push-all-in-one@4.8.0` 的 engines 要求；当前 CI 使用 Node 24，Docker 基座使用 Node 24.22.2，本地验证使用 Node 24.22.1；锁定的 `better-sqlite3@12.11.1` 已声明支持 Node 26）
 - 包管理器：`pnpm@11.28.5`（`packageManager` 固定，CI 与 Docker 使用同一版本）
 
 ### 2.2 安装与启动
