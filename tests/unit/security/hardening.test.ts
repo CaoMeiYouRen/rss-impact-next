@@ -99,4 +99,39 @@ describe('容器与 CI 安全加固静态检查', () => {
         const pkg = JSON.parse(read('package.json')) as { packageManager?: string }
         expect(pkg.packageManager).toBe('pnpm@11.28.5')
     })
+
+    it('README、规范与运行时文档的 Node 要求与 engines.node 一致，CI/Docker 固定 Node 24', () => {
+        const pkg = JSON.parse(read('package.json')) as { engines?: { node?: string } }
+        const enginesNode = pkg.engines?.node
+        expect(enginesNode).toBeTruthy()
+        if (!enginesNode) {
+            throw new Error('package.json 缺少 engines.node')
+        }
+
+        const readme = read('README.md')
+        expect(readme).toContain(`node \`${enginesNode}\``)
+        expect(readme).toContain(`https://img.shields.io/badge/node-${encodeURIComponent(enginesNode)}-blue.svg`)
+        expect(readme).not.toContain('node-%3E%3D20')
+
+        const usage = read('docs/usage.md')
+        expect(usage).toContain(`Node.js \`${enginesNode}\``)
+        expect(usage).not.toContain('better-sqlite3@12.6.2')
+
+        const standardsIndex = read('docs/standards/index.md')
+        expect(standardsIndex).toContain(`Node.js \`${enginesNode}\``)
+        const uiStandards = read('docs/standards/ui.md')
+        expect(uiStandards).toContain(`Node.js \`${enginesNode}\``)
+        expect(uiStandards).not.toContain('better-sqlite3@12.6.2')
+
+        for (const workflowPath of ['.github/workflows/test.yml', '.github/workflows/release.yml', '.github/workflows/docker.yml']) {
+            const workflow = read(workflowPath)
+            const nodeVersions = workflow.split(/\r?\n/u).filter((line) => line.trim().startsWith('node-version:'))
+            expect(nodeVersions.length, workflowPath).toBeGreaterThan(0)
+            for (const line of nodeVersions) {
+                expect(line.trim(), workflowPath).toBe('node-version: "24"')
+            }
+        }
+        const dockerfile = read('Dockerfile')
+        expect(dockerfile).toContain('FROM node:24.22.2-alpine3.23')
+    })
 })
