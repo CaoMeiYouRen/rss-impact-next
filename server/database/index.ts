@@ -104,7 +104,7 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 username: process.env.DB_USER ?? 'postgres',
                 password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME ?? 'rss_impact',
-                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
             } as DataSourceOptions
             return cachedConfig
         case 'mysql':
@@ -116,7 +116,7 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 username: process.env.DB_USER ?? 'root',
                 password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME ?? 'rss_impact',
-                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
             } as DataSourceOptions
             return cachedConfig
         default:

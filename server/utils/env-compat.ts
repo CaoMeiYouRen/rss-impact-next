@@ -5,7 +5,8 @@
  * - SESSION_SECRET → BETTER_AUTH_SECRET
  * - BASE_URL → BETTER_AUTH_URL
  * - ENABLE_REGISTER → DISABLE_REGISTRATION（语义反转：ENABLE_REGISTER=true → DISABLE_REGISTRATION=false）
- * - AUTH0_ISSUER_BASE_URL / AUTH0_BASE_URL / AUTH0_CLIENT_ID / AUTH0_SECRET → OIDC_*（providerId 默认 auth0，与迁移账号匹配）
+ * - AUTH0_ISSUER_BASE_URL / AUTH0_CLIENT_ID / AUTH0_SECRET → OIDC_*（旧 AUTH0_BASE_URL 是应用地址，不映射为 issuer；
+ *   仅在实际映射旧 Auth0 凭据且新 OIDC 配置不完整时默认 providerId=auth0 以匹配迁移账号）
  *
  * 不记录、不打印任何取值；旧 ADMIN_EMAIL/ADMIN_PASSWORD、accessToken 不映射（见 docs/usage.md 迁移说明）。
  */
@@ -36,7 +37,7 @@ export function resolveLegacyEnvAliases(env: NodeJS.ProcessEnv = process.env): R
         aliases.DISABLE_REGISTRATION = enableRegister === 'true' ? 'false' : 'true'
     }
 
-    const auth0Issuer = nonEmpty(env.AUTH0_ISSUER_BASE_URL) ?? nonEmpty(env.AUTH0_BASE_URL)
+    const auth0Issuer = nonEmpty(env.AUTH0_ISSUER_BASE_URL)
     const auth0ClientId = nonEmpty(env.AUTH0_CLIENT_ID)
     const auth0Secret = nonEmpty(env.AUTH0_SECRET)
     if (auth0Issuer || auth0ClientId || auth0Secret) {
@@ -45,8 +46,11 @@ export function resolveLegacyEnvAliases(env: NodeJS.ProcessEnv = process.env): R
         }
         setIfMissing('OIDC_CLIENT_ID', auth0ClientId)
         setIfMissing('OIDC_CLIENT_SECRET', auth0Secret)
-        setIfMissing('OIDC_PROVIDER_ID', 'auth0')
-        setIfMissing('OIDC_DISPLAY_NAME', 'Auth0')
+        const hasExplicitNewIssuer = Boolean(nonEmpty(env.OIDC_ISSUER) ?? nonEmpty(env.OIDC_DISCOVERY_URL))
+        if (!hasExplicitNewIssuer) {
+            setIfMissing('OIDC_PROVIDER_ID', 'auth0')
+            setIfMissing('OIDC_DISPLAY_NAME', 'Auth0')
+        }
     }
     return aliases
 }

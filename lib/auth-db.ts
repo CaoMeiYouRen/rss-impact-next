@@ -30,7 +30,7 @@ export function createAuthDb(): Kysely<never> {
                         user: process.env.DB_USER ?? 'postgres',
                         password: process.env.DB_PASSWORD,
                         database: process.env.DB_NAME ?? 'rss_impact',
-                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
                     }),
                 }),
             })
@@ -44,7 +44,7 @@ export function createAuthDb(): Kysely<never> {
                         user: process.env.DB_USER ?? 'root',
                         password: process.env.DB_PASSWORD,
                         database: process.env.DB_NAME ?? 'rss_impact',
-                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
                     })),
                 }),
             })

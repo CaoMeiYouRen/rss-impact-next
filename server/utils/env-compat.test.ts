@@ -54,14 +54,36 @@ describe('旧版环境变量兼容映射', () => {
             OIDC_DISPLAY_NAME: 'Auth0',
         })
         expect(resolveLegacyEnvAliases({
-            AUTH0_BASE_URL: 'https://tenant2.auth0.com',
+            AUTH0_ISSUER_BASE_URL: 'https://tenant2.auth0.com',
             OIDC_ISSUER: 'https://explicit.example.com',
-            OIDC_PROVIDER_ID: 'oidc',
-        }).OIDC_PROVIDER_ID).toBeUndefined()
+            OIDC_CLIENT_ID: 'new-id',
+            OIDC_CLIENT_SECRET: 'new-secret',
+        })).toEqual({})
+        // 旧 AUTH0_BASE_URL 是应用基础地址，不能当作 OIDC issuer
         expect(resolveLegacyEnvAliases({
-            AUTH0_BASE_URL: 'https://tenant2.auth0.com',
-            OIDC_ISSUER: 'https://explicit.example.com',
-        }).OIDC_ISSUER).toBeUndefined()
+            AUTH0_BASE_URL: 'https://app.example.com',
+            AUTH0_CLIENT_ID: 'old-id',
+            AUTH0_SECRET: 'old-secret',
+        })).toEqual({
+            OIDC_CLIENT_ID: 'old-id',
+            OIDC_CLIENT_SECRET: 'old-secret',
+            OIDC_PROVIDER_ID: 'auth0',
+            OIDC_DISPLAY_NAME: 'Auth0',
+        })
+        expect(resolveLegacyEnvAliases({
+            AUTH0_BASE_URL: 'https://app.example.com',
+            AUTH0_CLIENT_ID: 'old-id',
+            AUTH0_SECRET: 'old-secret',
+            OIDC_ISSUER: 'https://new-idp.example.com',
+            OIDC_CLIENT_ID: 'new-id',
+            OIDC_CLIENT_SECRET: 'new-secret',
+        })).toEqual({})
+        expect(resolveLegacyEnvAliases({
+            AUTH0_BASE_URL: 'https://app.example.com',
+            AUTH0_CLIENT_ID: 'old-id',
+            AUTH0_SECRET: 'old-secret',
+            OIDC_ISSUER: 'https://new-idp.example.com',
+        }).OIDC_PROVIDER_ID).toBeUndefined()
     })
 
     it('无旧变量时不产生映射，且结果不包含任何取值日志', () => {
