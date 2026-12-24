@@ -207,7 +207,9 @@ describe('AddHookCustomQuerySchema 迁移', () => {
         const downRunner = createMockQueryRunner('mysql')
         await migration.down(downRunner.queryRunner)
         expect(downRunner.queries).toHaveLength(9)
-        expect(downRunner.queries.every((item) => item.startsWith('DROP TABLE IF EXISTS'))).toBe(true)
+        expect(downRunner.queries.every((item) => item.startsWith('DROP TABLE IF EXISTS `'))).toBe(true)
+        expect(downRunner.queries.join('\n')).not.toContain('"')
+        expect(downRunner.queries).toContain('DROP TABLE IF EXISTS `hook`')
     })
 
     it('InitialSchema MySQL 分支使用反引号、前缀索引且不执行临时表重建', async () => {

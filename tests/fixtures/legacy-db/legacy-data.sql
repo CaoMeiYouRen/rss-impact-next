@@ -8,7 +8,8 @@ INSERT INTO "user" ("id", "createdAt", "updatedAt", "username", "password", "ema
 INSERT INTO "category" ("id", "createdAt", "updatedAt", "userId", "name", "description") VALUES
   (10, '2024-02-01 08:00:00', '2024-02-01 08:00:00', 2, 'Tech', '技术'),
   (11, '2024-02-02 08:00:00', '2024-02-02 08:00:00', 2, 'Life', NULL),
-  (12, '2024-02-03 08:00:00', '2024-02-03 08:00:00', 1, 'AdminCat', NULL);
+  (12, '2024-02-03 08:00:00', '2024-02-03 08:00:00', 1, 'AdminCat', NULL),
+  (13, '2024-02-04 08:00:00', '2024-02-04 08:00:00', 3, 'DemoCat', '属于被跳过的 demo 用户');
 
 INSERT INTO "proxy_config" ("id", "createdAt", "updatedAt", "userId", "name", "url") VALUES
   (20, '2024-02-01 08:00:00', '2024-02-01 08:00:00', 2, 'Local Proxy', 'http://127.0.0.1:7890'),

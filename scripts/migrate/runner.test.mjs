@@ -7,7 +7,7 @@ import Database from 'better-sqlite3'
 import { verifyPassword } from 'better-auth/crypto'
 import { DataSource } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { migrateLegacy } from './runner.mjs'
+import { migrateLegacy, redactErrorMessage } from './runner.mjs'
 import { bundledMigrations } from '@/server/database/migrations'
 
 const FIXTURE_DIR = path.resolve('tests/fixtures/legacy-db')
@@ -84,6 +84,7 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
         expect(sha256(targetFile)).toBe(targetHash)
         expect(report.tables.user).toEqual({ read: 4, inserted: 3, skippedExisting: 0, skippedInvalid: 1 })
         expect(report.tables.proxy_config).toEqual({ read: 2, inserted: 1, skippedExisting: 0, skippedInvalid: 1 })
+        expect(report.tables.category).toEqual({ read: 4, inserted: 3, skippedExisting: 0, skippedInvalid: 1 })
         expect(report.tables.feed.inserted).toBe(3)
         expect(report.tables.article.inserted).toBe(3)
         expect(report.tables.hook).toEqual({ read: 4, inserted: 3, skippedExisting: 0, skippedInvalid: 1 })
@@ -95,8 +96,12 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
         expect(report.tables.hook_log.inserted).toBe(3)
         expect(report.tables.hook_log_articles.inserted).toBe(2)
         expect(report.warnings.counts.demo_user_skipped).toBe(1)
+        expect(report.warnings.counts.category_missing_user).toBe(1)
         expect(report.warnings.counts.proxy_credentials_require_manual_setup).toBe(1)
         expect(report.warnings.counts.auth0_account_migrated).toBe(1)
+        expect(report.warnings.counts.legacy_access_token_not_migrated).toBe(2)
+        expect(report.warnings.counts.custom_query_missing_key_generated).toBe(1)
+        expect(report.warnings.counts.custom_query_duplicate_key_regenerated).toBe(1)
         expect(JSON.parse(readFileSync(reportFile, 'utf8'))).toEqual(report)
         expect(queryOne(targetFile, 'SELECT COUNT(*) AS count FROM "user"').count).toBe(0)
         expect(JSON.stringify(report)).not.toContain('legacyBcrypt')
@@ -206,6 +211,8 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
             expect(stats.skippedExisting + stats.skippedInvalid, key).toBe(stats.read)
         }
         expect(second.tables.user.skippedExisting).toBe(3)
+        expect(second.warnings.counts.custom_query_missing_key_generated).toBeUndefined()
+        expect(second.warnings.counts.custom_query_duplicate_key_regenerated).toBeUndefined()
         expect(second.tables.feed_hooks.skippedExisting).toBe(2)
         expect(queryAll(targetFile, 'SELECT key FROM custom_query ORDER BY id').map((query) => query.key)).toEqual(generatedKeys)
     })
@@ -263,6 +270,24 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
 
         const missingSource = await migrateLegacy({ source: path.join(dir, 'nope.sqlite'), target: targetFile })
         expect(missingSource.ok).toBe(false)
+    })
+
+    it('安全边界：拒绝源/目标同库、非法 auth0 providerId、敏感错误脱敏', async () => {
+        const same = await migrateLegacy({ source: sourceFile, target: sourceFile, dryRun: true })
+        expect(same.ok).toBe(false)
+        expect(same.errors[0]).toContain('不能是同一个 SQLite 文件')
+
+        const badProvider = await migrateLegacy({ source: sourceFile, target: targetFile, auth0ProviderId: 'credential' })
+        expect(badProvider.ok).toBe(false)
+        expect(badProvider.errors[0]).toContain('--auth0-provider-id')
+
+        const badBackup = await migrateLegacy({ source: sourceFile, target: targetFile, backup: targetFile })
+        expect(badBackup.ok).toBe(false)
+        expect(badBackup.errors[0]).toContain('--backup')
+
+        const redacted = redactErrorMessage('duplicate key value violates unique constraint: Key (email)=(alice@example.com) value \'secret-value\'', ['secret-value'])
+        expect(redacted).not.toContain('alice@example.com')
+        expect(redacted).not.toContain('secret-value')
     })
 
     it('CLI：--help、非法参数与 dry-run 报告输出', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     mapLegacyArticle,
+    mapLegacyCategory,
     mapLegacyCustomQuery,
     mapLegacyFeed,
     mapLegacyHook,
@@ -39,7 +40,7 @@ describe('旧库行转换', () => {
             user_id: '1',
             password: null,
         })
-        expect(admin.warnings).toContain('legacy_password_hash_not_migrated')
+        expect(admin.warnings).toEqual(['legacy_password_hash_not_migrated', 'legacy_access_token_not_migrated'])
         expect(JSON.stringify(admin)).not.toContain('legacy-token')
 
         expect(mapLegacyUser({ id: 3, username: 'demo', email: 'demo@example.com', roles: 'user,demo' })).toEqual({ skip: 'demo_user_skipped' })
@@ -124,12 +125,10 @@ describe('旧库行转换', () => {
             filterout: 'not-json',
         })
         expect(query.row).toMatchObject({ scope: 'all', format: 'rss2.0', key: null, use_ai_summary: false })
-        expect(query.keyMissing).toBe(true)
         expect(query.warnings).toEqual([
             'custom_query_unknown_scope_defaulted',
             'custom_query_unknown_format_defaulted',
             'custom_query_filterout_invalid_json',
-            'custom_query_missing_key_generated',
         ])
         const preserved = mapLegacyCustomQuery({ id: 60, userId: 2, name: 'q', scope: 'feed', format: 'atom', key: 'custom-query-key:keep' })
         expect(preserved.row).toMatchObject({ scope: 'feed', format: 'atom', key: 'custom-query-key:keep' })
@@ -175,12 +174,26 @@ describe('旧库行转换', () => {
         expect(mapLegacyHookLog({ id: 93, userId: 2, type: 'unknown', status: 'success' }, refs)).toEqual({ skip: 'hook_log_unknown_type' })
     })
 
+    it('时间统一为空格格式（UTC，跨引擎 DATETIME 兼容）', () => {
+        const fromDate = mapLegacyCategory({ id: 1, userId: 1, name: 'c', createdAt: new Date('2024-08-01T08:00:00.000Z') })
+        expect(fromDate.row.created_at).toBe('2024-08-01 08:00:00.000')
+        const fromIso = mapLegacyCategory({ id: 2, userId: 1, name: 'c', createdAt: '2024-08-01T08:00:00.000Z' })
+        expect(fromIso.row.created_at).toBe('2024-08-01 08:00:00.000')
+        const fromLegacy = mapLegacyCategory({ id: 3, userId: 1, name: 'c', createdAt: '2024-08-01 08:00:00' })
+        expect(fromLegacy.row.created_at).toBe('2024-08-01 08:00:00')
+        const fallback = mapLegacyCategory({ id: 4, userId: 1, name: 'c' })
+        expect(fallback.row.created_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/u)
+    })
+
     it('JSON 解析与日志脱敏工具', () => {
         expect(parseJsonObject('{"a":1}')).toEqual({ value: { a: 1 }, ok: true })
         expect(parseJsonObject('[]')).toEqual({ value: {}, ok: false })
         expect(parseJsonArray('["a"]')).toEqual({ value: ['a'], ok: true })
         expect(sanitizeLogValue({ nested: { password: 'x', list: [{ apiKey: 'y', ok: 1 }] } })).toEqual({
             nested: { password: '[REDACTED]', list: [{ apiKey: '[REDACTED]', ok: 1 }] },
+        })
+        expect(sanitizeLogValue({ url: 'https://example.com/a?token=secret&x=1' })).toEqual({
+            url: 'https://example.com/a?token=[REDACTED]&x=1',
         })
         const huge = sanitizeLogValue({ text: 'x'.repeat(9000) })
         expect(huge).toMatchObject({ truncated: true })
