@@ -82,6 +82,7 @@ const MESSAGE_EN_MAP: Record<string, string> = {
     邮箱已存在: 'Email already exists',
     邮箱格式不正确: 'Invalid email format',
     名称不能为空: 'Name is required',
+    '名称不能超过 100 个字符': 'Name must be 100 characters or fewer',
     '密码至少 8 个字符': 'Password must be at least 8 characters',
     密码过长: 'Password is too long',
     不能删除当前登录用户: 'Cannot delete the currently signed-in user',

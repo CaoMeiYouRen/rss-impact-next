@@ -64,6 +64,18 @@ export function getAuthErrorKey(error: AuthErrorInfo | null | undefined): string
     if (code === 'EMAIL_PASSWORD_SIGN_UP_DISABLED' || code === 'EMAIL_PASSWORD_DISABLED') {
         return 'auth.errors.invalidInput'
     }
+    if (code === 'PROVIDER_NOT_FOUND') {
+        return 'auth.errors.oauthUnavailable'
+    }
+    if (code === 'OAUTH_LINK_ERROR' || code === 'ACCOUNT_NOT_LINKED' || code === 'ACCOUNT_ALREADY_LINKED_TO_DIFFERENT_USER') {
+        return 'auth.errors.oauthAccountNotLinked'
+    }
+    if (code === 'EMAIL_NOT_VERIFIED') {
+        return 'auth.errors.oauthEmailNotVerified'
+    }
+    if (code === 'OAUTH_ERROR' || code === 'OAUTH_FAILED') {
+        return 'auth.errors.oauthFailed'
+    }
 
     if (error.status === 401 || error.status === 403) {
         return 'auth.errors.invalidCredentials'
@@ -91,4 +103,25 @@ export function getAuthErrorKey(error: AuthErrorInfo | null | undefined): string
     }
 
     return 'auth.errors.generic'
+}
+
+/**
+ * 将 OAuth 回调重定向的 error 查询参数映射为 i18n key。
+ * 回调错误码来自 Better-Auth OAuth callback（snake_case URL 安全字符串）。
+ */
+export function getOAuthErrorKey(code: string | null | undefined): string {
+    const normalized = code?.trim().toLowerCase()
+    if (!normalized) {
+        return 'auth.errors.oauthFailed'
+    }
+    if (['account_not_linked', 'unable_to_link_account', 'account_already_linked_to_different_user', 'email_does_not_match'].includes(normalized)) {
+        return 'auth.errors.oauthAccountNotLinked'
+    }
+    if (normalized === 'email_not_verified') {
+        return 'auth.errors.oauthEmailNotVerified'
+    }
+    if (normalized === 'oauth_provider_not_found') {
+        return 'auth.errors.oauthUnavailable'
+    }
+    return 'auth.errors.oauthFailed'
 }

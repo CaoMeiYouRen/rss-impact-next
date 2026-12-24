@@ -1,9 +1,13 @@
 import { betterAuth } from 'better-auth'
+import { genericOAuth } from 'better-auth/plugins'
 import { createAuthDb } from './auth-db'
 import { validateConfig } from '@/server/utils/config'
+import { resolveOidcConfig } from '@/server/utils/oidc'
 
 // 启动时验证环境变量配置
 validateConfig()
+
+const oidcConfig = resolveOidcConfig()
 
 export const auth = betterAuth({
     database: {
@@ -39,6 +43,10 @@ export const auth = betterAuth({
         },
     },
     account: {
+        // 禁止按邮箱自动合并/隐式绑定第三方账号，避免账号接管；同邮箱未绑定账号时返回明确错误引导
+        accountLinking: {
+            disableImplicitLinking: true,
+        },
         fields: {
             accountId: 'account_id',
             providerId: 'provider_id',
@@ -63,6 +71,23 @@ export const auth = betterAuth({
         enabled: true,
         disableSignUp: process.env.DISABLE_REGISTRATION === 'true',
     },
+    // OAuth 回调失败重定向到登录页并携带 error 查询参数，由登录页展示本地化提示
+    onAPIError: {
+        errorURL: '/login',
+    },
+    plugins: oidcConfig
+        ? [genericOAuth({
+            config: [{
+                providerId: oidcConfig.providerId,
+                name: oidcConfig.displayName,
+                clientId: oidcConfig.clientId,
+                clientSecret: oidcConfig.clientSecret,
+                discoveryUrl: oidcConfig.discoveryUrl,
+                scopes: oidcConfig.scopes,
+                disableSignUp: process.env.DISABLE_REGISTRATION === 'true',
+            }],
+        })]
+        : [],
     advanced: {
         cookiePrefix: 'rss-impact',
         ipAddress: {

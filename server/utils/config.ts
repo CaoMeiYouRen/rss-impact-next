@@ -1,4 +1,5 @@
 import { logger } from './logger'
+import { hasAnyOidcEnv, resolveOidcConfig } from './oidc'
 
 /**
  * 常见的默认示例密钥，不应在生产环境使用
@@ -76,5 +77,8 @@ export function validateConfig(): void {
     }
     if (isProduction && !process.env.HEALTH_CHECK_SECRET) {
         logger.warn('HEALTH_CHECK_SECRET 未设置，/api/health/database 将在生产返回 503')
+    }
+    if (hasAnyOidcEnv() && !resolveOidcConfig()) {
+        logger.warn('OIDC 配置不完整或 discovery 地址无效，第三方登录保持关闭')
     }
 }
