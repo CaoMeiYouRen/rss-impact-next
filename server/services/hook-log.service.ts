@@ -14,7 +14,7 @@ import { getDataSource } from '@/server/database'
 import { HookLog } from '@/server/entities/hook-log.entity'
 import { Hook } from '@/server/entities/hook.entity'
 import { Feed } from '@/server/entities/feed.entity'
-import type { Article } from '@/server/entities/article.entity'
+import { Article } from '@/server/entities/article.entity'
 import { HOOK_LOG_TYPES } from '@/lib/hooks/constants'
 import type { HookLogStatus, HookLogType } from '@/lib/hooks/types'
 import { sanitizeLogText } from '@/server/utils/log-sanitize'
@@ -24,7 +24,7 @@ export interface StartHookLogInput {
     hookId?: string | null
     feedId?: string | null
     type: HookLogType
-    articles?: Pick<Article, 'id'>[] | null
+    articles?: (Pick<Article, 'id'> & { userId?: string })[] | null
     retryCount?: number
 }
 
@@ -91,11 +91,19 @@ export class HookLogService {
         }
     }
 
-    /** 执行前创建 unknown 日志（保留进程中途崩溃的排查线索） */
+    /** 执行前创建 unknown 日志（保留进程中途崩溃的排查线索；关联文章仅接受属于该用户的记录） */
     async startLog(input: StartHookLogInput): Promise<HookLog> {
         this.assertLoggableType(input.type)
         const dataSource = await this.getSource()
         const repository = dataSource.getRepository(HookLog)
+        let ownedArticles: Pick<Article, 'id'>[] = []
+        if (input.articles?.length) {
+            const articleIds = Array.from(new Set(input.articles.map((article) => article.id)))
+            ownedArticles = await dataSource.getRepository(Article).find({
+                where: { id: In(articleIds), userId: input.userId },
+                select: { id: true },
+            })
+        }
         const log = repository.create({
             userId: input.userId,
             hookId: input.hookId ?? null,
@@ -103,8 +111,8 @@ export class HookLogService {
             type: input.type,
             status: 'unknown',
             retryCount: input.retryCount ?? 0,
-            ...(input.articles?.length
-                ? { articles: input.articles.map((article) => ({ id: article.id }) as Article) }
+            ...(ownedArticles.length
+                ? { articles: ownedArticles.map((article) => ({ id: article.id }) as Article) }
                 : {}),
         })
         return repository.save(log)
@@ -205,10 +213,17 @@ export class HookLogService {
     async getForUser(userId: string, id: string): Promise<HookLog | null> {
         const dataSource = await this.getSource()
         const repository = dataSource.getRepository(HookLog)
-        return repository.findOne({
+        const log = await repository.findOne({
             where: { id, userId },
             relations: { articles: true },
         })
+        if (!log) {
+            return null
+        }
+        if (log.articles) {
+            log.articles = log.articles.filter((article) => article.userId === userId)
+        }
+        return log
     }
 
 
@@ -234,6 +249,7 @@ export class HookLogService {
                     .addSelect('article.title', 'articleTitle')
                     .addSelect('article.link', 'articleLink')
                     .where('log.id IN (:...ids)', { ids: logIds })
+                    .andWhere('article.userId = :userId', { userId })
                     .getRawMany<{ logId: string, articleId: string | null, articleTitle: string | null, articleLink: string | null }>()
                 : Promise.resolve([]),
         ])

@@ -199,4 +199,36 @@ describe('HookLogService', () => {
         const count = await service.countRecentByFeed(feed.id, new Date(Date.now() - 60 * 60 * 1000))
         expect(count).toBe(1)
     })
+
+    it('关联文章二次按 userId 过滤：不关联其他用户文章，详情/摘要仅返回本人文章', async () => {
+        const articleRepo = ds.getRepository(Article)
+        const foreign = await articleRepo.save(articleRepo.create({
+            userId: 'user-2',
+            guid: 'https://example.com/post/foreign',
+            title: '他人文章',
+        }))
+        const ownArticle = await articleRepo.save(articleRepo.create({
+            userId: 'user-1',
+            feedId: feed.id,
+            guid: 'https://example.com/post/own',
+            title: '本人文章',
+            link: 'https://example.com/own',
+        }))
+
+        const log = await service.startLog({
+            userId: 'user-1',
+            feedId: feed.id,
+            type: 'webhook',
+            articles: [ownArticle, foreign],
+        })
+        const detail = await service.getForUser('user-1', log.id)
+        expect(detail?.articles?.map((item) => item.id)).toEqual([ownArticle.id])
+
+        // 即使旧数据/异常写入把他人文章关联进来，详情与列表摘要也不返回
+        await ds.createQueryBuilder().relation(HookLog, 'articles').of(log).add(foreign)
+        const filteredDetail = await service.getDetailForUser('user-1', log.id)
+        expect(filteredDetail?.articles.map((item) => item.id)).toEqual([ownArticle.id])
+        const summaries = await service.listSummariesByUser('user-1')
+        expect(summaries.items.find((item) => item.id === log.id)?.articles.map((item) => item.id)).toEqual([ownArticle.id])
+    })
 })

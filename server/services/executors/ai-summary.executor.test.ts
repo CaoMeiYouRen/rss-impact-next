@@ -278,6 +278,42 @@ describe('aiSummary Hook 执行器', () => {
         expect((await repo.findOneByOrFail({ id: article.id })).aiSummary).toBeNull()
     })
 
+    it('分类分段中任一分段失败时不写回部分标签', async () => {
+        const repo = ds.getRepository(Article)
+        const longContent = 'b'.repeat(400)
+        const article = await createArticle({
+            content: longContent,
+            contentSnippet: longContent,
+            categories: ['旧分类'],
+        })
+        let call = 0
+        handler = (_req, res) => {
+            call++
+            if (call === 2) {
+                res.writeHead(500, { 'content-type': 'application/json' })
+                res.end('{}')
+                return
+            }
+            sendCompletion(res, JSON.stringify({ tags: [`部分标签-${call}`] }))
+        }
+        const result = await executeAiSummaryHook({
+            config: baseConfig({
+                action: 'generateCategory',
+                responseFormat: 'json_object',
+                maxContextLength: 30,
+                prompt: 'sys',
+                isSplit: true,
+            }),
+            articles: [article],
+            articleRepository: repo,
+        })
+        expect(requests.length).toBeGreaterThan(1)
+        expect(result.updated).toBe(0)
+        expect(result.failed).toBe(1)
+        const saved = await repo.findOneByOrFail({ id: article.id })
+        expect(saved.categories).toEqual(['旧分类'])
+    })
+
     it('支持调度器与自定义 endpoint / 最大 token 过小跳过', async () => {
         const repo = ds.getRepository(Article)
         const article = await createArticle()

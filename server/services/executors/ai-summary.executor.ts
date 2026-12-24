@@ -194,7 +194,7 @@ export async function executeAiSummaryHook(options: AiSummaryExecutorOptions): P
             }
             if (action === 'generateCategory') {
                 const categories: string[] = []
-                let parsedAny = false
+                let allChunksSucceeded = true
                 for (const chunk of chunks) {
                     try {
                         const result = await requestChatCompletion({
@@ -208,26 +208,30 @@ export async function executeAiSummaryHook(options: AiSummaryExecutorOptions): P
                             proxyUrl,
                         })
                         if (!result) {
+                            allChunksSucceeded = false
                             continue
                         }
                         const parsed = JSON.parse(result) as { error?: unknown, tags?: unknown }
                         if (parsed?.error) {
+                            allChunksSucceeded = false
                             logger.error(`AI 分类返回错误（文章 ${sanitizeLogText(article.id, 120)}）: ${sanitizeLogText(parsed.error, 200)}`)
                             continue
                         }
-                        if (Array.isArray(parsed?.tags)) {
-                            parsedAny = true
-                            for (const tag of parsed.tags) {
-                                if (typeof tag === 'string' && tag.trim()) {
-                                    categories.push(tag.trim())
-                                }
+                        if (!Array.isArray(parsed?.tags)) {
+                            allChunksSucceeded = false
+                            continue
+                        }
+                        for (const tag of parsed.tags) {
+                            if (typeof tag === 'string' && tag.trim()) {
+                                categories.push(tag.trim())
                             }
                         }
                     } catch (error) {
+                        allChunksSucceeded = false
                         logger.error(`AI 分类请求/解析失败（文章 ${sanitizeLogText(article.id, 120)}）: ${sanitizeLogText(error, 300)}`)
                     }
                 }
-                if (parsedAny && categories.length > 0) {
+                if (allChunksSucceeded && categories.length > 0) {
                     const merged = Array.from(new Set([...(article.categories ?? []), ...categories]))
                     article.categories = merged
                     await articleRepository.save(article)

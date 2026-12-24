@@ -36,7 +36,7 @@ export async function executeRegularHook(options: RegularExecutorOptions): Promi
         logger.warn(`regular Hook 正则无效，已跳过执行: ${sanitizeLogText(error, 200)}`)
         return { updated: 0, skipped: articles.length }
     }
-    const changed: Article[] = []
+    let updated = 0
     let skipped = 0
     for (const article of articles) {
         try {
@@ -50,18 +50,26 @@ export async function executeRegularHook(options: RegularExecutorOptions): Promi
                 : article.contentSnippet
             const contentChanged = content !== article.content
             const snippetChanged = snippet !== article.contentSnippet
-            if (contentChanged || snippetChanged) {
-                article.content = content
-                article.contentSnippet = snippet
-                changed.push(article)
+            if (!contentChanged && !snippetChanged) {
+                continue
+            }
+            const originalContent = article.content
+            const originalSnippet = article.contentSnippet
+            article.content = content
+            article.contentSnippet = snippet
+            try {
+                await articleRepository.save(article)
+                updated++
+            } catch (saveError) {
+                article.content = originalContent
+                article.contentSnippet = originalSnippet
+                skipped++
+                logger.warn(`regular Hook 保存文章失败（${sanitizeLogText(article.id, 120)}）: ${sanitizeLogText(saveError, 200)}`)
             }
         } catch (error) {
             skipped++
             logger.warn(`regular Hook 处理文章失败（${sanitizeLogText(article.id, 120)}）: ${sanitizeLogText(error, 200)}`)
         }
     }
-    if (changed.length > 0) {
-        await articleRepository.save(changed)
-    }
-    return { updated: changed.length, skipped }
+    return { updated, skipped }
 }

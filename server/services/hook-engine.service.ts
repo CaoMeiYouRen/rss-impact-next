@@ -50,7 +50,7 @@ export interface HookEngineOptions {
     queues?: HookQueues
     logService?: HookLogService
     pushRunner?: typeof runPushAllInOne
-    /** 通知 Hook 等待 AI 总结完成的重试参数（默认 10 次 / 10s / 1h） */
+    /** 通知 Hook 等待 AI 总结完成的重试参数（默认 10 次 / 10s 起 / 2 分钟上限，避免超出 10 分钟队列任务超时） */
     aiSummaryWaitOptions?: {
         maxRetries?: number
         initialInterval?: number
@@ -420,7 +420,7 @@ export class HookEngineService {
         const repository = dataSource.getRepository(Article)
         const maxRetries = this.aiSummaryWaitOptions.maxRetries ?? 10
         const initialInterval = this.aiSummaryWaitOptions.initialInterval ?? 10 * 1000
-        const maxInterval = this.aiSummaryWaitOptions.maxInterval ?? 60 * 60 * 1000
+        const maxInterval = this.aiSummaryWaitOptions.maxInterval ?? 2 * 60 * 1000
         try {
             return await retryBackoff(async () => {
                 const list = await repository.find({ where: { id: In(ids) } })
