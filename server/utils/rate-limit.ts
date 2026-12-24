@@ -117,8 +117,24 @@ export function getRateLimitConfigFromEnv(): Partial<RateLimitConfig> {
     return config
 }
 
-/** 已知认证路由白名单：未知 /api/auth/* 路径归一为同一桶，避免随机路径挤占限流存储 */
-const KNOWN_AUTH_PATH = /^\/api\/auth\/(?:sign-in|sign-up|sign-out|get-session|change-password|change-email|ok|error|callback|verify-email|send-verification-email|request-password-reset|reset-password|list-sessions|revoke-session|update-user)(?:\/|$)/
+/** 已知认证路由精确白名单：未匹配的任意 /api/auth/* 路径统一归一为同一桶，避免随机路径/后缀挤占限流存储 */
+const KNOWN_AUTH_PATHS = new Set([
+    '/api/auth/sign-in/email',
+    '/api/auth/sign-up/email',
+    '/api/auth/sign-out',
+    '/api/auth/get-session',
+    '/api/auth/change-password',
+    '/api/auth/change-email',
+    '/api/auth/verify-email',
+    '/api/auth/send-verification-email',
+    '/api/auth/request-password-reset',
+    '/api/auth/reset-password',
+    '/api/auth/list-sessions',
+    '/api/auth/revoke-session',
+    '/api/auth/update-user',
+    '/api/auth/ok',
+    '/api/auth/error',
+])
 
 /** 按 IP + 路由模式限流（不含 query；动态 id 归一，避免按 id 拆分额度） */
 export function endpointKeyGenerator(event: H3Event): string {
@@ -127,7 +143,7 @@ export function endpointKeyGenerator(event: H3Event): string {
     let pathname = rawPathname
     if (/^\/api\/feeds\/[^/]+\/refresh$/.test(rawPathname)) {
         pathname = '/api/feeds/:id/refresh'
-    } else if (rawPathname.startsWith('/api/auth/') && !KNOWN_AUTH_PATH.test(rawPathname)) {
+    } else if (rawPathname.startsWith('/api/auth/') && !KNOWN_AUTH_PATHS.has(rawPathname)) {
         pathname = '/api/auth/*'
     }
     return `${ip}:${pathname}`

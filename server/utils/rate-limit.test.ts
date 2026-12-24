@@ -45,6 +45,15 @@ describe('速率限制（可信客户端 IP）', () => {
         const unknownKey2 = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/random-2?x=1'))
         expect(unknownKey1).toBe('198.51.100.20:/api/auth/*')
         expect(unknownKey2).toBe(unknownKey1)
+        // 已知前缀 + 随机后缀/额外路径段也不能生成独立桶
+        for (const path of [
+            '/api/auth/sign-in/random-xyz',
+            '/api/auth/sign-out/foo',
+            '/api/auth/callback/random-1/extra',
+            '/api/auth/change-password/extra',
+        ]) {
+            expect(endpointKeyGenerator(createEvent('198.51.100.20', {}, path)), path).toBe('198.51.100.20:/api/auth/*')
+        }
 
         const signInKey = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/sign-in/email'))
         const signUpKey = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/sign-up/email'))
