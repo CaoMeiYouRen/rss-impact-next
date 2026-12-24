@@ -1,10 +1,10 @@
 import type { H3Event } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { rateLimit, resetRateLimitStore } from './rate-limit'
+import { endpointKeyGenerator, rateLimit, resetRateLimitStore } from './rate-limit'
 
 const originalTrustedProxies = process.env.TRUSTED_PROXIES
 
-function createEvent(remoteAddress: string, headers: Record<string, string> = {}): H3Event {
+function createEvent(remoteAddress: string, headers: Record<string, string> = {}, path = '/api/feeds/preview'): H3Event {
     const req = {
         socket: { remoteAddress },
         headers: { ...headers },
@@ -13,7 +13,7 @@ function createEvent(remoteAddress: string, headers: Record<string, string> = {}
         setHeader: vi.fn(),
     }
     return {
-        path: '/api/feeds/preview',
+        path,
         method: 'POST',
         context: {},
         node: { req, res },
@@ -38,5 +38,22 @@ describe('速率限制（可信客户端 IP）', () => {
         }
         expect(() => limiter(createEvent('198.51.100.10', { 'x-forwarded-for': '203.0.113.99' })))
             .toThrow(/请求过于频繁/)
+    })
+
+    it('未知 /api/auth/* 路径归一为同一限流桶，已知认证路径仍独立计数', () => {
+        const unknownKey1 = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/random-1'))
+        const unknownKey2 = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/random-2?x=1'))
+        expect(unknownKey1).toBe('198.51.100.20:/api/auth/*')
+        expect(unknownKey2).toBe(unknownKey1)
+
+        const signInKey = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/sign-in/email'))
+        const signUpKey = endpointKeyGenerator(createEvent('198.51.100.20', {}, '/api/auth/sign-up/email'))
+        expect(signInKey).toBe('198.51.100.20:/api/auth/sign-in/email')
+        expect(signUpKey).toBe('198.51.100.20:/api/auth/sign-up/email')
+        expect(signInKey).not.toBe(signUpKey)
+
+        const limiter = rateLimit({ windowMs: 60_000, maxRequests: 1, keyGenerator: endpointKeyGenerator })
+        limiter(createEvent('198.51.100.20', {}, '/api/auth/random-1'))
+        expect(() => limiter(createEvent('198.51.100.20', {}, '/api/auth/random-2'))).toThrow(/请求过于频繁/)
     })
 })
