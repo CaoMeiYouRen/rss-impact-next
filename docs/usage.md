@@ -42,21 +42,23 @@ npm run build
 
 ## 3. Docker 运行
 
-项目包含 `Dockerfile`（Node `24.22.2-alpine3.23`、显式白名单 COPY、非 root `node` 用户、`HEALTHCHECK`）与 `docker-compose.yml`（仅绑定 `127.0.0.1:3000`、数据/下载持久化卷、必需密钥通过环境变量注入）。`.dockerignore` 排除 `.env`、`.env.*`、`.data`、`.session`、`artifacts`、测试与构建产物，禁止将本地秘密与数据库带入镜像。
+项目包含 `Dockerfile`（Node `24.22.2-alpine3.23`、显式白名单 COPY、非 root `node` 用户、`HEALTHCHECK`、`STOPSIGNAL SIGTERM`）与加固后的 `docker-compose.yml`：仅绑定 `127.0.0.1:3000`、**只读根文件系统（`read_only: true`）+ `tmpfs /tmp`**、`cap_drop: ALL`、`no-new-privileges`、`init: true`、`pids_limit` 与可配置资源限制（`SERVER_MEMORY_LIMIT` 默认 `1g`、`SERVER_CPUS` 默认 `1.0`）、`stop_grace_period: 30s`、数据/下载持久化卷与必需密钥注入。SQLite 数据库（含 WAL/SHM）写入 `/app/.data` 命名卷、下载文件写入 `/app/data` 命名卷，因此只读根文件系统不影响 SQLite WAL 与资源下载；应用不写 `/app` 其他路径。`.dockerignore` 排除 `.env`、`.env.*`、`.data`、`.session`、`artifacts`、测试与构建产物，禁止将本地秘密与数据库带入镜像。
 
 基础步骤：
 
 1. 准备必需环境变量（可写入仓库外 `.env` 或部署平台 secret）：`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`HEALTH_CHECK_SECRET`。
 2. 按需追加安全相关配置：`TRUSTED_PROXIES`（仅当直连来源属于可信代理时才解析 `X-Forwarded-For`）、`DISABLE_REGISTRATION=true`（关闭公开注册）、`MAX_FEEDS_PER_USER`（每用户订阅上限，默认 500，`0` 不限制）、`ALLOW_PRIVATE_FEED_URLS`/`ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION`（默认关闭私网 RSS 源，云元数据地址始终拒绝）、`SSRF_GUARD_ENABLED`/`SSRF_ALLOW_PRIVATE_NETWORK`/`SSRF_ALLOWED_CIDRS`/`SSRF_BLOCKED_CIDRS`（Hook 出站 SSRF 策略，与 RSS 源策略独立）。
    - 单实例限流与可信代理部署注意：限流为单实例内存实现，多实例/水平扩展需在网关或共享存储层限流（当前不引入 Redis）；反向代理或 Docker/Compose 部署时必须把实际直连地址（例如 Docker bridge 网关 `172.18.0.1` 或代理容器 IP）配置到 `TRUSTED_PROXIES`，否则代理后所有用户会共享同一 IP 桶并可能触发认证限流误伤；反向代理还应设置 `client_max_body_size`（至少覆盖 `/api/feeds/import` 的 16 MiB 上限）。未知 `/api/auth/*` 路径已归一为同一限流桶。
-3. 执行 `docker compose up -d`（Compose 已设置 `DB_MIGRATIONS_RUN=true`，首次启动自动在 `rss-impact-data` 卷内执行迁移），通过 `docker compose ps`/健康检查确认 `/api/health` 正常。
-4. 使用 `docker compose down` 停止服务（数据保留在 `rss-impact-data` 卷）。
+3. 可选环境变量透传：`TRUSTED_PROXIES`、`DISABLE_REGISTRATION`、`MAX_FEEDS_PER_USER`、`ALLOW_PRIVATE_FEED_URLS`、`DB_SSL`/`DB_SSL_REJECT_UNAUTHORIZED`、`OIDC_*`（留空时使用应用默认值）；资源限制可设 `SERVER_MEMORY_LIMIT=1g`、`SERVER_CPUS=1.0`。
+4. 执行 `docker compose up -d`（Compose 已设置 `DB_MIGRATIONS_RUN=true`，首次启动自动在 `rss-impact-data` 卷内执行迁移），通过 `docker compose ps`/健康检查确认 `/api/health` 正常；可用 `docker compose logs -f server` 查看日志。
+5. 使用 `docker compose down` 停止服务（数据保留在 `rss-impact-data`/`rss-impact-downloads` 卷）。
+6. 交付冒烟与备份恢复演练：`pnpm run verify:docker -- --build`（或 `node scripts/verify/docker-smoke.mjs --image <tag>`；网络受限时可在构建阶段传入 `--build-arg NPM_REGISTRY=https://registry.npmmirror.com` 或设置 `NPM_REGISTRY` 环境变量）会以只读根 + 卷启动容器，验证健康检查、迁移、注册/登录/会话、SQLite 卷写入、根只读与 `/tmp` 可写、停止重启后持久化，并在停止后复制数据卷到备份目录、恢复到新卷并验证登录与数据保留；脚本结束时自动清理临时容器/卷。`docker compose config` 可校验 Compose 配置。
 
 ### 3.1 镜像发布（GitHub Actions）
 
 `.github/workflows/docker.yml` 负责测试、原生多架构构建与镜像发布：
 
-- 触发方式：`push` 到 `master`（仅当镜像构建输入或内置 `test` 作业的 Vitest 输入变化，如 `Dockerfile`、依赖/源码、`tests/unit/**`、`vitest.config.ts` 与工作流文件变化；文档等无关改动不触发），或通过 Actions 页面 / `gh workflow run docker.yml --ref master` 手动触发（`workflow_dispatch`；构建与发布仅针对 `master` 分支，其他分支手动触发仅执行 `test`）。
+- 触发方式：`push` 到 `master`（仅当镜像构建输入或内置 `test` 作业的 Vitest 输入变化时触发，且仅运行 `test` 作业，**不自动构建/推送镜像**）；镜像构建与推送仅通过 Actions 页面或 `gh workflow run docker.yml --ref master -f publish=true` 手动触发（需用户明确授权；仅 `master` + `workflow_dispatch` + `publish=true` 才执行 build/publish，其他分支手动触发仅执行 `test`）。
 - 构建阶段：先运行 `test`（`pnpm install --frozen-lockfile`、`check`、`lint`、`typecheck`、`build`、`test`）；测试通过后按矩阵在原生 runner 分别构建 `linux/amd64`（`ubuntu-latest`）与 `linux/arm64`（`ubuntu-24.04-arm`），通过 `push-by-digest=true` 推送单平台镜像并上传 digest artifact，再由独立 `publish` job 合并 manifest list 并打标签。
 - 兼容性：构建步骤显式关闭 `provenance` 与 `sbom`（`provenance: false`、`sbom: false`），避免 ACR 不识别 OCI attestation manifest。
 - 标签策略：`latest`、`YYYY-MM-DD`（`Asia/Shanghai`）、`sha-<短提交 SHA>`；`docker/metadata-action` 使用 `flavor: latest=false` 避免自动生成额外 latest 标签。
@@ -72,7 +74,92 @@ npm run build
 
 > 所需 Repository secrets 已配置为：`DOCKER_USERNAME`、`DOCKER_PASSWORD`、`ALIYUN_USERNAME`、`ALIYUN_PASSWORD`；`GITHUB_TOKEN` 由 Actions 自动注入，无需手动配置。工作流不打印、不硬编码任何凭据，最小权限为 `contents: read` 与必要的 `packages: write`。
 
-### 3.2 Hook 出站安全、队列与日志保留
+### 3.2 反向代理与 HTTPS
+
+- 生产部署建议由反向代理终止 TLS 并转发到 `127.0.0.1:3000`；`BETTER_AUTH_URL` 必须设置为外部可访问的 HTTPS 地址（生产非本机地址强制 HTTPS）。
+- **可信代理与客户端 IP**：应用仅在直连地址命中 `TRUSTED_PROXIES` 时才解析 `X-Forwarded-For`。Docker/Compose 或代理部署需把实际直连地址（如 Docker bridge 网关 `172.18.0.1` 或代理容器 IP，CIDR 逗号分隔）写入 `TRUSTED_PROXIES`；否则代理后所有用户共享同一 IP 限流桶并可能误伤认证限流。不要把不可信大网段写入该变量。
+- **请求体大小**：反向代理需允许至少覆盖 `/api/feeds/import` 的 16 MiB 上限（建议 `client_max_body_size 20m;`），否则 OPML 导入会返回 413。
+- Nginx 示例：
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name rss.example.com;
+    # ssl_certificate / ssl_certificate_key 按实际证书配置
+    client_max_body_size 20m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 300s;
+    }
+}
+```
+
+- Caddy 示例：`rss.example.com { reverse_proxy 127.0.0.1:3000; request_body { max_size 20MB } }`。
+- 应用侧无需开放 3000 到公网；Compose 默认只绑定 `127.0.0.1:3000`。健康检查可访问 `/api/health`；`/api/health/database` 需要 `Authorization: Bearer <HEALTH_CHECK_SECRET>`。
+- 公网部署建议：设置 `DISABLE_REGISTRATION=true`（或配合 OIDC 使用受控 IdP）、配置 `TRUSTED_PROXIES`、按需设置 `ALLOW_PRIVATE_FEED_URLS`/SSRF 策略、定期备份数据卷、限制容器资源。
+
+### 3.3 升级与回退
+
+1. **升级前备份**：按 §3.4 备份 SQLite 数据卷（或 PostgreSQL/MySQL dump）与下载卷；记录当前镜像标签（`sha-<commit>` 或日期标签）。
+2. **拉取/构建新镜像**：使用不可变标签（`sha-<短提交 SHA>` / `YYYY-MM-DD`）避免 `latest` 漂移；Compose 通过 `RSS_IMAGE` 指定镜像，例如 `RSS_IMAGE=ghcr.io/<owner>/rss-impact-next:sha-<短提交 SHA> docker compose pull && RSS_IMAGE=ghcr.io/<owner>/rss-impact-next:sha-<短提交 SHA> docker compose up -d`；本地构建用 `docker compose up -d --build`。
+3. **迁移**：Compose 已设置 `DB_MIGRATIONS_RUN=true`，启动时自动执行向前迁移；跨大版本升级前先在副本上演练，旧库数据迁移使用 3C 的 `pnpm run migrate:legacy` 离线 CLI（先 `--dry-run` 与备份，详见旧版数据迁移说明）。
+4. **验证**：检查 `docker compose ps`/健康检查、`/api/health`、关键页面登录与数据读取、日志无错误。
+5. **回退**：停止新容器，切回旧镜像标签并恢复升级前备份（SQLite 用备份文件覆盖数据卷内数据库；PostgreSQL/MySQL 用 dump 恢复）；若新版本已执行不兼容迁移，必须使用备份恢复，不能仅回退镜像。回退后再次验证健康检查与登录。
+
+### 3.4 备份与恢复演练
+
+- **SQLite（Compose 数据卷）**：优先在停止写入时备份：`docker compose stop server` → 备份 `rss-impact-data` 卷内容（含 `rss-impact.db`，以及停止后可能残留的 `-wal`/`-shm`）到宿主机/对象存储 → `docker compose start server`。可直接复制示例（先停服务；容器 `--rm` 用镜像内 `tar`/`cp` 或 `docker cp` 备份已停止容器）：
+
+```bash
+docker compose stop server
+# 方式 A：从已停止容器复制数据目录（含 WAL/SHM）
+docker cp "$(docker compose ps -aq server)":/app/.data ./backup-data
+docker cp "$(docker compose ps -aq server)":/app/data ./backup-downloads
+# 方式 B：用临时容器打包命名卷
+docker run --rm -v rss-impact-next_rss-impact-data:/data -v "$PWD":/backup node:24.22.2-alpine3.23 tar czf /backup/data-$(date +%F).tgz -C /data .
+docker compose start server
+```
+
+运行中备份请使用 SQLite backup API（例如 3C CLI 的 `--backup` 或 `sqlite3 db ".backup 'backup.db'"`），不要直接复制正在写入的主库文件（WAL 可能未合并）。下载卷 `rss-impact-downloads` 单独备份。
+- **PostgreSQL/MySQL**：使用 `pg_dump`/`mysqldump` 定期备份；恢复时恢复到新库并确认 `DB_*` 指向，再启动应用（`DB_MIGRATIONS_RUN=true` 会执行向前迁移）。
+- **恢复演练步骤（可复现）**：准备备份文件 → 新建空数据卷（`docker volume create rss-impact-restore-data`）→ 将备份数据库复制到新卷并确保属主为 `node`（容器内 UID）→ 用该卷启动服务（临时将 `/app/.data` 指向恢复卷）→ 验证 `/api/health`、原账号可登录、订阅/文章/Hook 等数据存在。可直接复制示例：
+
+```bash
+docker volume create rss-impact-restore-data
+docker run --rm --user root -v rss-impact-restore-data:/data -v "$PWD/backup-data":/backup:ro node:24.22.2-alpine3.23 \
+  sh -c 'cp -a /backup/. /data/ && chown -R node:node /data'
+docker run -d --name rss-restore-check --read-only --tmpfs /tmp \
+  -v rss-impact-restore-data:/app/.data -v rss-impact-next_rss-impact-downloads:/app/data \
+  -e NODE_ENV=production -e DB_PATH=/app/.data/rss-impact.db -e DB_MIGRATIONS_RUN=true \
+  -e BETTER_AUTH_SECRET=... -e BETTER_AUTH_URL=https://rss.example.com -e HEALTH_CHECK_SECRET=... \
+  -p 127.0.0.1:3000:3000 rss-impact-next:local
+# 验证 /api/health、原账号登录与数据后清理：
+docker rm -f rss-restore-check
+```
+
+`scripts/verify/docker-smoke.mjs` 自动执行“停止容器 → 备份数据卷 → 恢复到新卷 → 启动 → 登录与数据校验”的完整演练，可作为发布前回归。
+- **恢复后检查**：健康检查、数据库连通、登录、旧 CustomQuery URL、后台任务日志；如恢复失败，保留失败容器与备份并回退到上一可用版本。
+
+### 3.5 发布 checklist（不自动发布）
+
+> 当前 `Release` 工作流的 semantic-release 命令保持注释，任何发布/镜像推送/合并 PR 都需用户明确授权；3D 仅准备 checklist，不自动触发发布。
+
+- [ ] `master` CI 四个工作流全部通过（Test、Publish Docker Image 的 test 作业、Release、Run TODO to Issue；注意 Dependabot 告警处理）。
+- [ ] 全量质量门通过：`pnpm install --frozen-lockfile`、`check`、`lint`、`typecheck`、`test`、`build`、`test:e2e`/`test:a11y`（UI 改动时）、`lint:md`、`docs:build`、`git diff --check`。
+- [ ] 独立 Review Gate Pass（含 `security-guardian` 评估）且 blocker 清零；安全告警（critical/high）已处理或可审计豁免。
+- [ ] 容器交付验证：`docker compose config` 合法、`pnpm run verify:docker -- --build` 通过（只读根/卷/迁移/注册登录/重启持久化/备份恢复演练）。
+- [ ] 旧库迁移演练：在备份副本上执行 `--dry-run` 并核对报告（0 未解释丢失）；真实生产迁移需人工确认窗口与备份。
+- [ ] 反向代理/HTTPS/`TRUSTED_PROXIES`/`client_max_body_size`/`DISABLE_REGISTRATION` 等部署参数核对；备份与回退步骤演练完成。
+- [ ] 版本号/CHANGELOG/semantic-release 配置确认（`release.yml` 命令由用户授权后再启用）；镜像多仓库与多架构标签确认（`latest`/日期/`sha-<commit>`）。
+- [ ] 发布控制：`push` 到 `master` 仅运行 Test 作业（不自动构建/推送镜像、不自动 semantic-release）；镜像构建/推送仅通过 `gh workflow run docker.yml --ref master -f publish=true`（需用户明确授权）；发布后验证健康检查、登录与关键流程，并保留回退镜像与备份。
+
+### 3.6 Hook 出站安全、队列与日志保留
 
 Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_PRIVATE_FEED_URLS` 的 SSRF 策略：
 
@@ -122,7 +209,7 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 阶段 2D（2026-12-22）：download / bitTorrent Hook 执行器、qBittorrent 最小 WebAPI 客户端、流式下载与 MD5/MIME、ResourceService、`/api/resources` 只读/删除 API、受管 `autoRemove` 与资源/孤儿文件清理。
 - 阶段 2E（2026-12-22）：CustomQuery CRUD、有界候选集查询、RSS 2.0 / Atom / JSON Feed 序列化、公开 `key` 授权路由、内存有界 TTL 缓存与更新/删除失效。
 - 阶段 2F（2026-12-22）：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与移动端卡片、共享过滤条件编辑、侧栏入口与双语词条、E2E/axe 验证。
-- 进行中（2026-12-24 已立项，方案 B）：阶段 3 已登记，3S-A（安全/一致性残余加固）、3S-B（API 错误本地化、2F UI/E2E 残余收敛）、3A（admin-only 管理端与日统计）与 3B（可选 OIDC/Auth0 登录与个人资料编辑）与 3C（旧库迁移 CLI、路由/环境变量兼容、PG/MySQL 实测）已完成并通过独立 Review Gate；后续 3D 交付按序推进（旧库 ID 按 §7 推荐默认 A 实现；真实生产旧库迁移、真实 OIDC 凭据与正式发布授权仍待人工确认），详见 [阶段 3 实施规划（2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 [当前待办](./plan/todo.md)。
+- 进行中（2026-12-24 已立项，方案 B）：阶段 3 已登记，3S-A（安全/一致性残余加固）、3S-B（API 错误本地化、2F UI/E2E 残余收敛）、3A（admin-only 管理端与日统计）与 3B（可选 OIDC/Auth0 登录与个人资料编辑）、3C（旧库迁移 CLI、路由/环境变量兼容、PG/MySQL 实测）与 3D（Docker/Compose 加固、容器冒烟、备份恢复演练、部署/升级/回退/反向代理文档与发布 checklist）已完成并通过独立 Review Gate；阶段 3 全部切片完成（旧库 ID 按 §7 推荐默认 A 实现；真实生产旧库迁移、真实 OIDC 凭据与正式发布授权仍待人工确认；不自动发布），详见 [阶段 3 实施规划（2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 [当前待办](./plan/todo.md)。
 - 管理端（3A，2026-12-24）：`/admin/users`（用户列表/搜索/角色过滤、创建/编辑/重置密码/删除，响应脱敏，禁止自删与删除/降级最后一个管理员）、`/admin/system`（运行时与数据库信息脱敏、SQLite VACUUM 仅 SQLite、空订阅清理仅禁用不删除）、`/admin/daily-count`（日统计查询与最近 N 天含今天幂等重算）；`/api/admin/*` 全部 `requireAdmin`，普通用户路由跳转首页、API 返回 403；每日 01:00 `daily-count` 任务统计前一天计数。删除用户仅清理认证数据（Session/Account），业务数据保留；管理端敏感操作写入 `[admin-audit]` 结构化日志（操作人/目标/动作/脱敏摘要，不记录密码与邮箱原文）；空订阅清理仅禁用未关联本用户 Hook/自定义查询的启用订阅（不删除数据，可在订阅页重新启用）。
 - 第三方登录（3B，2026-12-24，可选）：配置 `OIDC_ISSUER`（如 Auth0 `https://<tenant>.auth0.com`，自动派生 discovery）或 `OIDC_DISCOVERY_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` 后，登录/注册页显示第三方入口（可选 `OIDC_PROVIDER_ID`/`OIDC_DISPLAY_NAME`/`OIDC_SCOPES`）；回调地址 `{BETTER_AUTH_URL}/api/auth/callback/{OIDC_PROVIDER_ID}` 需在 IdP 注册（`OIDC_PROVIDER_ID` 仅字母/数字/-/_、≤64 字符，不可为保留值 `credential`）；OAuth 回调错误统一重定向到默认语言 `/login?error=...`。未配置或不完整时保持仅邮箱密码登录；生产环境非本机地址要求 HTTPS。`DISABLE_REGISTRATION=true` 同时禁止 OIDC 新用户注册。不按邮箱自动合并已有账号：同邮箱未绑定第三方登录时提示使用原方式登录；不记录/回显第三方 token。个人中心支持修改显示名称。邮箱验证/密码重置/演示模式与旧 accessToken 未纳入（待 SMTP 通道与单独裁定）。
 - 旧版数据迁移（3C，2026-12-24）：提供离线只读迁移 CLI `pnpm run migrate:legacy -- ...`（旧版 SQLite/MySQL/PostgreSQL → 已执行新版迁移的 SQLite/MySQL/PostgreSQL 目标；连接参数：`--source-type/--target-type`、SQLite 用 `--source/--target`，MySQL/PG 用 `--source-host/--source-port/--source-user/--source-database` 与 `--target-*`，密码仅从环境变量读取（默认 `LEGACY_SOURCE_PASSWORD`/`LEGACY_TARGET_PASSWORD`，可用 `--source-password-env/--target-password-env` 改名）；`--dry-run` 只读计算并输出报告（报告 `inserted` 为计划写入数，不执行最终唯一约束/长度等写入校验），`--report <file>` 写 JSON 报告，`--backup <file>` 在写入前通过 SQLite backup API 生成一致快照（要求备份路径不等于源/目标；建议先停写；MySQL/PostgreSQL 请分别用 `mysqldump`/`pg_dump` 备份与回滚）；MySQL/PG 连接可用 `--source-ssl`/`--target-ssl`（默认校验证书），本地自签/容器环境用 `--source-ssl-insecure`/`--target-ssl-insecure`（关闭证书校验，存在 MITM 风险）；源库只读打开/只读会话，不修改源库，不读取或输出真实生产库；禁止源/目标指向同一数据库）。旧主键以字符串保留、旧 `CustomQuery` 的 `id`/`key` 原样保留，旧 `/api/custom-query/rss/:id?key=` 链接继续可用；旧 UI 路由（`/feed`、`/category`、`/article`、`/hook`、`/webhook-log`、`/custom-query`、`/proxy-config`、`/resource`、`/admin/user`）301 重定向到新路由并保留 locale 前缀与查询串；旧环境变量在未设置新变量时自动映射（`DATABASE_HOST/PORT/USERNAME/PASSWORD/DATABASE`→`DB_*`、`DATABASE_SSL`→`DB_SSL`、`SESSION_SECRET`→`BETTER_AUTH_SECRET`、`BASE_URL`→`BETTER_AUTH_URL`、`ENABLE_REGISTER`→`DISABLE_REGISTRATION`（语义反转）、`AUTH0_ISSUER_BASE_URL/AUTH0_CLIENT_ID/AUTH0_SECRET`→`OIDC_*`；旧 `AUTH0_BASE_URL` 是应用地址不映射为 issuer；仅未显式配置新 OIDC issuer 时 providerId 默认 `auth0` 以匹配迁移账号）。`DB_SSL=true` 默认校验证书，自签证书可设 `DB_SSL_REJECT_UNAUTHORIZED=false`。旧 bcrypt 密码哈希与新 Better-Auth scrypt 不兼容，不迁移；迁移时通常必须用 `--admin-email <email>` + 环境变量 `MIGRATION_ADMIN_PASSWORD` 为管理员设置新密码（≥8 字符），否则旧用户均无可用密码；其余用户迁移后由管理端重置密码；旧 `auth0Id` 迁移为 Account（providerId 默认 `auth0`，可用 `--auth0-provider-id` 指定；若新环境配置新的 OIDC/Auth0，需将 `OIDC_PROVIDER_ID` 设为 `auth0` 以匹配迁移账号）；旧 `accessToken`、demo 用户、含内嵌凭据的代理 URL 不迁移（报告计数与样例）；旧 `HookLog` 的 data/headers 递归脱敏并截断后迁移；旧会话与下载文件本体不迁移（`Resource.path` 保留，文件需手动复制到 `RESOURCE_DOWNLOAD_PATH`）。迁移前先在目标库执行新版迁移（启动应用并设置 `DB_MIGRATIONS_RUN=true` 或 `pnpm run typeorm -- migration:run -d server/database/data-source.ts`）；报告不含密码/密钥/配置原文。PG/MySQL 已在真实容器（postgres:16-alpine / mysql:8.4）通过已提交可选集成测试 `scripts/migrate/engines.integration.test.mjs`（`MIGRATION_ENGINE_SMOKE=1 pnpm exec vitest run scripts/migrate/engines.integration.test.mjs`，默认跳过）验证新版迁移 up + undo（含 MySQL 回滚分支）+ re-run、SQLite→引擎目标迁移与幂等重跑、PG→MySQL/MySQL→PG 跨引擎目标迁移、引擎源库→SQLite 迁移；真实生产旧库迁移与旧 REST API 全量兼容不在自动范围（旧 API 兼容为非目标，真实迁移需人工在备份副本上执行）。迁移失败或需回滚时：SQLite 用 `--backup` 文件或文件副本覆盖恢复，PostgreSQL/MySQL 用对应 dump 恢复到新库后重新执行迁移。完整字段/命令说明见本节与 `scripts/migrate-legacy.mjs --help`。

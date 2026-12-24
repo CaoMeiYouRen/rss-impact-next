@@ -1,6 +1,6 @@
 # RSS Impact Next 迁移方案
 
-> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A/3B/3C 已完成，3D 待实施），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；3D 交付待实施；旧库 ID 按 §7 推荐默认 A（保留旧数值 ID 作为字符串主键）实现，真实生产旧库迁移仍需人工在备份副本上执行（真实 OIDC 凭据/正式发布授权同样待人工确认）。
+> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口，Review Gate 复审收口见 `artifacts/review-gate/`），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；旧库 ID 按 §7 推荐默认 A（保留旧数值 ID 作为字符串主键）实现，真实生产旧库迁移仍需人工在备份副本上执行（真实 OIDC 凭据/正式发布授权同样待人工确认）。
 
 ## 1. 概述
 
@@ -72,7 +72,7 @@
 
 ## 4. 功能迁移矩阵
 
-> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待实施）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 已立项，3S-A/3S-B/3A/3B/3C 已完成，3D 待实施）。
+> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待实施）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 已立项，3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口）。
 
 | 旧版功能 | 目标阶段 | 状态 | 备注 |
 |----------|----------|------|------|
@@ -106,7 +106,7 @@
 | 系统管理（OS 信息、用户管理） | 新定位阶段 3A | 已迁移（3A 完成） | 3A 完成 `/admin/users`、`/admin/system`、`/api/admin/*`（admin-only）、用户 CRUD/保护/脱敏、系统信息脱敏、SQLite VACUUM、空订阅清理 |
 | Auth0 / OIDC 第三方登录 | 新定位阶段 3B | 已迁移（3B 完成） | 3B 采用 Better-Auth `genericOAuth`（OIDC discovery，Auth0 由 issuer 派生）；环境变量可选开关、mock provider 测试；禁止按邮箱自动合并；真实 IdP 凭据联调待部署验证 |
 | Redis 缓存 | 未排期 | 规划中（待裁定） | 当前 CustomQuery 使用单实例内存 TTL 缓存；多实例共享缓存/限流待后续裁定（阶段 3 默认不纳入） |
-| Docker 部署与 CI/CD 质量门禁 | 新定位阶段 3D | 部分完成（基础已交付；3D 待实施） | Docker 镜像/Compose 基础与 CI 4 工作流已落地；备份恢复演练、发布 checklist 与交付验收规划中（阶段 3D，待实施） |
+| Docker 部署与 CI/CD 质量门禁 | 新定位阶段 3D | 已迁移（3D 完成） | Dockerfile/Compose 加固（只读根+tmpfs、能力收敛、资源限制、卷）、容器冒烟与备份恢复演练脚本、反向代理/升级回退/发布 checklist 文档；CI 4 工作流已落地；不自动发布（首个发布待用户授权） |
 
 ## 5. 数据模型映射
 

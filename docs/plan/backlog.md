@@ -11,7 +11,7 @@
 ## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，已立项推进）
 
 > 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；2026-12-21 确认按 4 项决策推荐与四阶段方案推进。
-> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C 已完成，3D 待实施，详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 尚未启动。
+> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口（Review Gate 复审收口），详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 尚未启动。
 > 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
 > 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
@@ -25,8 +25,8 @@
   - 切片：2A 实体/迁移/共享校验 → 2B 出站安全/队列/日志/触发挂点 → 2C 通知/Webhook/正则/AI + 反转触发 → 2D 下载/BitTorrent/资源 → 2E 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2F 页面（hooks/custom-queries/resources/hook-logs）/i18n/E2E。
   - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估；Docker 交付不作为阶段 2 前置（Docker/CI 已在阶段 2 期间独立加固，阶段 3D 继续交付演练）。
   - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate；推送前须经用户确认并完成安全审计、UI 审计与秘密数据检查。
-- [ ] **阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付**（估算 15–23.5 人日；**2026-12-24 已正式立项，方案 B 实施中，3S-A/3S-B/3A/3B/3C 已完成，3D 待实施**）
-  - 状态：已立项（2026-12-24）；3S-A、3S-B、3A、3B 与 3C（均 Review Gate Pass）已完成 → 下一步 3D Docker/CI/文档/发布 checklist；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
+- [ ] **阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付**（估算 15–23.5 人日；**2026-12-24 已正式立项，方案 B 实施中，3S-A/3S-B/3A/3B/3C/3D 全部已完成（Review Gate 复审收口）**）
+  - 状态：已立项（2026-12-24）；3S-A、3S-B、3A、3B、3C 与 3D（均 Review Gate 复审收口）全部完成（阶段 3 收口；不自动发布，首个公开发布待用户单独授权）；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
   - 前置：阶段 1/2 实体与页面；真实生产旧库样本（人工确认在备份副本执行）；§7 推荐默认已用于 3S/3A/3B/3C 实现，未明确项（demo、真实生产数据迁移执行、发布授权等）保持待裁定。
   - 验收：非管理员不可访问管理端；迁移 dry-run/样本验证与回滚；旧 CustomQuery URL 兼容；单 Docker 应用可用；不自动发布（首个发布需用户单独确认）。
 - [ ] **阶段 4：AI 友好增强（可选，后置）**（估算 5–10 人日）
@@ -38,6 +38,7 @@
 > 来源：`docs/plan/todo.md` 2A–2F 验证边界与 [阶段 3 实施规划草案](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) §2.2/§5；3S-A、3S-B、3A、3B 与 3C 已完成并 Review Gate Pass（见 `todo.md`），其余仍为候选，不改变已完成阶段 2 的验收记录。
 
 - [x] **3S-A 后端残余与安全加固（阶段 3 首切片，已完成 2026-12-24，详见 `todo.md`）**：`/api/feeds/import` 未认证 16MiB 缓冲、限流单实例/未知 auth 桶与 `TRUSTED_PROXIES` 文档、OPML 导入事务化与每用户订阅上限、AI 重试/分类部分写入/regular 隔离/HookLog 用户过滤、下载 `.part` 竞态与 autoRemove/引用保护/文件大小复核、CustomQuery 公开路由 key 校验顺序与 XML 控制字符清洗。
+- [x] **3D 交付与发布准备（已完成 2026-12-25，详见 `todo.md`）**：Docker/Compose 加固（只读根+tmpfs/能力收敛/资源限制/卷/可选环境透传）、容器冒烟与备份恢复演练脚本、部署/升级/回退/反向代理/发布 checklist 文档；不自动发布。
 - [x] **3C 旧库迁移与兼容（已完成 2026-12-24，详见 `todo.md`）**：离线只读迁移 CLI（SQLite/MySQL/PostgreSQL 源与目标、`--dry-run`/报告/SQLite 备份/管理员密码引导）、合成旧库 fixture 与测试、旧 CustomQuery id/key/URL 兼容、旧 UI 路由 301 重定向、旧环境变量映射、MySQL 迁移分支修复与真实 PG/MySQL 容器验证；真实生产旧库迁移与旧 API 全量兼容待人工/不在范围。
 - [x] **3B 认证/账号补齐（已完成 2026-12-24，详见 `todo.md`）**：可选 OIDC/Auth0（Better-Auth `genericOAuth` + 环境变量开关 + 本地 mock provider 集成测试，未配置保持现状）、禁止按邮箱自动合并/冲突本地化提示、登录/注册第三方入口显隐、个人资料显示名称编辑；邮箱验证/密码重置/演示模式按 §7 推荐 A 暂缓。
 - [x] **3A admin-only 管理端与日统计（已完成 2026-12-24，详见 `todo.md`）**：`/admin/users`、`/admin/system`、`/admin/daily-count` 页面与 `/api/admin/*`（admin-only 守卫）、用户 CRUD/自删与最后管理员保护/响应脱敏、系统信息脱敏/SQLite VACUUM/空订阅清理、DailyCount 聚合/重算/每日任务、侧栏入口、i18n/a11y/视觉/E2E。
