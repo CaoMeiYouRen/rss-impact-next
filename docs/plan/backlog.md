@@ -11,7 +11,7 @@
 ## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，已立项推进）
 
 > 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；2026-12-21 确认按 4 项决策推荐与四阶段方案推进。
-> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 开始实施（3S-A 首切片进行中，详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 策略等数据迁移裁定仍保持待裁定）**；阶段 4 尚未启动。
+> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C 已完成，3D 待实施，详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 尚未启动。
 > 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
 > 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
@@ -27,7 +27,7 @@
   - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate；推送前须经用户确认并完成安全审计、UI 审计与秘密数据检查。
 - [ ] **阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付**（估算 15–23.5 人日；**2026-12-24 已正式立项，方案 B 实施中，3S-A/3S-B/3A/3B/3C 已完成，3D 待实施**）
   - 状态：已立项（2026-12-24）；3S-A、3S-B、3A、3B 与 3C（均 Review Gate Pass）已完成 → 下一步 3D Docker/CI/文档/发布 checklist；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
-  - 前置：阶段 1/2 实体与页面；旧库样本；§7 待裁定项（ID 策略、admin 边界、OIDC/账号范围、demo、残余收敛纳入等）确认。
+  - 前置：阶段 1/2 实体与页面；真实生产旧库样本（人工确认在备份副本执行）；§7 推荐默认已用于 3S/3A/3B/3C 实现，未明确项（demo、真实生产数据迁移执行、发布授权等）保持待裁定。
   - 验收：非管理员不可访问管理端；迁移 dry-run/样本验证与回滚；旧 CustomQuery URL 兼容；单 Docker 应用可用；不自动发布（首个发布需用户单独确认）。
 - [ ] **阶段 4：AI 友好增强（可选，后置）**（估算 5–10 人日）
   - 候选：4A 阅读页摘要/翻译入口；4B 自然语言规则草稿（预览确认、不自动保存/执行）；旧 AI Hook 已在阶段 2 承接；不做工作流/Agent 套件。
@@ -42,7 +42,7 @@
 - [x] **3B 认证/账号补齐（已完成 2026-12-24，详见 `todo.md`）**：可选 OIDC/Auth0（Better-Auth `genericOAuth` + 环境变量开关 + 本地 mock provider 集成测试，未配置保持现状）、禁止按邮箱自动合并/冲突本地化提示、登录/注册第三方入口显隐、个人资料显示名称编辑；邮箱验证/密码重置/演示模式按 §7 推荐 A 暂缓。
 - [x] **3A admin-only 管理端与日统计（已完成 2026-12-24，详见 `todo.md`）**：`/admin/users`、`/admin/system`、`/admin/daily-count` 页面与 `/api/admin/*`（admin-only 守卫）、用户 CRUD/自删与最后管理员保护/响应脱敏、系统信息脱敏/SQLite VACUUM/空订阅清理、DailyCount 聚合/重算/每日任务、侧栏入口、i18n/a11y/视觉/E2E。
 - [x] **3S-B 错误码本地化、前端/E2E 与文档收敛（已完成 2026-12-24）**：API 稳定错误码与 `Accept-Language` 本地化基线；2F 页面错误/空态互斥、Hook 密钥提示、HookLog 筛选、表单/错误态/改密成功路径 E2E、日志终态等待；`migration.md` 状态同步（`AGENTS.md` 当前阶段同步需用户授权）。
-- [ ] **待裁定项**：旧库 ID 策略、迁移源库范围、admin 权限边界、OIDC/账号范围、`demo` 模式、残余收敛是否前置、注册默认与订阅上限、限流单实例/Redis、PG/MySQL 实测与错误本地化时序、浏览器矩阵、发布授权、`AGENTS.md` 同步授权、旧 `accessToken`/API Token 取舍；详见阶段 3 草案 §7。
+- [ ] **待裁定/待人工项**：真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
 - [ ] **后续候选（未排期）**：阶段 4 AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
 
 ## Phase 3 阅读与管理交互 (Reader Experience)

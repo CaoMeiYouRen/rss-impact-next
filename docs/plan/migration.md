@@ -138,7 +138,7 @@
 
 | 旧版路由 | 新版路由 | 现状/规划 |
 |----------|----------|------|
-| `/login` `/register` `/personal` | `/login` `/register` `/personal` | 已迁移（Phase 1 API + 阶段 1 页面）；旧路由重定向待阶段 3C |
+| `/login` `/register` `/personal` | `/login` `/register` `/personal` | 已迁移（Phase 1 API + 阶段 1 页面）；3C 完成旧路由 301 重定向（`/feed` 等旧路径，保留 locale/查询串） |
 | `/feed` `/category` `/article` | `/feeds` `/categories` `/articles` | 已迁移（阶段 1）；3C 完成旧路由 301 重定向（保留 locale/查询串） |
 | `/hook` `/webhook-log` | `/hooks` `/hook-logs` | 已迁移（阶段 2）；3C 完成旧路由 301 重定向 |
 | `/custom-query` | `/custom-queries` | 已迁移（阶段 2）；3C 完成旧路由 301 重定向与旧 id+key URL 兼容 |
@@ -160,7 +160,7 @@
 
 1. **Hook 配置兼容**：旧版 6 类 Hook 的 `config` JSON 结构需在新版保持可解析，避免用户配置丢失。
 2. **自定义查询语法**：旧版自定义查询的查询条件 DSL 需在新版文档化并保持兼容。
-3. **数据库迁移**：从旧版 SQLite/MySQL/PostgreSQL 数据迁移到新版时需提供转换脚本，详见 [数据库设计文档](../design/database.md#_10-旧版数据迁移)；主键策略（保留旧数值 ID 字符串 vs 雪花 ID + legacy 映射）为阶段 3 草案 §7 待裁定项。
+3. **数据库迁移**：旧版 SQLite/MySQL/PostgreSQL → 新版已迁移库的离线只读迁移 CLI 已在 3C 实现（`pnpm run migrate:legacy`，详见 [使用说明](../usage.md) 与 [数据库设计文档](../design/database.md#_10-旧版数据迁移)）；主键按阶段 3 草案 §7 推荐默认 A 保留旧数值 ID 字符串（真实生产旧库迁移仍需人工确认并在备份副本执行）。
 4. **OIDC 兼容**：第三方登录涉及 OIDC 流程，参考旧版 `docs/oidc-compatibility.md` 的兼容性经验。
 5. **OPML 兼容**：导出格式需对齐 OPML 1.0/2.0，多级分类嵌套结构保持一致。
 

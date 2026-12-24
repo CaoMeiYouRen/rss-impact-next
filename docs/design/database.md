@@ -1149,63 +1149,63 @@ pnpm typeorm schema:sync -d server/database/data-source.ts
 
 > 本节定义从旧版 `rss-impact-server` 数据库（SQLite/MySQL/Postgres）迁移到新版的策略。旧版实体定义参考 `rss-impact-server/src/db/models/*`。
 >
-> 注（2026-12-24）：主键策略为 [阶段 3 实施规划（草案）](../plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) §7 待裁定项（推荐保留旧数值 ID 字符串；备选雪花 ID + `legacy_id` 映射）；实施 3C 时按裁定同步本节。
+> 注（2026-12-24）：3C 已按 [阶段 3 实施规划（草案）](../plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) §7 推荐默认 A 实现离线迁移 CLI（`scripts/migrate-legacy.mjs`）：**保留旧数值 ID 作为字符串主键**（不重写为雪花 ID），旧 `CustomQuery` 的 `id` 与 `key` 原样保留以兼容旧 `/api/custom-query/rss/:id?key=` 链接；真实生产旧库迁移需人工确认并在备份副本上执行。
 
 ### 10.1 迁移总览
 
 | 旧版表 | 新版表 | 主键策略 | 迁移方式 |
 |--------|--------|----------|----------|
-| user | `user` | 自增 ID → 雪花 ID | 转换脚本 |
-| category | `category` | 自增 ID → 雪花 ID | 转换脚本 |
-| feed | `feed` | 自增 ID → 雪花 ID | 转换脚本 |
-| article | `article` | 自增 ID → 雪花 ID | 转换脚本 |
-| hook | `hook` | 自增 ID → 雪花 ID | 转换脚本 |
-| webhook_log | `hook_log` | 自增 ID → 雪花 ID | 转换脚本 |
-| custom_query | `custom_query` | 自增 ID → 雪花 ID | 转换脚本 |
-| proxy_config | `proxy_config` | 自增 ID → 雪花 ID | 转换脚本 |
-| resource | `resource` | 自增 ID → 雪花 ID | 转换脚本 |
-| daily_count | `daily_count` | 自增 ID → 雪花 ID | 转换脚本 |
-| session（旧版无独立表） | `session` | 新建 | Better-Auth 会话 |
-| account（旧版 auth0Id 字段） | `account` | 新建 | 从 `user.auth0Id` 拆出 |
+| user | `user` | 保留旧 ID 字符串 | 转换脚本（bcrypt 密码不迁移，`auth0Id` 拆到 `account`） |
+| category | `category` | 保留旧 ID 字符串 | 转换脚本 |
+| feed | `feed` | 保留旧 ID 字符串 | 转换脚本 |
+| article | `article` | 保留旧 ID 字符串 | 转换脚本 |
+| hook | `hook` | 保留旧 ID 字符串 | 转换脚本 |
+| webhook_log | `hook_log` | 保留旧 ID 字符串 | 转换脚本（data/headers 脱敏截断） |
+| custom_query | `custom_query` | 保留旧 ID 字符串 | 转换脚本（保留 key，缺失/重复重生成并告警） |
+| proxy_config | `proxy_config` | 保留旧 ID 字符串 | 转换脚本（含内嵌凭据/非法协议跳过） |
+| resource | `resource` | 保留旧 ID 字符串 | 转换脚本 |
+| daily_count | `daily_count` | 保留旧 ID 字符串 | 转换脚本 |
+| sessions（旧 session 表） | `session` | 新建 | 不迁移（Better-Auth 重新登录） |
+| account（旧版 auth0Id 字段） | `account` | 新建 | 从 `user.auth0Id` 拆出（providerId 默认 `auth0`） |
 
 ### 10.2 字段映射要点
 
 | 旧版字段 | 新版字段 | 调整说明 |
 |----------|----------|----------|
-| `Base.id`（自增 number） | `BaseEntity.id`（雪花 ID string） | 主键生成改为 `snowflake.generateId()` |
-| `AclBase.userId`（bigint） | `*.userId`（varchar） | 外键类型跟随主键 |
+| `Base.id`（自增 number） | `BaseEntity.id`（string） | 保留旧数值 ID 字符串（§7 推荐默认 A）；新库后续新建记录仍用雪花 ID |
+| `AclBase.userId`（bigint） | `*.userId`（varchar） | 外键类型跟随主键；用户被跳过（demo）时其业务数据跳过并告警 |
 | `User.username` | `User.name` | 以 email 为主登录名 |
-| `User.roles[]` | `User.role` | 多角色简化为单角色，取最高权限 |
-| `User.accessToken` | `Account`（providerId=local） | 或保留为独立字段（待定） |
-| `User.auth0Id` | `Account`（providerId=auth0） | OIDC 绑定关系拆到 account 表 |
-| `Feed.categoryId` | `Feed.categoryId` | 类型 bigint → varchar |
-| `Feed.isFullText` | `Feed.isFullText` | 保持 |
-| `Article.guid` | `Article.guid` | 保持非唯一索引（避免跨用户冲突） |
-| `Hook.config`（simple-json） | `Hook.config`（json） | 类型调整 |
-| `WebhookLog` | `HookLog` | 更名，新增 retryCount |
+| `User.roles[]` | `User.role` | 多角色简化为单角色，取最高权限（admin > user）；含 demo 的用户跳过 |
+| `User.password`（bcrypt） | `Account.password`（Better-Auth scrypt） | 哈希算法不兼容，不迁移；用 `--admin-email` + `MIGRATION_ADMIN_PASSWORD` 引导管理员新密码或迁移后由管理端重置 |
+| `User.accessToken` | — | 默认不迁移（旧 API Token 语义未纳入；如需迁移待用户另行确认） |
+| `User.auth0Id` | `Account`（providerId 默认 `auth0`，accountId=auth0Id） | 使用新 OIDC 配置时需将 `OIDC_PROVIDER_ID` 设为 `auth0`（或迁移时指定 `--auth0-provider-id`）以匹配 |
+| `Feed.categoryId` / `proxyConfigId` | 同名字段（varchar） | 缺失/被跳过引用置空并告警；`cron` 未知值回退 `EVERY_10_MINUTES` |
+| `Article.guid` | `Article.guid` | 保持非唯一索引（避免跨用户冲突）；旧 `isRead` 无对应字段，迁移为未读 |
+| `Hook.config/filter/filterout`（simple-json） | `Hook.config/filter/filterout`（json） | 非法 JSON 回退 `{}` 并告警；未知 Hook 类型跳过 |
+| `WebhookLog` | `HookLog` | 更名，新增 `retryCount=0`；data/headers 递归脱敏并截断 8KB |
 
 ### 10.3 连接表映射
 
-> 新版多对多关系建议通过 `@JoinTable({ name })` 显式指定表名，保持与旧版一致，避免命名策略生成难以迁移的表名。
+> 新版多对多关系使用显式表名，迁移脚本按旧版自动连接表名读取并写入新表名。
 
 | 旧版连接表 | 新版连接表 | 说明 |
 |------------|------------|------|
-| `feed_hooks` | `feed_hooks` | 显式指定表名 |
-| `feed_custom_queries` | `feed_custom_queries` | 显式指定表名 |
-| `category_custom_queries` | `category_custom_queries` | 显式指定表名 |
-| `webhook_log_articles` | `hook_log_articles` | 显式指定表名 |
+| `feed_hooks_hook`（feedId, hookId） | `feed_hooks`（feed_id, hook_id） | 保留两端存在性校验 |
+| `custom_query_categories_category`（customQueryId, categoryId） | `category_custom_queries`（custom_query_id, category_id） | 保留两端存在性校验 |
+| `custom_query_feeds_feed`（customQueryId, feedId） | `feed_custom_queries`（custom_query_id, feed_id） | 保留两端存在性校验 |
+| `webhook_log_articles_article`（webhookLogId, articleId） | `hook_log_articles`（hook_log_id, article_id） | 保留两端存在性校验 |
 
 ### 10.4 迁移步骤
 
-1. **导出**：从旧版数据库导出各表数据（SQLite 直接复制 / MySQL、Postgres 使用 `mysqldump`、`pg_dump`）。
-2. **映射**：编写一次性转换脚本（`scripts/migrate/`），完成字段映射、JSON 类型转换（`simple-json` → `json`）。
-3. **ID 重写**：为每行生成雪花 ID，并重写所有外键引用（`category_id`、`feed_id`、`hook_id` 等）。
-4. **导入**：按依赖顺序导入（user → category → proxy_config → feed → article → hook → custom_query → resource → daily_count → hook_log）。
-5. **验证**：对账各表行数与统计字段（参考旧版 `daily_count` 数据）。
+1. **备份与准备**：停止写入或使用备份副本；SQLite 目标先复制文件（或使用 CLI `--backup` 通过 SQLite backup API 生成一致快照），PostgreSQL/MySQL 使用 `pg_dump`/`mysqldump`；目标库先执行新版迁移。
+2. **演练（dry-run）**：`pnpm run migrate:legacy -- --source <旧库> --target <新库> --dry-run --report report.json`，核对各表 read/计划写入/跳过与告警（不写入目标；不执行最终唯一约束/长度校验）。
+3. **正式迁移**：去掉 `--dry-run` 执行；旧主键与 CustomQuery key 原样保留；已存在 id 行跳过（幂等）；失败整体回滚。
+4. **管理员密码引导**：`--admin-email <email>` + 环境变量 `MIGRATION_ADMIN_PASSWORD`（≥8 字符）为管理员设置 Better-Auth 兼容密码（bcrypt 哈希不迁移）；其余用户由管理端重置密码。
+5. **验证**：对账各表行数与告警计数、抽查旧 CustomQuery URL、旧 UI 路由 301 重定向、旧环境变量映射（`DATABASE_*`→`DB_*`、`DATABASE_SSL`→`DB_SSL`、`SESSION_SECRET`→`BETTER_AUTH_SECRET`、`BASE_URL`→`BETTER_AUTH_URL`、`ENABLE_REGISTER`→`DISABLE_REGISTRATION`、`AUTH0_*`→`OIDC_*`）。
 
 ### 10.5 迁移脚本约定
 
-- 迁移脚本放 `scripts/migrate/`，使用 `.mjs` 或 `.ts`，导出纯函数便于测试。
-- 脚本只读旧库、写入新库，不修改旧库数据。
-- 支持 `--dry-run` 模式，先输出映射统计再实际写入。
-- 迁移完成后输出审计报告（各表成功/失败/跳过行数）。
+- 迁移脚本位于 `scripts/migrate/`（入口 `scripts/migrate-legacy.mjs`，`pnpm run migrate:legacy`），转换逻辑导出纯函数便于测试。
+- 源库只读（SQLite `readonly` + `query_only`；MySQL/PostgreSQL 只读会话且仅 SELECT），目标写入参数化 + 事务；禁止源/目标指向同一数据库。
+- 支持 SQLite/MySQL/PostgreSQL 源与目标（真实容器实测：`scripts/migrate/engines.integration.test.mjs`，需 `MIGRATION_ENGINE_SMOKE=1` 与本地容器）。
+- 报告 JSON 不包含密码、token、密钥或配置原文；旧日志 data/headers 脱敏后迁移。
