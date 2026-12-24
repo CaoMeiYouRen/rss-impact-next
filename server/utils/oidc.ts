@@ -22,6 +22,8 @@ export interface OidcPublicProvider {
 
 const DEFAULT_SCOPES = ['openid', 'email', 'profile']
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+const RESERVED_PROVIDER_IDS = new Set(['credential'])
+const MAX_PROVIDER_ID_LENGTH = 64
 
 function trimmedOrUndefined(value: string | undefined): string | undefined {
     const trimmed = value?.trim()
@@ -65,6 +67,9 @@ export function resolveOidcConfig(env: NodeJS.ProcessEnv = process.env): OidcPro
         if (env.NODE_ENV === 'production' && parsed.protocol === 'http:' && !LOCAL_HOSTS.has(parsed.hostname)) {
             return null
         }
+        if (parsed.search || parsed.hash) {
+            return null
+        }
         discoveryUrl = parsed.toString()
     } else {
         const parsedIssuer = isValidHttpUrl(issuer ?? '')
@@ -74,14 +79,21 @@ export function resolveOidcConfig(env: NodeJS.ProcessEnv = process.env): OidcPro
         if (env.NODE_ENV === 'production' && parsedIssuer.protocol === 'http:' && !LOCAL_HOSTS.has(parsedIssuer.hostname)) {
             return null
         }
+        if (parsedIssuer.search || parsedIssuer.hash) {
+            return null
+        }
         discoveryUrl = `${parsedIssuer.toString().replace(/\/+$/u, '')}/.well-known/openid-configuration`
+    }
+    const providerId = normalizeProviderId(env.OIDC_PROVIDER_ID)
+    if (providerId.length > MAX_PROVIDER_ID_LENGTH || RESERVED_PROVIDER_IDS.has(providerId)) {
+        return null
     }
     const scopes = (trimmedOrUndefined(env.OIDC_SCOPES) ?? DEFAULT_SCOPES.join(' '))
         .split(/\s+/u)
         .map((scope) => scope.trim())
         .filter(Boolean)
     return {
-        providerId: normalizeProviderId(env.OIDC_PROVIDER_ID),
+        providerId,
         displayName: trimmedOrUndefined(env.OIDC_DISPLAY_NAME) ?? 'OIDC',
         clientId,
         clientSecret,
@@ -92,8 +104,15 @@ export function resolveOidcConfig(env: NodeJS.ProcessEnv = process.env): OidcPro
 
 /** 是否存在 OIDC 相关环境变量（用于配置不完整告警） */
 export function hasAnyOidcEnv(env: NodeJS.ProcessEnv = process.env): boolean {
-    return [env.OIDC_ISSUER, env.OIDC_DISCOVERY_URL, env.OIDC_CLIENT_ID, env.OIDC_CLIENT_SECRET]
-        .some((value) => Boolean(trimmedOrUndefined(value)))
+    return [
+        env.OIDC_ISSUER,
+        env.OIDC_DISCOVERY_URL,
+        env.OIDC_CLIENT_ID,
+        env.OIDC_CLIENT_SECRET,
+        env.OIDC_PROVIDER_ID,
+        env.OIDC_DISPLAY_NAME,
+        env.OIDC_SCOPES,
+    ].some((value) => Boolean(trimmedOrUndefined(value)))
 }
 
 /** 公开给登录/注册页的 provider 列表（不含 client secret 等敏感字段） */

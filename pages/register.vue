@@ -123,9 +123,7 @@ async function onOAuthSignIn(providerId: string): Promise<void> {
             oauthSubmitting.value = null
             return
         }
-        if (result?.data?.url) {
-            window.location.assign(result.data.url)
-        }
+        // 成功时由 Better-Auth 客户端 redirectPlugin 校验安全协议后自动跳转
     } catch (error: unknown) {
         formErrorKey.value = getAuthErrorKey(normalizeAuthError(error))
         oauthSubmitting.value = null

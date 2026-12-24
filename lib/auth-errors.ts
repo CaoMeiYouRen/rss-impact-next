@@ -123,5 +123,8 @@ export function getOAuthErrorKey(code: string | null | undefined): string {
     if (normalized === 'oauth_provider_not_found') {
         return 'auth.errors.oauthUnavailable'
     }
+    if (normalized === 'signup_disabled') {
+        return 'auth.errors.oauthSignUpDisabled'
+    }
     return 'auth.errors.oauthFailed'
 }
