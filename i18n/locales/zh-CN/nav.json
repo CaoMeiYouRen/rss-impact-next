@@ -23,6 +23,8 @@
     "hooks": "Hook",
     "customQueries": "自定义查询",
     "resources": "资源",
-    "hookLogs": "Hook 日志"
+    "hookLogs": "Hook 日志",
+    "adminSystem": "系统信息",
+    "adminDailyCount": "每日统计"
   }
 }

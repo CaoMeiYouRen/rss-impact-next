@@ -23,6 +23,8 @@
     "hooks": "Hooks",
     "customQueries": "Custom queries",
     "resources": "Resources",
-    "hookLogs": "Hook logs"
+    "hookLogs": "Hook logs",
+    "adminSystem": "System",
+    "adminDailyCount": "Daily stats"
   }
 }

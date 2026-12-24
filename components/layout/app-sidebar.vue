@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { Database, FileText, Folder, Globe, Home, Info, Link as LinkIcon, Rss, ScrollText, UserRound, Users, Webhook } from '@lucide/vue'
+import { ChartColumn, Database, FileText, Folder, Globe, Home, Info, Link as LinkIcon, Rss, ScrollText, Server, UserRound, Users, Webhook } from '@lucide/vue'
 import { stripLocalePrefix } from '~/i18n/config/locale-registry'
 import { useAuth } from '~/composables/use-auth'
 
@@ -39,6 +39,12 @@ const navItems: NavItem[] = [
     { to: '/proxy-configs', labelKey: 'workbench.proxy', icon: Globe },
     { to: '/personal', labelKey: 'workbench.personal', icon: UserRound },
     { to: '/about', labelKey: 'nav.about', icon: Info },
+]
+
+const adminItems: NavItem[] = [
+    { to: '/admin/users', labelKey: 'nav.adminUsers', icon: Users },
+    { to: '/admin/system', labelKey: 'nav.adminSystem', icon: Server },
+    { to: '/admin/daily-count', labelKey: 'nav.adminDailyCount', icon: ChartColumn },
 ]
 
 const businessPath = computed(() => {
@@ -97,11 +103,17 @@ const hideLabels = computed(() => props.collapsed && !props.inDrawer)
             >
                 {{ t('nav.adminTitle') }}
             </h2>
-            <span
-                class="nav-item nav-item--disabled"
-                aria-disabled="true"
+            <NuxtLink
+                v-for="item in adminItems"
+                :key="item.to"
+                :to="localePath(item.to)"
+                class="nav-item"
+                :class="{'nav-item--active': isActive(item.to)}"
+                :aria-current="isActive(item.to) ? 'page' : undefined"
+                @click="emit('navigate')"
             >
-                <Users
+                <component
+                    :is="item.icon"
                     class="nav-icon"
                     :size="20"
                     aria-hidden="true"
@@ -109,12 +121,8 @@ const hideLabels = computed(() => props.collapsed && !props.inDrawer)
                 <span
                     class="nav-label"
                     :class="{'sr-only': hideLabels}"
-                >{{ t('nav.adminUsers') }}</span>
-                <span
-                    v-if="!hideLabels"
-                    class="nav-soon"
-                >{{ t('common.comingSoon') }}</span>
-            </span>
+                >{{ t(item.labelKey) }}</span>
+            </NuxtLink>
         </div>
     </aside>
 </template>
