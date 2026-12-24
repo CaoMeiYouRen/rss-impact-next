@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import type { IncomingMessage } from 'node:http'
 import { describe, expect, it } from 'vitest'
 import { AUTH_BODY_LIMIT, DEFAULT_BODY_LIMIT, IMPORT_BODY_LIMIT, getBodyLimitForPath, readStreamWithLimit } from './body-limit'
@@ -24,5 +24,17 @@ describe('请求体大小限制', () => {
     it('超过上限时返回 413 错误', async () => {
         await expect(readStreamWithLimit(createStream(['1234', '5678']), 6))
             .rejects.toMatchObject({ statusCode: 413 })
+    })
+
+    it('流中断或连接关闭时拒绝并清理', async () => {
+        const aborted = new PassThrough()
+        const abortPromise = readStreamWithLimit(aborted as unknown as IncomingMessage, 1024)
+        aborted.emit('aborted')
+        await expect(abortPromise).rejects.toThrow('请求体读取中断')
+
+        const closed = new PassThrough()
+        const closePromise = readStreamWithLimit(closed as unknown as IncomingMessage, 1024)
+        closed.emit('close')
+        await expect(closePromise).rejects.toThrow('请求体连接已关闭')
     })
 })
