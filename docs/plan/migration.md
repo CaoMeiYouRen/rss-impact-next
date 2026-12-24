@@ -1,6 +1,6 @@
 # RSS Impact Next 迁移方案
 
-> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A 已完成，3B 待实施），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；3B/3C/3D 按序待实施（旧库 ID 策略等数据迁移裁定仍待用户确认）。
+> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A/3B 已完成，3C 待实施），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；3C/3D 按序待实施（旧库 ID 策略等数据迁移裁定仍待用户确认）。
 
 ## 1. 概述
 
@@ -72,13 +72,13 @@
 
 ## 4. 功能迁移矩阵
 
-> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待实施）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 已立项，3S-A/3S-B/3A 已完成，3B–3D 按序待实施）。
+> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待实施）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 已立项，3S-A/3S-B/3A/3B 已完成，3C/3D 按序待实施）。
 
 | 旧版功能 | 目标阶段 | 状态 | 备注 |
 |----------|----------|------|------|
 | 工程基础设施（多环境配置、统一响应、错误处理） | Phase 1 | 已迁移 | `server/utils/config.ts`、`api-response.ts`、`error-handler.ts` |
 | 数据库多引擎（SQLite/MySQL/Postgres） | Phase 1 | 已迁移 | TypeORM + `CustomColumn` 兼容层；SQLite 全量迁移实测，PostgreSQL/MySQL 真实实例验证待阶段 3C |
-| 用户认证（注册/登录/会话） | Phase 1 | 已迁移 | Better-Auth，`/api/auth/*`；OIDC/Auth0 第三方登录规划中（阶段 3B） |
+| 用户认证（注册/登录/会话） | Phase 1 / 3B | 已迁移 | Better-Auth，`/api/auth/*`；3B 完成可选 OIDC/Auth0 第三方登录（`genericOAuth` + 环境变量开关，未配置保持仅密码登录）与个人资料名称编辑 |
 | UI 基础框架（caomei-ui、布局、暗黑模式、i18n、a11y） | 新定位阶段 1 | 已迁移 | `caomei-ui@1.9.0` + `@lucide/vue` + `@nuxtjs/i18n` + Playwright/axe；PrimeVue 已移除 |
 | 后台任务骨架（Nitro Tasks + 日志） | Phase 1 | 已迁移 | `server/tasks/*`（含 rss-fetch / hook-retention） |
 | 用户/会话/账户数据模型 | Phase 1 | 已迁移 | `server/entities/*`；`Account` 预留 OIDC 绑定 |
@@ -104,7 +104,7 @@
 | 资源管理（下载文件管理） | 新定位阶段 2 | 已迁移 | 2D：ResourceService、`/api/resources` 只读/删除、清理任务 |
 | 日统计（Daily Count） | 新定位阶段 3A | 已迁移（3A 完成） | 2A 实体/迁移；3A 完成 `DailyCountService` 聚合/幂等重算、每日 01:00 任务、`/api/admin/daily-count` 与 `/admin/daily-count` 页面（真实 PG/MySQL 验证归 3C） |
 | 系统管理（OS 信息、用户管理） | 新定位阶段 3A | 已迁移（3A 完成） | 3A 完成 `/admin/users`、`/admin/system`、`/api/admin/*`（admin-only）、用户 CRUD/保护/脱敏、系统信息脱敏、SQLite VACUUM、空订阅清理 |
-| Auth0 / OIDC 第三方登录 | 新定位阶段 3B | 规划中（待实施） | 旧版 Auth0 + 草梅 Auth；Better-Auth 集成方案待 spike |
+| Auth0 / OIDC 第三方登录 | 新定位阶段 3B | 已迁移（3B 完成） | 3B 采用 Better-Auth `genericOAuth`（OIDC discovery，Auth0 由 issuer 派生）；环境变量可选开关、mock provider 测试；禁止按邮箱自动合并；真实 IdP 凭据联调待部署验证 |
 | Redis 缓存 | 未排期 | 规划中（待裁定） | 当前 CustomQuery 使用单实例内存 TTL 缓存；多实例共享缓存/限流待后续裁定（阶段 3 默认不纳入） |
 | Docker 部署与 CI/CD 质量门禁 | 新定位阶段 3D | 部分完成（基础已交付；3D 待实施） | Docker 镜像/Compose 基础与 CI 4 工作流已落地；备份恢复演练、发布 checklist 与交付验收规划中（阶段 3D，待实施） |
 
@@ -153,7 +153,7 @@
 | push-all-in-one | 推送通知渠道 | 已迁移（阶段 2B/2C） |
 | OpenAI 兼容接口 | AI 总结 / 分类生成 | 已迁移（阶段 2C） |
 | qBittorrent WebAPI | BitTorrent 自动下载 | 已迁移（阶段 2D） |
-| Auth0 / OIDC Provider | 第三方一键登录 | 规划中（阶段 3B，待实施） |
+| Auth0 / OIDC Provider | 第三方一键登录 | 已迁移（阶段 3B，可选环境变量开关；本地 mock provider 验证，真实凭据待部署联调） |
 | Redis | 缓存 | 未排期（当前仅 CustomQuery 单实例内存缓存；多实例共享待裁定） |
 
 ## 8. 风险与兼容性

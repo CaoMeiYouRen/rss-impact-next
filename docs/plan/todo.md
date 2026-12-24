@@ -5,7 +5,7 @@
 
 > **阶段 2 已完成（2026-12-22）**：用户确认阶段 2 实施规划及 §8 全部待确认项（按推荐执行），2A–2F 已全部完成并独立 Review Gate Pass；完成记录、验证边界与残余见下方阶段 2 章节。规划依据：[阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)。
 >
-> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A、3S-B、3A 已完成，下一步 3B。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
+> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A、3S-B、3A、3B 已完成，下一步 3C。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
 
 ## 新定位承接 · 阶段 3（2026-12-24 正式立项并实施）
 
@@ -27,10 +27,13 @@
   - 进度：已完成（2026-12-24）；新增 `middleware/admin.ts` 与 `/admin/users`、`/admin/system`、`/admin/daily-count` 页面（侧栏 admin 链接、双语词条、移动卡片、暗色）；新增 `/api/admin/users`（列表脱敏/搜索/角色过滤、创建 Better-Auth 兼容哈希密码、更新名称/角色/重置密码吊销会话、删除清理 Session/Account 且禁止自删/删除或降级最后一个管理员）、`/api/admin/system`（脱敏运行时/数据库信息、SQLite VACUUM 仅 SQLite、空订阅清理仅禁用不删除）、`/api/admin/daily-count`（按日聚合/幂等取最大值/全 0 跳过、最近 N 天含今天重算、日期范围分页查询）；新增 `DailyCountService` 与每日 01:00 `daily-count` 任务；修复 SQLite 下 Better-Auth ISO 与 TypeORM 时间字符串混合导致的排序/统计边界（用户列表排序、用户计数按 UTC 归一化）；管理端敏感写操作（用户创建/更新/删除、VACUUM、空订阅清理）写入结构化审计日志（`[admin-audit]`：actorId/targetId/action/脱敏摘要，不记录密码与邮箱原文）；用户写入与日统计 upsert 增加进程内串行锁。
   - 验证边界：真实 PostgreSQL/MySQL 未连接（VACUUM 仅 SQLite 已断言 400，系统信息其余引擎为 best-effort 查询；真实跨引擎验证归 3C）；删除用户仅清理认证数据，业务数据按旧版语义保留并在确认文案说明；空订阅清理按订阅所属用户判断关联（旧版语义，跨用户引用不保护）；并发保护为单实例进程内锁，多实例需共享锁/数据库唯一约束（`daily_count.date` 唯一约束与跨实例原子 upsert 未引入，登记残余）。
   - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3a.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`pnpm run test:e2e`（含新增 admin.spec、admin-visual、a11y 管理端）通过；UI 记录 `artifacts/ui-validation/2026-12-24-3a-ui-validation.md` 与 `artifacts/ui-validation/2026-12-24-3a/`。
-- [ ] **3B 认证/账号补齐** (Priority: High) — **下一步**
+- [x] **3B 认证/账号补齐** (Priority: High) — **已完成（2026-12-24）**
   - 范围：可选 OIDC/Auth0（Better-Auth 能力 spike + mock 测试）、个人资料编辑；演示模式/邮箱验证/密码重置/旧 accessToken 按待裁定项处理。
   - 验收：配置开关显隐、绑定/冲突规则、密钥脱敏、回归测试与 Review Gate Pass。
-- [ ] **3C 旧库迁移与兼容** (Priority: High)
+  - 进度：已完成（2026-12-24）；按 §7 推荐 A 采用 Better-Auth 1.7.31 内置 `genericOAuth`（OIDC discovery，Auth0 通过 issuer 派生）：`OIDC_ISSUER`/`OIDC_DISCOVERY_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、可选 `OIDC_PROVIDER_ID`/`OIDC_DISPLAY_NAME`/`OIDC_SCOPES`；未配置/不完整保持仅邮箱密码登录；生产环境非本机明文端点拒绝；`DISABLE_REGISTRATION=true` 同时禁止 OIDC 新用户自动注册；显式 `accountLinking.disableImplicitLinking: true` 禁止按邮箱自动合并，同邮箱未绑定返回 `account_not_linked` 并重定向登录页本地化提示；登录/注册页按 `/api/auth-providers` 公开列表显隐第三方按钮（不泄露密钥）；个人资料页支持修改显示名称（`PUT /api/profile` Zod 校验，仅接受 name，忽略提权字段）；未实现演示模式/邮箱验证/密码重置/旧 accessToken（§7 推荐 A：待 SMTP 通道与单独裁定）。
+  - 验证边界：OIDC 全流程以本地 mock provider（discovery/authorize/token/userinfo）集成测试验证，未连接真实 Auth0/外部 OIDC 凭据（真实 IdP 联调需用户提供凭据与回调地址，归人工/部署验证）；未新增依赖。
+  - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3b.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`server/api/auth-oidc.test.ts` 4 用例、`server/utils/oidc.test.ts` 5 用例、`tests/unit/auth/auth-errors.test.ts` 通过；`pnpm run test:e2e`（含 auth-shell 新增 OIDC 隐藏/OAuth 错误提示/个人资料编辑、a11y 个人中心、auth-profile-visual）通过；UI 记录 `artifacts/ui-validation/2026-12-24-3b-ui-validation.md` 与 `artifacts/ui-validation/2026-12-24-3b/`。
+- [ ] **3C 旧库迁移与兼容** (Priority: High) — **下一步**
   - 范围：只读旧库迁移 CLI（SQLite/MySQL/PostgreSQL，ID 策略待裁定）、`--dry-run`/报告/备份回滚、旧 fixture 与测试、旧路由重定向、环境变量映射、真实 PostgreSQL/MySQL 容器验证。
   - 验收：dry-run 0 未解释丢失、样本导入可登录/旧 URL 兼容、源库只读、回滚演练、Review Gate Pass。
 - [ ] **3D 交付与发布准备** (Priority: High)
