@@ -5,7 +5,7 @@
 
 > **阶段 2 已完成（2026-12-22）**：用户确认阶段 2 实施规划及 §8 全部待确认项（按推荐执行），2A–2F 已全部完成并独立 Review Gate Pass；完成记录、验证边界与残余见下方阶段 2 章节。规划依据：[阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)。
 >
-> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A、3S-B、3A、3B 已完成，下一步 3C。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
+> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A、3S-B、3A、3B、3C 已完成，下一步 3D。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
 
 ## 新定位承接 · 阶段 3（2026-12-24 正式立项并实施）
 
@@ -33,10 +33,13 @@
   - 进度：已完成（2026-12-24）；按 §7 推荐 A 采用 Better-Auth 1.7.31 内置 `genericOAuth`（OIDC discovery，Auth0 通过 issuer 派生）：`OIDC_ISSUER`/`OIDC_DISCOVERY_URL`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET`、可选 `OIDC_PROVIDER_ID`/`OIDC_DISPLAY_NAME`/`OIDC_SCOPES`；未配置/不完整保持仅邮箱密码登录；生产环境非本机明文端点拒绝；`DISABLE_REGISTRATION=true` 同时禁止 OIDC 新用户自动注册；显式 `accountLinking.disableImplicitLinking: true` 禁止按邮箱自动合并，同邮箱未绑定返回 `account_not_linked` 并重定向登录页本地化提示；登录/注册页按 `/api/auth-providers` 公开列表显隐第三方按钮（不泄露密钥）；个人资料页支持修改显示名称（`PUT /api/profile` Zod 校验，仅接受 name，忽略提权字段）；未实现演示模式/邮箱验证/密码重置/旧 accessToken（§7 推荐 A：待 SMTP 通道与单独裁定）。
   - 验证边界：OIDC 全流程以本地 mock provider（discovery/authorize/token/userinfo）集成测试验证（含回调路径 `/api/auth/callback/{providerId}`、篡改 state 拒绝、`DISABLE_REGISTRATION=true` 禁止 OIDC 新用户注册），未连接真实 Auth0/外部 OIDC 凭据（真实 IdP 联调需用户提供凭据与回调地址，归人工/部署验证）；OAuth 回调错误统一重定向默认语言 `/login?error=...`（英文用户错误提示语言前缀丢失为已知边界）；`OIDC_PROVIDER_ID=credential` 等保留/超长值视为无效配置；未新增依赖。
   - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3b.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`server/api/auth-oidc.test.ts` 5 用例（含回调路径 `/api/auth/callback/mock-oidc` 与篡改/缺失 state 拒绝）、`server/api/auth-oidc-disabled-registration.test.ts` 1 用例（`DISABLE_REGISTRATION=true` 拒绝邮箱与 OIDC 新注册）、`server/utils/oidc.test.ts` 7 用例（含保留 providerId/超长/明文 discovery/issuer query 校验）、`tests/unit/auth/auth-errors.test.ts` 4 用例通过；`pnpm run test:e2e`（含 auth-shell 新增 OIDC 隐藏/OAuth 错误提示/个人资料编辑、a11y 个人中心、auth-profile-visual）通过；UI 记录 `artifacts/ui-validation/2026-12-24-3b-ui-validation.md` 与 `artifacts/ui-validation/2026-12-24-3b/`。
-- [ ] **3C 旧库迁移与兼容** (Priority: High) — **下一步**
+- [x] **3C 旧库迁移与兼容** (Priority: High) — **已完成（2026-12-24）**
   - 范围：只读旧库迁移 CLI（SQLite/MySQL/PostgreSQL，ID 策略待裁定）、`--dry-run`/报告/备份回滚、旧 fixture 与测试、旧路由重定向、环境变量映射、真实 PostgreSQL/MySQL 容器验证。
   - 验收：dry-run 0 未解释丢失、样本导入可登录/旧 URL 兼容、源库只读、回滚演练、Review Gate Pass。
-- [ ] **3D 交付与发布准备** (Priority: High)
+  - 进度：已完成（2026-12-24）；新增 `scripts/migrate-legacy.mjs` + `scripts/migrate/{constants,transform,adapters,runner,cli}.mjs`（`pnpm run migrate:legacy`）：源库只读（SQLite readonly+query_only / MySQL·PG 只读会话）、目标写入参数化事务、旧主键保留为字符串（§7 推荐默认 A）、旧 CustomQuery id/key 原样保留（缺失/重复 key 生成并告警）、旧 bcrypt 哈希不迁移、demo 用户/含凭据代理 URL/旧 accessToken 不迁移并计数告警、旧 HookLog data/headers 递归脱敏截断、关联表校验缺失引用、幂等重跑跳过已存在行、`--dry-run`/`--report`/`--backup`（SQLite）/`--admin-email`+`MIGRATION_ADMIN_PASSWORD` 引导管理员新密码（Better-Auth scrypt）；新增合成旧库 fixture（`tests/fixtures/legacy-db/legacy-{schema,data}.sql`）与转换/执行器/CLI 测试；新增旧 UI 路由 301 重定向（`server/middleware/legacy-routes.ts`，保留 locale 前缀与查询串）与旧环境变量兼容映射（`server/utils/env-compat.ts`：`DATABASE_*`→`DB_*`、`DATABASE_SSL`→`DB_SSL`、`SESSION_SECRET`→`BETTER_AUTH_SECRET`、`BASE_URL`→`BETTER_AUTH_URL`、`ENABLE_REGISTER`→`DISABLE_REGISTRATION` 反转、`AUTH0_*`→`OIDC_*` 且 providerId 默认 auth0；新变量优先）；修复 MySQL 迁移分支（反引号标识符、无临时表重建、`feed.url`/`article.guid` 前缀索引 512、布尔 0/1 默认、verification 表）并为 MySQL/PG 运行时增加 `DB_SSL` 支持。
+  - 验证边界：真实 PostgreSQL/MySQL 使用本地容器（postgres:16-alpine / mysql:8.4）验证：新版迁移、SQLite fixture→PG/MySQL 目标迁移、幂等重跑、PG/MySQL 作为只读源库→SQLite 目标迁移全部通过；真实生产旧库数据迁移、旧 REST API 全量兼容、旧会话/下载文件本体迁移不在自动范围（旧 API 兼容为非目标；真实迁移需人工在备份副本上执行）；真实 Auth0 凭据联调仍待人工。
+  - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3c.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`scripts/migrate/transform.test.mjs`、`runner.test.mjs`、`server/utils/{legacy-routes,env-compat}.test.ts`、`server/database/hook-schema-migration.test.ts` 通过；`tests/e2e/legacy-routes.spec.ts` 通过；容器实测记录见 Review 记录与 `docs/usage.md`。
+- [ ] **3D 交付与发布准备** (Priority: High) — **下一步**
   - 范围：Docker/Compose 加固与容器冒烟、备份恢复演练、部署/升级/迁移/回退文档、发布 checklist（不自动发布）。
   - 验收：容器/Compose smoke、文档检查、全量门禁与 Review Gate Pass；发布授权待用户确认。
 
