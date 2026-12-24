@@ -26,7 +26,7 @@
   - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估；Docker 交付不作为阶段 2 前置（Docker/CI 已在阶段 2 期间独立加固，阶段 3D 继续交付演练）。
   - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate；推送前须经用户确认并完成安全审计、UI 审计与秘密数据检查。
 - [ ] **阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付**（估算 15–23.5 人日；**2026-12-24 已正式立项，方案 B 实施中，3S-A/3S-B/3A/3B 已完成，3C 待实施**）
-  - 状态：已立项（2026-12-24）；3S-A、3S-B、3A 与 3B（均 Review Gate Pass）已完成 → 下一步 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量/真实 PG+MySQL 验证 → 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量/真实 PG+MySQL 验证 → 3D Docker/CI/文档/发布 checklist；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
+  - 状态：已立项（2026-12-24）；3S-A、3S-B、3A 与 3B（均 Review Gate Pass）已完成 → 下一步 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量/真实 PG+MySQL 验证 → 3D Docker/CI/文档/发布 checklist；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
   - 前置：阶段 1/2 实体与页面；旧库样本；§7 待裁定项（ID 策略、admin 边界、OIDC/账号范围、demo、残余收敛纳入等）确认。
   - 验收：非管理员不可访问管理端；迁移 dry-run/样本验证与回滚；旧 CustomQuery URL 兼容；单 Docker 应用可用；不自动发布（首个发布需用户单独确认）。
 - [ ] **阶段 4：AI 友好增强（可选，后置）**（估算 5–10 人日）
