@@ -2,6 +2,12 @@ name: Publish Docker Image
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: '是否构建并推送多架构镜像到镜像仓库（需用户明确授权）'
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - master
@@ -33,6 +39,7 @@ on:
       - 'vitest.config.ts'
 
 # 发布期间不取消正在进行的运行，避免多仓库 manifest 只更新了一部分
+# 说明：push 到 master 仅执行 test；镜像构建与推送仅通过 workflow_dispatch 且显式 publish=true 手动触发（需用户明确授权，不自动发布）
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -68,8 +75,8 @@ jobs:
   build:
     name: Build (${{ matrix.platform }})
     needs: test
-    # 仅允许 master 分支发布构建/推送；workflow_dispatch 在非 master 分支仅执行 test
-    if: github.ref == 'refs/heads/master'
+    # 仅在 master 且手动触发并显式 publish=true 时构建/推送镜像；push 到 master 仅执行 test，不自动发布镜像
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
@@ -168,7 +175,7 @@ jobs:
   publish:
     name: Publish multi-arch manifest
     needs: build
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

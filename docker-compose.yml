@@ -1,7 +1,10 @@
 services:
   server:
     build: .
+    image: ${RSS_IMAGE:-rss-impact-next:local}
     restart: unless-stopped
+    init: true
+    read_only: true
     ports:
       - "127.0.0.1:3000:3000"
     environment:
@@ -11,13 +14,47 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET must be set}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL must be set}
       HEALTH_CHECK_SECRET: ${HEALTH_CHECK_SECRET:?HEALTH_CHECK_SECRET must be set}
-      DB_PATH: /app/.data/rss-impact.db
+      DB_PATH: ${DB_PATH:-/app/.data/rss-impact.db}
       DB_MIGRATIONS_RUN: "true"
+      # 可选部署配置（留空时使用应用默认值；SQLite 默认使用 /app/.data 卷）
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      DISABLE_REGISTRATION: ${DISABLE_REGISTRATION:-false}
+      MAX_FEEDS_PER_USER: ${MAX_FEEDS_PER_USER:-500}
+      ALLOW_PRIVATE_FEED_URLS: ${ALLOW_PRIVATE_FEED_URLS:-false}
+      ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION: ${ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION:-false}
+      SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
+      SSRF_ALLOW_PRIVATE_NETWORK: ${SSRF_ALLOW_PRIVATE_NETWORK:-false}
+      SSRF_ALLOWED_CIDRS: ${SSRF_ALLOWED_CIDRS:-}
+      SSRF_BLOCKED_CIDRS: ${SSRF_BLOCKED_CIDRS:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      DATABASE_TYPE: ${DATABASE_TYPE:-sqlite}
+      DB_HOST: ${DB_HOST:-localhost}
+      DB_PORT: ${DB_PORT:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_NAME: ${DB_NAME:-rss_impact}
+      DB_SSL: ${DB_SSL:-false}
+      DB_SSL_REJECT_UNAUTHORIZED: ${DB_SSL_REJECT_UNAUTHORIZED:-true}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_PROVIDER_ID: ${OIDC_PROVIDER_ID:-}
+      OIDC_DISPLAY_NAME: ${OIDC_DISPLAY_NAME:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-}
     volumes:
       - rss-impact-data:/app/.data
       - rss-impact-downloads:/app/data
     tmpfs:
       - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
+    mem_limit: ${SERVER_MEMORY_LIMIT:-1g}
+    cpus: ${SERVER_CPUS:-1.0}
+    stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s

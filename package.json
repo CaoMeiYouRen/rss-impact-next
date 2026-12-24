@@ -31,7 +31,8 @@
     "docs:dev": "vitepress dev docs --open",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "migrate:legacy": "node scripts/migrate-legacy.mjs"
+    "migrate:legacy": "node scripts/migrate-legacy.mjs",
+    "verify:docker": "node scripts/verify/docker-smoke.mjs"
   },
   "dependencies": {
     "@better-auth/utils": "^0.5.3",

@@ -25,6 +25,9 @@ COPY utils ./utils
 
 # better-sqlite3/bcrypt 在 Alpine 无预编译时回退源码构建
 RUN apk add --no-cache python3 make g++
+# 可选 npm registry 镜像（默认使用官方 registry；网络受限环境可 --build-arg NPM_REGISTRY=...）
+ARG NPM_REGISTRY=
+RUN if [ -n "$NPM_REGISTRY" ]; then pnpm config set registry "$NPM_REGISTRY"; fi
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build
 
@@ -42,6 +45,8 @@ RUN mkdir -p /app/.data /app/data/download && chown -R node:node /app
 COPY --from=builder --chown=node:node /app/.output /app/.output
 
 USER node
+
+STOPSIGNAL SIGTERM
 
 EXPOSE 3000
 
