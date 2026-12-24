@@ -51,6 +51,24 @@ describe('OIDC 配置解析', () => {
         expect(resolveOidcConfig({ ...base, OIDC_ISSUER: 'http://idp.example.com', NODE_ENV: 'production' })).toBeNull()
         expect(resolveOidcConfig({ ...base, OIDC_ISSUER: 'http://127.0.0.1:8080', NODE_ENV: 'production' })).not.toBeNull()
         expect(resolveOidcConfig({ ...base, OIDC_ISSUER: 'http://idp.example.com', NODE_ENV: 'development' })).not.toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_DISCOVERY_URL: 'http://idp.example.com/.well-known/openid-configuration', NODE_ENV: 'production' })).toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_DISCOVERY_URL: 'http://127.0.0.1:8080/.well-known/openid-configuration', NODE_ENV: 'production' })).not.toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_ISSUER: 'https://idp.example.com/?a=1' })).toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_ISSUER: 'https://idp.example.com/#frag' })).toBeNull()
+    })
+
+    it('拒绝保留 providerId（credential）与超长 providerId', () => {
+        const base = { OIDC_CLIENT_ID: 'id', OIDC_CLIENT_SECRET: 'secret', OIDC_ISSUER: 'https://idp.example.com' }
+        expect(resolveOidcConfig({ ...base, OIDC_PROVIDER_ID: 'credential' })).toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_PROVIDER_ID: 'Credential' })).toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_PROVIDER_ID: 'a'.repeat(65) })).toBeNull()
+        expect(resolveOidcConfig({ ...base, OIDC_PROVIDER_ID: 'a'.repeat(64) })?.providerId).toBe('a'.repeat(64))
+    })
+
+    it('仅配置展示名/作用域等辅助项也视为存在 OIDC 配置（用于不完整配置告警）', () => {
+        expect(hasAnyOidcEnv({ OIDC_DISPLAY_NAME: 'SSO' })).toBe(true)
+        expect(hasAnyOidcEnv({ OIDC_SCOPES: 'openid' })).toBe(true)
+        expect(hasAnyOidcEnv({ OIDC_PROVIDER_ID: 'oidc' })).toBe(true)
     })
 
     it('公开 provider 列表仅包含 providerId 与展示名，不泄露密钥', () => {

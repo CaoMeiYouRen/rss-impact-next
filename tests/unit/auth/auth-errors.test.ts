@@ -41,6 +41,7 @@ describe('auth error mapping', () => {
         expect(getOAuthErrorKey('email_does_not_match')).toBe('auth.errors.oauthAccountNotLinked')
         expect(getOAuthErrorKey('email_not_verified')).toBe('auth.errors.oauthEmailNotVerified')
         expect(getOAuthErrorKey('oauth_provider_not_found')).toBe('auth.errors.oauthUnavailable')
+        expect(getOAuthErrorKey('signup_disabled')).toBe('auth.errors.oauthSignUpDisabled')
         expect(getOAuthErrorKey('state_not_found')).toBe('auth.errors.oauthFailed')
         expect(getOAuthErrorKey('')).toBe('auth.errors.oauthFailed')
         expect(getOAuthErrorKey(undefined)).toBe('auth.errors.oauthFailed')

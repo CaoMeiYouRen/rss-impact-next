@@ -1,8 +1,8 @@
-import { createServer, type Server } from 'node:http'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import Database from 'better-sqlite3'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { $fetch, setup, url } from '@nuxt/test-utils/e2e'
+import { startMockOidcProvider, type MockOidcProvider, type MockOidcProfile } from '../../tests/mocks/oidc-provider'
 
 const DB_DIR = 'test/.tmp'
 const DB_PATH = `${DB_DIR}/auth-oidc-e2e.db`
@@ -10,102 +10,6 @@ const AUTH_SECRET = 'rss-impact-next-oidc-test-secret-0123456789'
 const CLIENT_ID = 'mock-client-id'
 const CLIENT_SECRET = 'mock-client-secret-do-not-leak'
 
-interface MockProfile {
-    sub: string
-    email: string
-    name: string
-    email_verified: boolean
-}
-
-let mockServer: Server
-let mockBaseUrl = ''
-let currentProfile: MockProfile = {
-    sub: 'sub-default',
-    email: 'oidc-default@example.com',
-    name: 'OIDC Default',
-    email_verified: true,
-}
-const codeProfiles = new Map<string, MockProfile>()
-const tokenProfiles = new Map<string, MockProfile>()
-let codeCounter = 0
-
-async function startMockOidcProvider(): Promise<void> {
-    mockServer = createServer((req, res) => {
-        const requestUrl = new URL(req.url ?? '/', mockBaseUrl)
-        if (requestUrl.pathname === '/.well-known/openid-configuration') {
-            res.writeHead(200, { 'content-type': 'application/json' })
-            res.end(JSON.stringify({
-                issuer: mockBaseUrl,
-                authorization_endpoint: `${mockBaseUrl}/authorize`,
-                token_endpoint: `${mockBaseUrl}/token`,
-                userinfo_endpoint: `${mockBaseUrl}/userinfo`,
-                response_types_supported: ['code'],
-                grant_types_supported: ['authorization_code'],
-                subject_types_supported: ['public'],
-                token_endpoint_auth_methods_supported: ['client_secret_post', 'client_secret_basic'],
-                id_token_signing_alg_values_supported: ['RS256'],
-            }))
-            return
-        }
-        if (requestUrl.pathname === '/authorize') {
-            const redirectUri = requestUrl.searchParams.get('redirect_uri') ?? ''
-            const state = requestUrl.searchParams.get('state') ?? ''
-            codeCounter += 1
-            const code = `mock-code-${codeCounter}`
-            codeProfiles.set(code, currentProfile)
-            res.writeHead(302, {
-                location: `${redirectUri}?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`,
-            })
-            res.end()
-            return
-        }
-        if (requestUrl.pathname === '/token' && req.method === 'POST') {
-            let body = ''
-            req.on('data', (chunk: Buffer) => {
-                body += chunk.toString()
-            })
-            req.on('end', () => {
-                const params = new URLSearchParams(body)
-                const code = params.get('code') ?? ''
-                const profile = codeProfiles.get(code) ?? currentProfile
-                const accessToken = `mock-access-${code}`
-                tokenProfiles.set(accessToken, profile)
-                res.writeHead(200, { 'content-type': 'application/json' })
-                res.end(JSON.stringify({
-                    access_token: accessToken,
-                    token_type: 'Bearer',
-                    expires_in: 3600,
-                    scope: 'openid email profile',
-                }))
-            })
-            return
-        }
-        if (requestUrl.pathname === '/userinfo') {
-            const authorization = req.headers.authorization ?? ''
-            const accessToken = authorization.replace(/^Bearer\s+/iu, '')
-            const profile = tokenProfiles.get(accessToken)
-            if (!profile) {
-                res.writeHead(401, { 'content-type': 'application/json' })
-                res.end(JSON.stringify({ error: 'invalid_token' }))
-                return
-            }
-            res.writeHead(200, { 'content-type': 'application/json' })
-            res.end(JSON.stringify({
-                sub: profile.sub,
-                email: profile.email,
-                email_verified: profile.email_verified,
-                name: profile.name,
-            }))
-            return
-        }
-        res.writeHead(404, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ error: 'not_found' }))
-    })
-    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', () => resolve()))
-    const address = mockServer.address()
-    const port = typeof address === 'object' && address ? address.port : 0
-    mockBaseUrl = `http://127.0.0.1:${port}`
-}
 
 function queryDb<T>(sql: string, params: unknown[] = []): T[] {
     const sqlite = new Database(DB_PATH)
@@ -129,8 +33,8 @@ async function startOAuth(providerId = 'mock-oidc', callbackURL = '/feeds'): Pro
 }
 
 /** 模拟浏览器完整 OAuth 流程：sign-in/social → mock authorize → callback */
-async function completeOAuthFlow(profile: MockProfile, callbackURL = '/feeds'): Promise<{ location: string, cookies: string, callbackUrl: string }> {
-    currentProfile = profile
+async function completeOAuthFlow(profile: MockOidcProfile, callbackURL = '/feeds'): Promise<{ location: string, cookies: string, callbackUrl: string }> {
+    mockProvider.setProfile(profile)
     const { authorizeUrl, stateCookies } = await startOAuth('mock-oidc', callbackURL)
     const authorizeResponse = await fetch(authorizeUrl, { redirect: 'manual' })
     expect(authorizeResponse.status).toBe(302)
@@ -153,7 +57,7 @@ if (existsSync(DB_PATH)) {
     rmSync(DB_PATH)
 }
 mkdirSync(DB_DIR, { recursive: true })
-await startMockOidcProvider()
+const mockProvider: MockOidcProvider = await startMockOidcProvider()
 
 describe('OIDC 第三方登录与个人资料', async () => {
     await setup({
@@ -170,7 +74,7 @@ describe('OIDC 第三方登录与个人资料', async () => {
             AUTH_RATE_LIMIT_MAX: '1000',
             RATE_LIMIT_AUTH_MAX_REQUESTS: '1000',
             RATE_LIMIT_MAX_REQUESTS: '1000',
-            OIDC_ISSUER: mockBaseUrl,
+            OIDC_ISSUER: mockProvider.baseUrl,
             OIDC_CLIENT_ID: CLIENT_ID,
             OIDC_CLIENT_SECRET: CLIENT_SECRET,
             OIDC_PROVIDER_ID: 'mock-oidc',
@@ -183,7 +87,7 @@ describe('OIDC 第三方登录与个人资料', async () => {
     })
 
     afterAll(async () => {
-        await new Promise<void>((resolve) => mockServer?.close(() => resolve()))
+        await mockProvider?.close()
         try {
             if (existsSync(DB_PATH)) {
                 rmSync(DB_PATH)
@@ -206,9 +110,12 @@ describe('OIDC 第三方登录与个人资料', async () => {
         expect(registerHtml).toContain('使用 Mock OIDC 继续')
     })
 
-    it('新用户 OIDC 登录自动建号并幂等绑定，会话不回传第三方 token', async () => {
-        const profile: MockProfile = { sub: 'sub-new-user', email: 'oidc-new@example.com', name: 'OIDC New', email_verified: true }
+    it('新用户 OIDC 登录自动建号并幂等绑定，回调路径正确且会话不回传第三方 token', async () => {
+        const profile: MockOidcProfile = { sub: 'sub-new-user', email: 'oidc-new@example.com', name: 'OIDC New', email_verified: true }
         const first = await completeOAuthFlow(profile)
+        expect(first.callbackUrl.startsWith('/api/auth/callback/mock-oidc?')).toBe(true)
+        expect(first.callbackUrl).toContain('code=mock-code-')
+        expect(first.callbackUrl).toContain('state=')
         expect(first.location).toContain('/feeds')
         const session = await $fetch<{ user: { id: string, email: string, name: string, role: string } }>('/api/auth/get-session', {
             headers: { cookie: first.cookies },
@@ -238,6 +145,21 @@ describe('OIDC 第三方登录与个人资料', async () => {
         expect(userRows[0]?.count).toBe(1)
         const accountRows = queryDb<{ count: number }>('SELECT COUNT(*) AS count FROM account WHERE user_id = ? AND provider_id = ?', [session.user.id, 'mock-oidc'])
         expect(accountRows[0]?.count).toBe(1)
+    })
+
+    it('篡改或缺失 state 的回调被拒绝且不建立会话', async () => {
+        const { stateCookies } = await startOAuth('mock-oidc', '/feeds')
+        const tampered = await fetch(url('/api/auth/callback/mock-oidc?code=mock-code-x&state=tampered-state'), {
+            headers: { cookie: stateCookies },
+            redirect: 'manual',
+        })
+        expect(tampered.status).toBe(302)
+        expect(tampered.headers.get('location') ?? '').toContain('error=')
+        expect(tampered.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ')).not.toContain('session_token')
+
+        const missing = await fetch(url('/api/auth/callback/mock-oidc?code=mock-code-x'), { redirect: 'manual' })
+        expect(missing.status).toBe(302)
+        expect(missing.headers.get('location') ?? '').toContain('error=')
     })
 
     it('同邮箱已有密码账号时不自动合并，返回 account_not_linked 引导且不写入绑定', async () => {
