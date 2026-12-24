@@ -100,6 +100,10 @@ test('@a11y 登录后应用壳与首页无 serious/critical axe 违规', async (
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('无障碍用户')
     await expectNoSeriousAxeViolations(page, '/')
+
+    await page.goto('/personal')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expectNoSeriousAxeViolations(page, '/personal')
 })
 
 test('@a11y 阶段 2 新页面无 serious/critical axe 违规', async ({ page }) => {

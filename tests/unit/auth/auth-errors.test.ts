@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getAuthErrorKey, normalizeAuthError } from '@/lib/auth-errors'
+import { getAuthErrorKey, getOAuthErrorKey, normalizeAuthError } from '@/lib/auth-errors'
 import { isAdminRole } from '@/utils/shared/roles'
 
 describe('auth error mapping', () => {
@@ -29,6 +29,21 @@ describe('auth error mapping', () => {
         expect(getAuthErrorKey({ status: 400, message: 'invalid payload' })).toBe('auth.errors.invalidInput')
         expect(getAuthErrorKey({ message: 'Failed to fetch' })).toBe('errors.network')
         expect(getAuthErrorKey({ status: 500, message: 'internal detail' })).toBe('auth.errors.generic')
+        expect(getAuthErrorKey({ code: 'PROVIDER_NOT_FOUND' })).toBe('auth.errors.oauthUnavailable')
+        expect(getAuthErrorKey({ code: 'OAUTH_LINK_ERROR' })).toBe('auth.errors.oauthAccountNotLinked')
+        expect(getAuthErrorKey({ code: 'EMAIL_NOT_VERIFIED' })).toBe('auth.errors.oauthEmailNotVerified')
+    })
+
+    it('把 OAuth 回调 error 参数映射为 i18n key', () => {
+        expect(getOAuthErrorKey('account_not_linked')).toBe('auth.errors.oauthAccountNotLinked')
+        expect(getOAuthErrorKey('unable_to_link_account')).toBe('auth.errors.oauthAccountNotLinked')
+        expect(getOAuthErrorKey('account_already_linked_to_different_user')).toBe('auth.errors.oauthAccountNotLinked')
+        expect(getOAuthErrorKey('email_does_not_match')).toBe('auth.errors.oauthAccountNotLinked')
+        expect(getOAuthErrorKey('email_not_verified')).toBe('auth.errors.oauthEmailNotVerified')
+        expect(getOAuthErrorKey('oauth_provider_not_found')).toBe('auth.errors.oauthUnavailable')
+        expect(getOAuthErrorKey('state_not_found')).toBe('auth.errors.oauthFailed')
+        expect(getOAuthErrorKey('')).toBe('auth.errors.oauthFailed')
+        expect(getOAuthErrorKey(undefined)).toBe('auth.errors.oauthFailed')
     })
 })
 
