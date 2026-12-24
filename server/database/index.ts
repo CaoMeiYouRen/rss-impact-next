@@ -4,6 +4,7 @@ import type { Database as BetterSqliteDatabase } from 'better-sqlite3'
 import type { DataSource, DataSourceOptions, NamingStrategyInterface } from 'typeorm'
 import { getDateType } from './type'
 import { bundledMigrations } from './migrations'
+import { resolveDbConnectionEnv } from './env'
 import { logger } from '@/server/utils/logger'
 import { applyLegacyEnvAliases } from '@/server/utils/env-compat'
 
@@ -23,7 +24,8 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
         return cachedConfig
     }
     const isDev = process.env.NODE_ENV !== 'production'
-    const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
+    const dbEnv = resolveDbConnectionEnv()
+    const dbType = dbEnv.dbType
 
     // 导入必要的反射元数据
     await import('reflect-metadata')
@@ -79,7 +81,7 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
 
     switch (dbType) {
         case 'sqlite': {
-            const dbPath = process.env.DB_PATH ?? '.data/rss-impact.db'
+            const dbPath = dbEnv.sqlitePath
             const dbDir = dirname(dbPath)
             if (!existsSync(dbDir)) {
                 mkdirSync(dbDir, { recursive: true })
@@ -99,24 +101,24 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
             cachedConfig = {
                 ...baseConfig,
                 type: 'postgres',
-                host: process.env.DB_HOST ?? 'localhost',
-                port: Number(process.env.DB_PORT ?? 5432),
-                username: process.env.DB_USER ?? 'postgres',
-                password: process.env.DB_PASSWORD,
-                database: process.env.DB_NAME ?? 'rss_impact',
-                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
+                host: dbEnv.host,
+                port: dbEnv.port,
+                username: dbEnv.user,
+                password: dbEnv.password,
+                database: dbEnv.database,
+                ssl: dbEnv.ssl ? { rejectUnauthorized: dbEnv.rejectUnauthorized } : undefined,
             } as DataSourceOptions
             return cachedConfig
         case 'mysql':
             cachedConfig = {
                 ...baseConfig,
                 type: 'mysql',
-                host: process.env.DB_HOST ?? 'localhost',
-                port: Number(process.env.DB_PORT ?? 3306),
-                username: process.env.DB_USER ?? 'root',
-                password: process.env.DB_PASSWORD,
-                database: process.env.DB_NAME ?? 'rss_impact',
-                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
+                host: dbEnv.host,
+                port: dbEnv.port,
+                username: dbEnv.user,
+                password: dbEnv.password,
+                database: dbEnv.database,
+                ssl: dbEnv.ssl ? { rejectUnauthorized: dbEnv.rejectUnauthorized } : undefined,
             } as DataSourceOptions
             return cachedConfig
         default:

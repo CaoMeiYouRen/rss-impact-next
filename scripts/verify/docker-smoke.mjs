@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const args = process.argv.slice(2)
-const image = args.includes('--image') ? args[args.indexOf('--image') + 1] : 'rss-impact-next:3d-smoke'
+const image = args.includes('--image') ? args[args.indexOf('--image') + 1] : 'rss-impact-next:smoke'
 const doBuild = args.includes('--build')
 const runId = `${process.pid}-${Date.now()}`
 const containerName = `rss-smoke-${runId}`

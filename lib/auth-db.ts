@@ -15,22 +15,24 @@ import Database from 'better-sqlite3'
 import { createPool as createMysqlPool } from 'mysql2'
 import { Pool as PgPool } from 'pg'
 import { applyLegacyEnvAliases } from '@/server/utils/env-compat'
+import { resolveDbConnectionEnv } from '@/server/database/env'
 
 /** 创建认证数据库实例（Better-Auth 模块初始化时调用，返回 Kysely 实例） */
 export function createAuthDb(): Kysely<never> {
     applyLegacyEnvAliases()
-    const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
+    const dbEnv = resolveDbConnectionEnv()
+    const dbType = dbEnv.dbType
     switch (dbType) {
         case 'postgres': {
             return new Kysely({
                 dialect: new PostgresDialect({
                     pool: new PgPool({
-                        host: process.env.DB_HOST ?? 'localhost',
-                        port: Number(process.env.DB_PORT ?? 5432),
-                        user: process.env.DB_USER ?? 'postgres',
-                        password: process.env.DB_PASSWORD,
-                        database: process.env.DB_NAME ?? 'rss_impact',
-                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
+                        host: dbEnv.host,
+                        port: dbEnv.port,
+                        user: dbEnv.user,
+                        password: dbEnv.password,
+                        database: dbEnv.database,
+                        ssl: dbEnv.ssl ? { rejectUnauthorized: dbEnv.rejectUnauthorized } : undefined,
                     }),
                 }),
             })
@@ -39,18 +41,18 @@ export function createAuthDb(): Kysely<never> {
             return new Kysely({
                 dialect: new MysqlDialect({
                     pool: () => Promise.resolve(createMysqlPool({
-                        host: process.env.DB_HOST ?? 'localhost',
-                        port: Number(process.env.DB_PORT ?? 3306),
-                        user: process.env.DB_USER ?? 'root',
-                        password: process.env.DB_PASSWORD,
-                        database: process.env.DB_NAME ?? 'rss_impact',
-                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
+                        host: dbEnv.host,
+                        port: dbEnv.port,
+                        user: dbEnv.user,
+                        password: dbEnv.password,
+                        database: dbEnv.database,
+                        ssl: dbEnv.ssl ? { rejectUnauthorized: dbEnv.rejectUnauthorized } : undefined,
                     })),
                 }),
             })
         }
         default: {
-            const dbPath = process.env.DB_PATH ?? '.data/rss-impact.db'
+            const dbPath = dbEnv.sqlitePath
             const dbDir = dirname(dbPath)
             if (!existsSync(dbDir)) {
                 mkdirSync(dbDir, { recursive: true })

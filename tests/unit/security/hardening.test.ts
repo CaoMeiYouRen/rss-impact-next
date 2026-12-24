@@ -175,9 +175,11 @@ describe('容器交付加固与发布门禁静态检查', () => {
     it('Docker 镜像构建与推送仅在手动触发且显式 publish=true 时执行', () => {
         const dockerWorkflow = read('.github/workflows/docker.yml')
         expect(dockerWorkflow).toContain('publish:')
+        expect(dockerWorkflow).toContain('default: false')
         expect(dockerWorkflow).toContain('type: boolean')
         expect(dockerWorkflow).toContain('inputs.publish == true')
         expect(dockerWorkflow.match(/inputs\.publish == true/gu)?.length).toBeGreaterThanOrEqual(2)
+        expect(dockerWorkflow.match(/github\.event_name == 'workflow_dispatch'/gu)?.length).toBeGreaterThanOrEqual(2)
         expect(dockerWorkflow).not.toMatch(/if:\s*github\.ref == 'refs\/heads\/master'\s*$/mu)
     })
 
