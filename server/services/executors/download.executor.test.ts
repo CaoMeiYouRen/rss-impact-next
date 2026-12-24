@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -44,6 +44,13 @@ beforeAll(async () => {
         if (pathname === '/files/large.png') {
             res.writeHead(200, { 'content-type': 'image/png' })
             res.end(Buffer.alloc(2048, 'a'))
+            return
+        }
+        if (pathname === '/files/slow.png') {
+            setTimeout(() => {
+                res.writeHead(200, { 'content-type': 'image/png' })
+                res.end(pngContent)
+            }, 60)
             return
         }
         res.writeHead(404, { 'content-type': 'text/plain' })
@@ -218,5 +225,80 @@ describe('download Hook 执行器', () => {
             downloadPath: tempDir,
         })
         expect(none.total).toBe(0)
+    })
+
+    it('同一 URL 并发下载互斥且不残留临时文件', async () => {
+        const url = `${baseUrl}/files/slow.png`
+        const config = { suffixes: '\\.png$', timeout: 10, skipHashes: '' }
+        const [first, second] = await Promise.all([
+            executeDownloadHook({
+                config,
+                articles: [article(`<img src="${url}">`)],
+                userId: 'user-1',
+                dataSource: ds,
+                downloadPath: tempDir,
+            }),
+            executeDownloadHook({
+                config,
+                articles: [article(`<img src="${url}">`)],
+                userId: 'user-1',
+                dataSource: ds,
+                downloadPath: tempDir,
+            }),
+        ])
+        expect(first.success + second.success).toBeGreaterThanOrEqual(1)
+        expect(requests.filter((item) => item === '/files/slow.png')).toHaveLength(1)
+        const entries = await readdir(tempDir)
+        expect(entries.filter((name) => name.endsWith('.part'))).toEqual([])
+        const resources = await ds.getRepository(Resource).find({ where: { userId: 'user-1', url } })
+        expect(resources.length).toBeGreaterThan(0)
+        expect(resources.every((item) => item.status === 'success')).toBe(true)
+    })
+
+    it('已存在文件复用前重新校验最大文件大小', async () => {
+        const url = `${baseUrl}/files/image.png`
+        await executeDownloadHook({
+            config: { suffixes: '\\.png$', timeout: 10, skipHashes: '' },
+            articles: [article(`<img src="${url}">`)],
+            userId: 'user-1',
+            dataSource: ds,
+            downloadPath: tempDir,
+        })
+        await ds.getRepository(Resource).clear()
+        const result = await executeDownloadHook({
+            config: { suffixes: '\\.png$', timeout: 10, skipHashes: '' },
+            articles: [article(`<img src="${url}">`)],
+            userId: 'user-1',
+            dataSource: ds,
+            downloadPath: tempDir,
+            maxFileSize: 5,
+        })
+        expect(result.failed).toBe(1)
+        const resource = await ds.getRepository(Resource).findOneByOrFail({ userId: 'user-1', url })
+        expect(resource.status).toBe('fail')
+    })
+
+    it('跨用户跳过资源不复用共享文件路径且不删除共享文件', async () => {
+        const url = `${baseUrl}/files/image.png`
+        await executeDownloadHook({
+            config: { suffixes: '\\.png$', timeout: 10, skipHashes: '' },
+            articles: [article(`<img src="${url}">`)],
+            userId: 'user-1',
+            dataSource: ds,
+            downloadPath: tempDir,
+        })
+        const shared = await ds.getRepository(Resource).findOneByOrFail({ userId: 'user-1', url })
+        const result = await executeDownloadHook({
+            config: { suffixes: '\\.png$', timeout: 10, skipHashes: pngHash },
+            articles: [article(`<img src="${url}">`)],
+            userId: 'user-2',
+            dataSource: ds,
+            downloadPath: tempDir,
+        })
+        expect(result).toMatchObject({ skipped: 1, reused: 0, success: 0, failed: 0 })
+        const copied = await ds.getRepository(Resource).findOneByOrFail({ userId: 'user-2', url })
+        expect(copied.status).toBe('skip')
+        expect(copied.path).toBe('')
+        expect(await readFile(shared.path!)).toEqual(pngContent)
     })
 })

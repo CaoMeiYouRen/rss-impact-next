@@ -184,23 +184,30 @@ export async function executeDownloadHook(options: DownloadExecutorOptions): Pro
         }
         const shared = await repository.findOne({ where: { url, status: 'success' } })
         if (shared?.path && await fs.pathExists(shared.path)) {
-            const copied = repository.create({
-                userId,
-                url,
-                name: shared.name,
-                path: shared.path,
-                type: shared.type,
-                size: shared.size,
-                hash: shared.hash,
-                status: skipHashes.has(shared.hash.toLowerCase()) ? 'skip' : shared.status,
-            })
-            if (copied.status === 'skip') {
-                result.skipped++
-            } else {
-                result.reused++
+            const sharedResolved = path.resolve(shared.path)
+            const sharedRelative = path.relative(dirPath, sharedResolved)
+            const sharedInManagedDir = !sharedRelative.startsWith('..') && !path.isAbsolute(sharedRelative)
+            if (sharedInManagedDir && path.isAbsolute(sharedResolved)) {
+                const reusedIsSkip = skipHashes.has(shared.hash.toLowerCase())
+                const copied = repository.create({
+                    userId,
+                    url,
+                    name: shared.name,
+                    // skip 记录不复用他人成功资源路径，避免引用保护与清理误判
+                    path: reusedIsSkip ? '' : shared.path,
+                    type: shared.type,
+                    size: shared.size,
+                    hash: shared.hash,
+                    status: reusedIsSkip ? 'skip' : shared.status,
+                })
+                if (reusedIsSkip) {
+                    result.skipped++
+                } else {
+                    result.reused++
+                }
+                await repository.save(copied)
+                return
             }
-            await repository.save(copied)
-            return
         }
 
         const md5Name = createHash('md5').update(url).digest('hex')
@@ -226,6 +233,14 @@ export async function executeDownloadHook(options: DownloadExecutorOptions): Pro
         if (await fs.pathExists(filepath)) {
             try {
                 const stat = await fs.stat(filepath)
+                if (maxFileSize > 0 && stat.size > maxFileSize) {
+                    record.size = stat.size
+                    record.status = 'fail'
+                    result.failed++
+                    logger.warn(`已有资源文件超过大小限制，已跳过复用: ${sanitizeLogText(url, 200)}`)
+                    await repository.save(record)
+                    return
+                }
                 const hash = await getMd5File(filepath)
                 const type = detectMime(url)
                 record.size = stat.size

@@ -28,6 +28,8 @@ let removedHashes: string[] = []
 let freeSpace = 10 * 1024 * 1024
 let torrentLookup: (hash: string, call: number) => Record<string, unknown> | null = () => null
 let torrentCallCounts = new Map<string, number>()
+let addResponseText = 'Ok.'
+let expireRequests = 0
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
     return new Promise((resolve, reject) => {
@@ -78,6 +80,12 @@ beforeAll(async () => {
                 res.end()
                 return
             }
+            if (expireRequests > 0) {
+                expireRequests--
+                res.writeHead(403)
+                res.end()
+                return
+            }
             if (parsed.pathname === '/api/v2/torrents/add') {
                 const contentType = String(req.headers['content-type'] ?? '')
                 if (contentType.startsWith('multipart/form-data')) {
@@ -87,7 +95,7 @@ beforeAll(async () => {
                     addMagnetCount++
                 }
                 res.writeHead(200, { 'content-type': 'text/plain' })
-                res.end('Ok.')
+                res.end(addResponseText)
                 return
             }
             if (parsed.pathname === '/api/v2/sync/maindata') {
@@ -150,6 +158,8 @@ describe('bitTorrent Hook 执行器', () => {
         freeSpace = 10 * 1024 * 1024
         torrentLookup = () => null
         torrentCallCounts = new Map()
+        addResponseText = 'Ok.'
+        expireRequests = 0
         ds = new DataSource({
             type: 'better-sqlite3',
             database: ':memory:',
@@ -271,6 +281,9 @@ describe('bitTorrent Hook 执行器', () => {
             status: 'success',
         }))
         freeSpace = 100
+        torrentLookup = (lookupHash) => lookupHash === managedHash
+            ? { hash: managedHash, name: '受管种子', total_size: 5000, state: 'seeding' }
+            : null
         const auto = await executeBitTorrentHook({
             config: config({ minDiskSize: '1000', autoRemove: true }),
             articles: [article(`magnet:?xt=urn:btih:${'e'.repeat(40)}&xl=100`)],
@@ -280,6 +293,52 @@ describe('bitTorrent Hook 执行器', () => {
         expect(auto.success).toBe(1)
         expect(removedHashes).toEqual([managedHash])
         expect(addMagnetCount).toBe(1)
+        const managed = await ds.getRepository(Resource).findOneByOrFail({ userId: 'user-1', hash: managedHash })
+        expect(managed.status).toBe('skip')
+        expect(managed.path).toBe('')
+    })
+
+    it('add 返回 200 Fails. 时标记 fail；会话过期 403 自动重登后重试成功', async () => {
+        addResponseText = 'Fails.'
+        const hash = '9'.repeat(40)
+        const failed = await executeBitTorrentHook({
+            config: config(),
+            articles: [article(`magnet:?xt=urn:btih:${hash}&dn=fail&xl=100`)],
+            userId: 'user-1',
+            dataSource: ds,
+        })
+        expect(failed).toEqual({ total: 1, success: 0, skipped: 0, failed: 1 })
+        const failedResource = await ds.getRepository(Resource).findOneByOrFail({ userId: 'user-1', hash })
+        expect(failedResource.status).toBe('fail')
+
+        addResponseText = 'Ok.'
+        expireRequests = 1
+        const loginBefore = loginCount
+        const hash2 = '8'.repeat(40)
+        const retried = await executeBitTorrentHook({
+            config: config(),
+            articles: [article(`magnet:?xt=urn:btih:${hash2}&dn=ok&xl=100`)],
+            userId: 'user-1',
+            dataSource: ds,
+        })
+        expect(retried).toEqual({ total: 1, success: 1, skipped: 0, failed: 0 })
+        expect(loginCount).toBeGreaterThan(loginBefore + 1)
+    })
+
+    it('体积未知轮询耗尽时标记 fail 并计入失败', async () => {
+        const hash = '7'.repeat(40)
+        torrentLookup = () => null
+        const art = article(`magnet:?xt=urn:btih:${hash}&dn=unknown`, { enclosureLength: 0 })
+        const result = await executeBitTorrentHook({
+            config: config(),
+            articles: [art],
+            userId: 'user-1',
+            dataSource: ds,
+            pollOptions: { maxRetries: 1, initialInterval: 1, maxInterval: 100 },
+        })
+        expect(result).toEqual({ total: 1, success: 0, skipped: 0, failed: 1 })
+        const resource = await ds.getRepository(Resource).findOneByOrFail({ userId: 'user-1', hash })
+        expect(resource.status).toBe('fail')
     })
 
     it('体积未知时轮询 getTorrent 更新大小/状态与文章 enclosureLength', async () => {

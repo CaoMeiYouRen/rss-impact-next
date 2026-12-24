@@ -166,7 +166,15 @@ export async function executeBitTorrentHook(options: BitTorrentExecutorOptions):
                 break
             }
             try {
+                // 仅清理当前 qBittorrent 实例上确实存在的受管种子，避免误删其他实例同 hash 种子
+                const torrentInfo = await client.getTorrent(item.hash)
+                if (!torrentInfo) {
+                    continue
+                }
                 await client.removeTorrent(item.hash, true)
+                item.status = 'skip'
+                item.path = ''
+                await repository.save(item)
                 freed += item.size ?? 0
             } catch (error) {
                 logger.warn(`自动清理受管种子失败（${sanitizeLogText(item.hash, 64)}）: ${sanitizeLogText(error, 200)}`)
@@ -313,6 +321,9 @@ export async function executeBitTorrentHook(options: BitTorrentExecutorOptions):
                     maxInterval,
                 })
             } catch (error) {
+                record.status = 'fail'
+                await repository.save(record)
+                result.failed++
                 logger.warn(`轮询种子信息未解析出大小（${sanitizeLogText(hash, 64)}）: ${sanitizeLogText(error, 200)}`)
                 return
             }

@@ -114,9 +114,10 @@ export class ResourceService {
             return false
         }
         const repository = (await this.getSource()).getRepository(Resource)
-        const where: FindOptionsWhere<Resource>[] = [{ path: resource.path }]
+        // 仅成功资源保护共享文件；fail/skip 历史记录不阻止孤儿文件清理
+        const where: FindOptionsWhere<Resource>[] = [{ path: resource.path, status: 'success' }]
         if (resource.url) {
-            where.push({ url: resource.url })
+            where.push({ url: resource.url, status: 'success' })
         }
         const remaining = await repository.count({ where })
         if (remaining > 0) {
@@ -233,7 +234,7 @@ export class ResourceService {
                     skippedFiles++
                     continue
                 }
-                const referenced = await repository.count({ where: { path: fullPath } })
+                const referenced = await repository.count({ where: { path: fullPath, status: 'success' } })
                 if (referenced > 0) {
                     continue
                 }

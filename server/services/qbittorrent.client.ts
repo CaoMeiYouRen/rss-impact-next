@@ -95,16 +95,14 @@ export class QBittorrentClient {
         }
     }
 
-    private async request<T = unknown>(options: {
+    private async performRequest<T = unknown>(options: {
         path: string
         method?: string
         query?: Record<string, unknown>
         headers?: Record<string, string>
         data?: unknown
         responseType?: 'auto' | 'text' | 'json' | 'buffer'
-        retryLogin?: boolean
     }): Promise<T> {
-        await this.ensureLogin()
         const response = await outboundRequest({
             url: this.apiUrl(options.path, options.query),
             method: options.method ?? 'GET',
@@ -121,18 +119,42 @@ export class QBittorrentClient {
         return response.data as T
     }
 
+    private async request<T = unknown>(options: {
+        path: string
+        method?: string
+        query?: Record<string, unknown>
+        headers?: Record<string, string>
+        data?: unknown
+        responseType?: 'auto' | 'text' | 'json' | 'buffer'
+        retryLogin?: boolean
+    }): Promise<T> {
+        await this.ensureLogin()
+        try {
+            return await this.performRequest<T>(options)
+        } catch (error) {
+            if (options.retryLogin !== false && isSessionExpiredError(error)) {
+                // 会话过期：清除 Cookie 重新登录后重试一次
+                this.cookie = null
+                await this.ensureLogin()
+                return this.performRequest<T>(options)
+            }
+            throw error
+        }
+    }
+
     async addMagnet(magnet: string, options: { savepath?: string } = {}): Promise<void> {
         const params = [`urls=${encodeURIComponent(magnet)}`]
         if (options.savepath) {
             params.push(`savepath=${encodeURIComponent(options.savepath)}`)
         }
-        await this.request({
+        const text = await this.request<string>({
             path: 'torrents/add',
             method: 'POST',
             headers: { 'content-type': 'application/x-www-form-urlencoded' },
             data: params.join('&'),
             responseType: 'text',
         })
+        assertAddTorrentAccepted(text)
     }
 
     async addTorrent(torrent: Buffer, options: { savepath?: string } = {}): Promise<void> {
@@ -147,13 +169,14 @@ export class QBittorrentClient {
         parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="torrents"; filename="file.torrent"\r\nContent-Type: application/x-bittorrent\r\n\r\n`))
         parts.push(torrent)
         parts.push(Buffer.from(`\r\n--${boundary}--\r\n`))
-        await this.request({
+        const text = await this.request<string>({
             path: 'torrents/add',
             method: 'POST',
             headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
             data: Buffer.concat(parts),
             responseType: 'text',
         })
+        assertAddTorrentAccepted(text)
     }
 
     async getMainData(): Promise<{ server_state?: { free_space_on_disk?: number } }> {
@@ -200,6 +223,22 @@ export class QBittorrentClient {
             responseType: 'text',
         })
         return true
+    }
+}
+
+function isSessionExpiredError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') {
+        return false
+    }
+    const directStatus = (error as { status?: unknown }).status
+    const responseStatus = (error as { response?: { status?: unknown } }).response?.status
+    const status = directStatus ?? responseStatus
+    return status === 401 || status === 403
+}
+
+function assertAddTorrentAccepted(value: unknown): void {
+    if (typeof value === 'string' && /Fails/i.test(value)) {
+        throw new Error('qBittorrent 添加种子失败')
     }
 }
 

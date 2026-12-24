@@ -134,6 +134,9 @@ describe('ResourceService', () => {
         const first = await createResource({ userId: 'user-1', url: 'https://example.com/shared', path: file, hash: 'h1' })
         const second = await createResource({ userId: 'user-2', url: 'https://example.com/shared', path: file, hash: 'h1' })
 
+        // 非成功历史记录不应阻止成功资源删除后的文件清理
+        await createResource({ userId: 'user-3', url: 'https://example.com/shared', path: file, hash: 'h1', status: 'fail' })
+
         const deletedFirst = await service.deleteForUser('user-1', first.id)
         expect(deletedFirst.fileRemoved).toBe(false)
         expect(await exists(file)).toBe(true)
