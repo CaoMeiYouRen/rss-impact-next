@@ -83,6 +83,7 @@ const MESSAGE_EN_MAP: Record<string, string> = {
     邮箱格式不正确: 'Invalid email format',
     名称不能为空: 'Name is required',
     '密码至少 8 个字符': 'Password must be at least 8 characters',
+    密码过长: 'Password is too long',
     不能删除当前登录用户: 'Cannot delete the currently signed-in user',
     不能删除最后一个管理员: 'Cannot delete the last administrator',
     不能移除最后一个管理员: 'Cannot remove the last administrator',

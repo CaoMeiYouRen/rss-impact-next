@@ -11,8 +11,11 @@ import type { DataSource } from 'typeorm'
 import { getDataSource } from '@/server/database'
 import { CustomQuery } from '@/server/entities/custom-query.entity'
 import { Feed } from '@/server/entities/feed.entity'
+import { logAdminAudit } from '@/server/utils/admin-audit'
 import { Errors } from '@/server/utils/errors'
 import { logger } from '@/server/utils/logger'
+import { sanitizeLogText } from '@/server/utils/log-sanitize'
+import { withProcessLock } from '@/server/utils/process-lock'
 import { formatDataSize } from '@/lib/utils/bytes'
 
 export interface SystemRuntimeInfo {
@@ -130,23 +133,32 @@ export class SystemService {
         } catch (error) {
             logger.warn('[admin] 读取数据库信息失败', {
                 type: dbType,
-                error: error instanceof Error ? error.message : String(error),
+                error: sanitizeLogText(error instanceof Error ? error.message : String(error), 200),
             })
         }
         return { runtime, database }
     }
 
-    async vacuumSqlite(): Promise<{ vacuumed: true }> {
+    async vacuumSqlite(actorId: string): Promise<{ vacuumed: true }> {
         if (this.resolveDatabaseType() !== 'sqlite') {
             throw Errors.badRequest('仅 SQLite 数据库支持 VACUUM')
         }
         const dataSource = await this.getSource()
         await dataSource.query('VACUUM')
         logger.info('[admin] SQLite VACUUM 已执行')
+        logAdminAudit({
+            action: 'system.sqlite-vacuum',
+            actorId,
+            details: { databaseType: 'sqlite' },
+        })
         return { vacuumed: true }
     }
 
-    async disableEmptyFeeds(): Promise<DisableEmptyFeedsResult> {
+    async disableEmptyFeeds(actorId: string): Promise<DisableEmptyFeedsResult> {
+        return withProcessLock('admin:empty-feeds', () => this.runDisableEmptyFeeds(actorId))
+    }
+
+    private async runDisableEmptyFeeds(actorId: string): Promise<DisableEmptyFeedsResult> {
         const dataSource = await this.getSource()
         const feedRepository = dataSource.getRepository(Feed)
         const feeds = await feedRepository.find({
@@ -154,6 +166,11 @@ export class SystemService {
             relations: { hooks: true, customQueries: true, category: { customQueries: true } },
         })
         if (feeds.length === 0) {
+            logAdminAudit({
+                action: 'system.disable-empty-feeds',
+                actorId,
+                details: { totalEnabled: 0, disabledCount: 0, skippedCount: 0 },
+            })
             return { totalEnabled: 0, disabledCount: 0, skippedCount: 0, disabledFeedIds: [] }
         }
         const allScopeQueries = await dataSource.getRepository(CustomQuery).find({ where: { scope: 'all' } })
@@ -179,11 +196,21 @@ export class SystemService {
             disabledCount: toDisable.length,
             skippedCount,
         })
-        return {
+        const result: DisableEmptyFeedsResult = {
             totalEnabled: feeds.length,
             disabledCount: toDisable.length,
             skippedCount,
             disabledFeedIds: toDisable.map((feed) => feed.id),
         }
+        logAdminAudit({
+            action: 'system.disable-empty-feeds',
+            actorId,
+            details: {
+                totalEnabled: result.totalEnabled,
+                disabledCount: result.disabledCount,
+                skippedCount: result.skippedCount,
+            },
+        })
+        return result
     }
 }

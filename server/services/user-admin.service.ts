@@ -12,7 +12,9 @@ import { getDataSource } from '@/server/database'
 import { Account } from '@/server/entities/account.entity'
 import { Session } from '@/server/entities/session.entity'
 import { User, UserRole } from '@/server/entities/user.entity'
+import { logAdminAudit } from '@/server/utils/admin-audit'
 import { Errors } from '@/server/utils/errors'
+import { withProcessLock } from '@/server/utils/process-lock'
 
 export interface AdminUserItem {
     id: string
@@ -46,9 +48,11 @@ export interface AdminUserUpdateInput {
 }
 
 export interface AdminUserUpdateOptions {
-    actorId?: string
+    actorId: string
     keepSessionId?: string
 }
+
+const USER_ADMIN_LOCK_KEY = 'admin:users'
 
 const CREDENTIAL_PROVIDER_ID = 'credential'
 
@@ -117,110 +121,156 @@ export class UserAdminService {
         return serializeAdminUser(user)
     }
 
-    async create(input: AdminUserCreateInput): Promise<AdminUserItem> {
-        const dataSource = await this.getSource()
-        const userRepository = dataSource.getRepository(User)
-        const email = input.email.trim().toLowerCase()
-        const existing = await userRepository.findOne({ where: { email } })
-        if (existing) {
-            throw Errors.conflict('邮箱')
-        }
-        const passwordHash = await hashPassword(input.password)
-        return dataSource.transaction(async (manager) => {
-            const user = manager.create(User, {
-                email,
-                name: input.name.trim(),
-                role: input.role,
-                emailVerified: false,
+    async create(input: AdminUserCreateInput, actorId: string): Promise<AdminUserItem> {
+        return withProcessLock(USER_ADMIN_LOCK_KEY, async () => {
+            const dataSource = await this.getSource()
+            const userRepository = dataSource.getRepository(User)
+            const email = input.email.trim().toLowerCase()
+            const existing = await userRepository.findOne({ where: { email } })
+            if (existing) {
+                throw Errors.conflict('邮箱')
+            }
+            const passwordHash = await hashPassword(input.password)
+            let created: AdminUserItem
+            try {
+                created = await dataSource.transaction(async (manager) => {
+                    const user = manager.create(User, {
+                        email,
+                        name: input.name.trim(),
+                        role: input.role,
+                        emailVerified: false,
+                    })
+                    await manager.save(user)
+                    const account = manager.create(Account, {
+                        userId: user.id,
+                        accountId: user.id,
+                        providerId: CREDENTIAL_PROVIDER_ID,
+                        password: passwordHash,
+                    })
+                    await manager.save(account)
+                    return serializeAdminUser(user)
+                })
+            } catch (error: unknown) {
+                const message = error instanceof Error ? error.message : String(error)
+                if (/unique|duplicate/iu.test(message)) {
+                    throw Errors.conflict('邮箱')
+                }
+                throw error
+            }
+            logAdminAudit({
+                action: 'user.create',
+                actorId,
+                targetId: created.id,
+                details: { role: created.role },
             })
-            await manager.save(user)
-            const account = manager.create(Account, {
-                userId: user.id,
-                accountId: user.id,
-                providerId: CREDENTIAL_PROVIDER_ID,
-                password: passwordHash,
-            })
-            await manager.save(account)
-            return serializeAdminUser(user)
+            return created
         })
     }
 
-    async update(id: string, input: AdminUserUpdateInput, options: AdminUserUpdateOptions = {}): Promise<AdminUserItem> {
-        const dataSource = await this.getSource()
-        const userRepository = dataSource.getRepository(User)
-        const user = await userRepository.findOne({ where: { id } })
-        if (!user) {
-            throw Errors.notFound('用户')
-        }
-        const nextRole = input.role ?? user.role
-        if (user.role === UserRole.ADMIN && nextRole !== UserRole.ADMIN) {
-            const adminCount = await userRepository.count({ where: { role: UserRole.ADMIN } })
-            if (adminCount <= 1) {
-                throw Errors.badRequest('不能移除最后一个管理员')
+    async update(id: string, input: AdminUserUpdateInput, options: AdminUserUpdateOptions): Promise<AdminUserItem> {
+        return withProcessLock(USER_ADMIN_LOCK_KEY, async () => {
+            const dataSource = await this.getSource()
+            const userRepository = dataSource.getRepository(User)
+            const user = await userRepository.findOne({ where: { id } })
+            if (!user) {
+                throw Errors.notFound('用户')
             }
-        }
-        if (input.name !== undefined) {
-            user.name = input.name.trim()
-        }
-        user.role = nextRole
-        const passwordHash = input.password ? await hashPassword(input.password) : null
-        await dataSource.transaction(async (manager) => {
-            await manager.save(user)
-            if (!passwordHash) {
-                return
-            }
-            const accountRepository = manager.getRepository(Account)
-            const account = await accountRepository.findOne({
-                where: { userId: id, providerId: CREDENTIAL_PROVIDER_ID },
-            })
-            if (account) {
-                account.password = passwordHash
-                await accountRepository.save(account)
-            } else {
-                await accountRepository.save(accountRepository.create({
-                    userId: id,
-                    accountId: id,
-                    providerId: CREDENTIAL_PROVIDER_ID,
-                    password: passwordHash,
-                }))
-            }
-            const sessionRepository = manager.getRepository(Session)
-            if (options.keepSessionId) {
-                const sessions = await sessionRepository.find({ where: { userId: id } })
-                const otherSessionIds = sessions
-                    .filter((session) => session.id !== options.keepSessionId)
-                    .map((session) => session.id)
-                if (otherSessionIds.length > 0) {
-                    await sessionRepository.delete(otherSessionIds)
+            const roleBefore = user.role ?? UserRole.USER
+            const nextRole = input.role ?? user.role
+            if (roleBefore === UserRole.ADMIN && nextRole !== UserRole.ADMIN) {
+                const adminCount = await userRepository.count({ where: { role: UserRole.ADMIN } })
+                if (adminCount <= 1) {
+                    throw Errors.badRequest('不能移除最后一个管理员')
                 }
-            } else {
-                await sessionRepository.delete({ userId: id })
             }
+            const nameChanged = input.name !== undefined && input.name.trim() !== (user.name ?? '')
+            if (input.name !== undefined) {
+                user.name = input.name.trim()
+            }
+            user.role = nextRole
+            const passwordHash = input.password ? await hashPassword(input.password) : null
+            let sessionsRevoked = false
+            await dataSource.transaction(async (manager) => {
+                await manager.save(user)
+                if (!passwordHash) {
+                    return
+                }
+                const accountRepository = manager.getRepository(Account)
+                const account = await accountRepository.findOne({
+                    where: { userId: id, providerId: CREDENTIAL_PROVIDER_ID },
+                })
+                if (account) {
+                    account.password = passwordHash
+                    await accountRepository.save(account)
+                } else {
+                    await accountRepository.save(accountRepository.create({
+                        userId: id,
+                        accountId: id,
+                        providerId: CREDENTIAL_PROVIDER_ID,
+                        password: passwordHash,
+                    }))
+                }
+                const sessionRepository = manager.getRepository(Session)
+                if (options.keepSessionId) {
+                    const sessions = await sessionRepository.find({ where: { userId: id } })
+                    const otherSessionIds = sessions
+                        .filter((session) => session.id !== options.keepSessionId)
+                        .map((session) => session.id)
+                    if (otherSessionIds.length > 0) {
+                        await sessionRepository.delete(otherSessionIds)
+                        sessionsRevoked = true
+                    }
+                } else {
+                    await sessionRepository.delete({ userId: id })
+                    sessionsRevoked = true
+                }
+            })
+            const updated = serializeAdminUser(user)
+            logAdminAudit({
+                action: 'user.update',
+                actorId: options.actorId,
+                targetId: id,
+                details: {
+                    roleBefore,
+                    roleAfter: updated.role,
+                    nameChanged,
+                    passwordReset: Boolean(passwordHash),
+                    sessionsRevoked,
+                },
+            })
+            return updated
         })
-        return serializeAdminUser(user)
     }
 
     async delete(id: string, actorId: string): Promise<{ id: string }> {
         if (id === actorId) {
             throw Errors.badRequest('不能删除当前登录用户')
         }
-        const dataSource = await this.getSource()
-        const userRepository = dataSource.getRepository(User)
-        const user = await userRepository.findOne({ where: { id } })
-        if (!user) {
-            throw Errors.notFound('用户')
-        }
-        if (user.role === UserRole.ADMIN) {
-            const adminCount = await userRepository.count({ where: { role: UserRole.ADMIN } })
-            if (adminCount <= 1) {
-                throw Errors.badRequest('不能删除最后一个管理员')
+        return withProcessLock(USER_ADMIN_LOCK_KEY, async () => {
+            const dataSource = await this.getSource()
+            const userRepository = dataSource.getRepository(User)
+            const user = await userRepository.findOne({ where: { id } })
+            if (!user) {
+                throw Errors.notFound('用户')
             }
-        }
-        await dataSource.transaction(async (manager) => {
-            await manager.delete(Session, { userId: id })
-            await manager.delete(Account, { userId: id })
-            await manager.delete(User, { id })
+            if (user.role === UserRole.ADMIN) {
+                const adminCount = await userRepository.count({ where: { role: UserRole.ADMIN } })
+                if (adminCount <= 1) {
+                    throw Errors.badRequest('不能删除最后一个管理员')
+                }
+            }
+            await dataSource.transaction(async (manager) => {
+                await manager.delete(Session, { userId: id })
+                await manager.delete(Account, { userId: id })
+                await manager.delete(User, { id })
+            })
+            logAdminAudit({
+                action: 'user.delete',
+                actorId,
+                targetId: id,
+                details: { targetRole: user.role ?? UserRole.USER },
+            })
+            return { id }
         })
-        return { id }
     }
 }

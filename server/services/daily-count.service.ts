@@ -19,6 +19,7 @@ import { ProxyConfig } from '@/server/entities/proxy-config.entity'
 import { Resource } from '@/server/entities/resource.entity'
 import { User } from '@/server/entities/user.entity'
 import { Errors } from '@/server/utils/errors'
+import { withProcessLock } from '@/server/utils/process-lock'
 
 export const DAILY_COUNT_MAX_DAYS = 365
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u
@@ -156,35 +157,37 @@ export class DailyCountService {
         }
     }
 
-    /** 统计并幂等写入某一天：已存在则逐字段取最大值，全 0 跳过 */
+    /** 统计并幂等写入某一天：已存在则逐字段取最大值，全 0 跳过（进程内按日期串行） */
     async upsertForDate(dateInput: string | Date): Promise<DailyCountUpsertResult> {
         const date = typeof dateInput === 'string' ? parseDateOnly(dateInput) : dateInput
         const { start, date: dateString } = resolveDayRange(date)
-        const values = await this.countForDate(date)
-        if (VALUE_FIELDS.every((field) => values[field] === 0)) {
-            return { date: dateString, action: 'skipped', values }
-        }
-        const dataSource = await this.getSource()
-        const repository = dataSource.getRepository(DailyCount)
-        const existing = await repository.findOne({ where: { date: dateString } })
-        if (!existing) {
-            await repository.save(repository.create({
-                date: dateString,
-                rawDate: start,
-                ...values,
-            }))
-            return { date: dateString, action: 'created', values }
-        }
-        const merged = Object.fromEntries(
-            VALUE_FIELDS.map((field) => [field, Math.max(existing[field] ?? 0, values[field])]),
-        ) as unknown as DailyCountValues
-        const changed = !existing.rawDate || VALUE_FIELDS.some((field) => merged[field] !== (existing[field] ?? 0))
-        if (!changed) {
-            return { date: dateString, action: 'unchanged', values: merged }
-        }
-        Object.assign(existing, merged, { rawDate: start })
-        await repository.save(existing)
-        return { date: dateString, action: 'updated', values: merged }
+        return withProcessLock(`daily-count:${dateString}`, async () => {
+            const values = await this.countForDate(date)
+            if (VALUE_FIELDS.every((field) => values[field] === 0)) {
+                return { date: dateString, action: 'skipped', values }
+            }
+            const dataSource = await this.getSource()
+            const repository = dataSource.getRepository(DailyCount)
+            const existing = await repository.findOne({ where: { date: dateString } })
+            if (!existing) {
+                await repository.save(repository.create({
+                    date: dateString,
+                    rawDate: start,
+                    ...values,
+                }))
+                return { date: dateString, action: 'created', values }
+            }
+            const merged = Object.fromEntries(
+                VALUE_FIELDS.map((field) => [field, Math.max(existing[field] ?? 0, values[field])]),
+            ) as unknown as DailyCountValues
+            const changed = !existing.rawDate || VALUE_FIELDS.some((field) => merged[field] !== (existing[field] ?? 0))
+            if (!changed) {
+                return { date: dateString, action: 'unchanged', values: merged }
+            }
+            Object.assign(existing, merged, { rawDate: start })
+            await repository.save(existing)
+            return { date: dateString, action: 'updated', values: merged }
+        })
     }
 
     /** 重新统计最近 dayNum 天（含今天，按本地自然日，从最早到最新） */
