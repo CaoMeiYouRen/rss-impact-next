@@ -19,7 +19,8 @@
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
 - 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
 - 已完成：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 完成 2A–2F，见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)；独立 Review Gate Pass）。
-- 未开始：阶段 3~4（管理端/旧库迁移/交付、AI 友好增强可选）及 Phase 2 剩余历史条目（阅读体验、Hook 引擎、AI 扩展、发布交付）。
+- 规划中（待用户确认，未立项）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；规划草案见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)，阶段 2 残余候选见 `backlog.md`。
+- 未开始：新定位承接 · 阶段 4（AI 友好增强，可选，后置）。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
 
 ## 3. 阶段规划
 
@@ -47,7 +48,20 @@
 - [x] **S1.3 分类/文章/首页/代理配置页重做**：categories、articles（列表/详情/批量已读）、首页工作台、proxy-configs、个人中心基础（已完成，Review Gate Pass）。
 - [x] **S1.4 清理 PrimeVue 与阶段收口**：移除 PrimeVue 依赖/插件/图标类、文档同步、残留检查、全量门禁与独立复审（已完成，Review Gate Pass）。
 
-### Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（进行中；新定位阶段 2 已完成收口）
+### 新定位承接 · 阶段 2：Hook 与自定义查询承接（已完成，2026-12-22）
+
+- 2A–2F 已完成并独立 Review Gate Pass：Hook/HookLog/CustomQuery/Resource/DailyCount 实体迁移、出站安全/队列/日志、6 类 Hook 执行器与反转触发、下载/BitTorrent 与资源服务、自定义查询 RSS/Atom/JSON 输出与公开 key 路由、页面/E2E/a11y/视觉证据；详见 `todo.md`、[阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md) 与 `artifacts/review-gate/2026-12-22-phase2-*.md`。
+
+### 新定位承接 · 阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付（规划草案待确认，未立项）
+
+- 建议顺序：3S-A 阶段 2 后端残余与安全加固 → 3S-B 错误码本地化、前端/E2E 与文档收敛 → 3A admin-only 管理端与日统计 → 3B 认证/账号补齐 → 3C 旧库迁移与兼容 → 3D 交付与发布准备。
+- 详见 [阶段 3 实施规划（草案，2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；尚未登记到 `todo.md` 执行，待用户确认 §7 裁定项后立项。
+
+### 新定位承接 · 阶段 4：AI 友好增强（可选，后置，未开始）
+
+- 候选：4A 阅读页 AI 摘要/翻译入口、4B 自然语言规则草稿（预览确认、不自动保存/执行）；需用户明确选择才启动；详见 [四阶段实施方案](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md) §4.3。
+
+### 旧 Phase 2：RSS 核心引擎 (RSS Core & Harvesting)（历史条目；对应新定位阶段 1/2 已完成）
 
 - [x] 数据模型：建立 `Category` (分类), `Feed` (订阅源), `Article` (文章) 模型（含 `ProxyConfig`，提交 `9d9ae70`）。
 - [x] 采集系统：实现支持 HTTP 代理的 RSS 拉取与 `rss-parser` 健壮解析。
@@ -55,10 +69,10 @@
 - [x] 内容清理：集成 `DOMPurify` / `jsdom` 进行正文提取与 XSS 过滤。
 - [x] 自动抓取全文：对齐旧版 `isFetchFullText` 能力，无需配置 CSS 查询器。
 - [x] 抓取频率配置：支持按订阅源配置 cron（5 分钟 ~ 每天，对齐旧版 `RssCron`）。
-- [ ] 代理配置管理：`ProxyConfig` 模块与页面，供抓取与 Hook 复用。
+- [x] 代理配置管理：`ProxyConfig` 模块与页面，供抓取与 Hook 复用（阶段 1/2 已完成）。
 - [x] 任务调度：利用 Nitro Tasks 实现高可靠的后台抓取轮询。
 
-### Phase 3：阅读与管理交互 (Reader Experience)
+### 旧 Phase 3：阅读与管理交互 (Reader Experience)（历史条目；见 backlog 与新定位阶段）
 
 - [ ] 界面交互：瀑布流/无限滚动文章列表，支持多种视图（卡片/列表）。
 - [ ] 增强阅读：沉浸式阅读模式，支持正文重排与 Markdown 渲染。
@@ -95,10 +109,12 @@
 
 ## 4. 里程碑定义
 
+> 新定位阶段里程碑（2026-12-24 对齐；旧 Phase 2~6 的 M2–M4 定义仅作历史对照，已由下口径取代）。
+
 - **M1**：完成 Phase 1，形成稳定开发骨架。（✅ 已达成 2026-08）
-- **M2**：完成 Phase 2~3，具备基础 RSS 可用能力（含自定义查询转 RSS）。
-- **M3**：完成 Phase 4，恢复项目核心竞争力（Hook 自动化，含反转触发与正则替换）。
-- **M4**：完成 Phase 5~6，达到生产可部署标准。
+- **M2**：完成新定位阶段 1 与阶段 2（UI/多用户基础 + Hook/自定义查询承接）。（✅ 已达成 2026-12-21 / 2026-12-22）
+- **M3**：完成新定位阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付），形成可承接旧版的发布候选。（规划草案待确认，未立项）
+- **M4**：完成新定位阶段 4（可选 AI 友好增强）与后续发布准备，达到生产可部署标准。（可选，后置，未开始）
 
 ## 5. 风险与依赖
 

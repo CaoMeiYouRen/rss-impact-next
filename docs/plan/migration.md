@@ -1,5 +1,7 @@
 # RSS Impact Next 迁移方案
 
+> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 实施规划草案（残余收敛/管理端/账号补齐/旧库迁移/交付）见 [阶段 3 实施规划（草案，2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)，当前待用户确认、未立项；下表中 `阶段 3` 等目标阶段仍以本表“目标阶段”列与规划草案为准。
+
 ## 1. 概述
 
 本文档是 `rss-impact-next` 从旧版 `rss-impact-web` + `rss-impact-server` 迁移全部能力的功能对照与实施依据，用于保证迁移过程中不遗漏旧版功能、不偏离路线图。
@@ -70,16 +72,16 @@
 
 ## 4. 功能迁移矩阵
 
-> 状态说明：`已迁移` / `进行中` / `规划中`（对应 [路线图](./roadmap.md) 阶段）。
+> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待立项）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 当前为草案待确认，未立项）。
 
 | 旧版功能 | 目标阶段 | 状态 | 备注 |
 |----------|----------|------|------|
 | 工程基础设施（多环境配置、统一响应、错误处理） | Phase 1 | 已迁移 | `server/utils/config.ts`、`api-response.ts`、`error-handler.ts` |
-| 数据库多引擎（SQLite/MySQL/Postgres） | Phase 1 | 已迁移 | TypeORM + `CustomColumn` 兼容层 |
-| 用户认证（注册/登录/会话） | Phase 1 | 已迁移 | Better-Auth，`/api/auth/*` |
-| UI 基础框架（PrimeVue、布局、暗黑模式） | Phase 1 | 已迁移 | `layouts/default.vue` 等 |
-| 后台任务骨架（Nitro Tasks + 日志） | Phase 1 | 已迁移 | `server/tasks/ping.ts` |
-| 用户/会话/账户数据模型 | Phase 1 | 已迁移 | `server/entities/*` |
+| 数据库多引擎（SQLite/MySQL/Postgres） | Phase 1 | 已迁移 | TypeORM + `CustomColumn` 兼容层；SQLite 全量迁移实测，PostgreSQL/MySQL 真实实例验证待阶段 3C |
+| 用户认证（注册/登录/会话） | Phase 1 | 已迁移 | Better-Auth，`/api/auth/*`；OIDC/Auth0 第三方登录规划中（阶段 3B） |
+| UI 基础框架（caomei-ui、布局、暗黑模式、i18n、a11y） | 新定位阶段 1 | 已迁移 | `caomei-ui@1.9.0` + `@lucide/vue` + `@nuxtjs/i18n` + Playwright/axe；PrimeVue 已移除 |
+| 后台任务骨架（Nitro Tasks + 日志） | Phase 1 | 已迁移 | `server/tasks/*`（含 rss-fetch / hook-retention） |
+| 用户/会话/账户数据模型 | Phase 1 | 已迁移 | `server/entities/*`；`Account` 预留 OIDC 绑定 |
 | 分类 / 订阅源 / 文章数据模型 | Phase 2 | 已迁移 | `server/entities/{category,feed,article,proxy-config}.entity.ts`，含采集状态字段与索引 |
 | 订阅源 / 分类 / 文章 API（CRUD、手动刷新、已读） | Phase 2 | 已迁移 | `server/api/{feeds,categories,articles}/`，统一响应 + zod 校验 + 用户隔离 |
 | 代理配置 API（HTTP/HTTPS/SOCKS 类型） | Phase 2 | 已迁移 | `server/api/proxy-configs/`，协议白名单校验 |
@@ -87,24 +89,24 @@
 | 自动抓取全文（无需配置 CSS 查询器） | Phase 2 | 已迁移 | `lib/rss/fulltext.ts`（jsdom 提取 + DOMPurify XSS 过滤） |
 | 抓取 cron 频率配置（5 分钟 ~ 每天） | Phase 2 | 已迁移 | `lib/rss/constants.ts` 对齐旧版 `RssCron`，`server/services/feed-scheduler.service.ts` |
 | 抓取代理支持 | Phase 2 | 已迁移 | `lib/rss/fetcher.ts`（http CONNECT 隧道 + socks SocksClient） |
-| 阅读体验（列表视图、批量已读、收藏） | Phase 3 | 规划中 | |
-| OPML 1.0/2.0 导入导出（含多级分类） | Phase 3 | 规划中 | |
-| 自定义查询 → RSS/Atom/JSON 输出 | Phase 3 | 规划中 | 旧版核心差异化能力 |
-| Hook 规则引擎（触发条件 + 排除规则） | Phase 4 | 规划中 | 标题包含、作者匹配、分类筛选 |
-| Webhook Hook（全部 HTTP 方法） | Phase 4 | 规划中 | |
-| Notification Hook（push-all-in-one） | Phase 4 | 规划中 | 对齐旧版推送渠道 |
-| 正则替换 Hook | Phase 4 | 规划中 | 旧版 `regular` |
-| 反转触发（RSS 源出错时触发） | Phase 4 | 规划中 | 旧版 `reverseTriggerHooks` |
-| Hook 执行日志与重试（指数退避） | Phase 4 | 规划中 | |
-| 下载 Hook（md5/后缀过滤） | Phase 5 | 规划中 | |
-| BitTorrent Hook（qBittorrent、体积过滤） | Phase 5 | 规划中 | |
-| AI Hook（总结、总结后推送、分类生成/翻译） | Phase 5 | 规划中 | |
-| 资源管理（下载文件管理） | Phase 5 | 规划中 | |
-| 日统计（Daily Count） | Phase 5 | 规划中 | |
-| 系统管理（OS 信息、用户管理） | Phase 5 | 规划中 | |
-| Auth0 / OIDC 第三方登录 | Phase 5 | 规划中 | 旧版 Auth0 + 草梅 Auth |
-| Redis 缓存 | Phase 5 | 规划中 | 旧版 CacheService |
-| Docker 部署与 CI/CD 质量门禁 | Phase 6 | 规划中 | |
+| 阅读体验（列表视图、批量已读、收藏） | 新定位阶段 1 / 待确认 | 部分完成 | 列表/筛选/详情/批量已读已迁移（阶段 1）；收藏状态同步与 J/K 快捷键未实现 |
+| OPML 1.0/2.0 导入导出（含多级分类） | 新定位阶段 1 | 已迁移 | `lib/rss/opml.ts`；支持多级分类（深度上限 6、最多 2000 条） |
+| 自定义查询 → RSS/Atom/JSON 输出 | 新定位阶段 2 | 已迁移 | 2E：有界候选集、RSS 2.0/Atom/JSON Feed、公开 `/api/custom-query/rss/:id?key=`、内存 TTL 缓存 |
+| Hook 规则引擎（触发条件 + 排除规则） | 新定位阶段 2 | 已迁移 | 2B/2C：`lib/hooks/filter` 与执行引擎，标题/作者/分类等 filter/filterout |
+| Webhook Hook（全部 HTTP 方法） | 新定位阶段 2 | 已迁移 | 2B/2C：支持自定义方法的 Webhook 执行器与 HookLog |
+| Notification Hook（push-all-in-one） | 新定位阶段 2 | 已迁移 | 2B/2C：push-all-in-one 包装、远端转发/合并/分段/摘要等待 |
+| 正则替换 Hook | 新定位阶段 2 | 已迁移 | 2C：旧版 `regular` 语义 |
+| 反转触发（RSS 源出错时触发） | 新定位阶段 2 | 已迁移 | 2B/2C：`reverseTriggerHooks` 语义与限流 |
+| Hook 执行日志与重试（指数退避） | 新定位阶段 2 | 已迁移 | 2B：HookLog 脱敏/截断、保留清理；通知/AI 重试上限等残余见阶段 3S-A |
+| 下载 Hook（md5/后缀过滤） | 新定位阶段 2 | 已迁移 | 2D：流式下载、MD5/MIME、后缀过滤、`RESOURCE_MAX_FILE_SIZE` |
+| BitTorrent Hook（qBittorrent、体积过滤） | 新定位阶段 2 | 已迁移 | 2D：qBittorrent 最小 WebAPI 客户端、体积过滤、受管 `autoRemove` |
+| AI Hook（总结、总结后推送、分类生成/翻译） | 新定位阶段 2 | 已迁移 | 2C：OpenAI 兼容自建 HTTP、token 近似切分、通知等待摘要与分类生成 |
+| 资源管理（下载文件管理） | 新定位阶段 2 | 已迁移 | 2D：ResourceService、`/api/resources` 只读/删除、清理任务 |
+| 日统计（Daily Count） | 新定位阶段 3A | 部分完成（实体/迁移已交付；3A 待立项） | 2A 已建实体/迁移；统计任务/重算/管理 API/页面规划中（阶段 3A，待立项） |
+| 系统管理（OS 信息、用户管理） | 新定位阶段 3A | 规划中（待立项） | 阶段 3A admin-only 管理端；待草案确认后立项 |
+| Auth0 / OIDC 第三方登录 | 新定位阶段 3B | 规划中（待立项） | 旧版 Auth0 + 草梅 Auth；Better-Auth 集成方案待 spike |
+| Redis 缓存 | 未排期 | 规划中（待裁定） | 当前 CustomQuery 使用单实例内存 TTL 缓存；多实例共享缓存/限流待后续裁定（阶段 3 草案默认不纳入） |
+| Docker 部署与 CI/CD 质量门禁 | 新定位阶段 3D | 部分完成（基础已交付；3D 待立项） | Docker 镜像/Compose 基础与 CI 4 工作流已落地；备份恢复演练、发布 checklist 与交付验收规划中（阶段 3D，待立项） |
 
 ## 5. 数据模型映射
 
@@ -119,44 +121,46 @@
 | Feed | `Feed` | Phase 2 | 已迁移，含 cron、全文抓取开关 |
 | Article | `Article` | Phase 2 | 已迁移，含 GUID 索引 |
 | ProxyConfig | `ProxyConfig` | Phase 2 | 已迁移 |
-| ArticleRead / ArticleStar | `Article.isRead` 字段 | Phase 3 | 规划中，简化为字段 |
-| CustomQuery | `CustomQuery` | Phase 3 | 规划中 |
-| Hook | `Hook` | Phase 4 | 规划中，type + config JSON |
-| WebhookLog | `HookLog` | Phase 4 | 规划中，更名并新增 retryCount |
-| Resource | `Resource` | Phase 5 | 规划中 |
-| DailyCount | `DailyCount` | Phase 5 | 规划中 |
-| `feed_hooks` | `feed_hooks` | Phase 4 | 连接表，建议显式指定 `@JoinTable({ name })` 保持与旧版一致 |
-| `feed_custom_queries` | `feed_custom_queries` | Phase 3 | 连接表 |
-| `category_custom_queries` | `category_custom_queries` | Phase 3 | 连接表 |
-| `webhook_log_articles` | `hook_log_articles` | Phase 4 | 连接表 |
+| ArticleRead / ArticleStar | `Article.isRead` 字段 | 新定位阶段 1 / 待确认 | `isRead` 已迁移；收藏（Star）未实现 |
+| CustomQuery | `CustomQuery` | 新定位阶段 2 | 已迁移（2A/2E，含 key 与公开 RSS 路由） |
+| Hook | `Hook` | 新定位阶段 2 | 已迁移（2A/2C，type + config JSON） |
+| WebhookLog | `HookLog` | 新定位阶段 2 | 已迁移（2A/2B，更名并新增 retryCount） |
+| Resource | `Resource` | 新定位阶段 2 | 已迁移（2A/2D） |
+| DailyCount | `DailyCount` | 新定位阶段 2A / 3A | 实体/迁移已迁移（2A）；统计写入/重算待阶段 3A |
+| `feed_hooks` | `feed_hooks` | 新定位阶段 2 | 已迁移（2A，显式表名） |
+| `feed_custom_queries` | `feed_custom_queries` | 新定位阶段 2 | 已迁移（2A，显式表名） |
+| `category_custom_queries` | `category_custom_queries` | 新定位阶段 2 | 已迁移（2A，显式表名） |
+| `webhook_log_articles` | `hook_log_articles` | 新定位阶段 2 | 已迁移（2A，显式表名） |
 
 ## 6. 页面路由映射
 
-| 旧版路由 | 新版路由（规划） | 阶段 |
-|----------|------------------|------|
-| `/login` `/register` `/personal` | `/login` `/register` `/personal` | Phase 2 | 认证 API 已迁移（Phase 1），页面待实现 |
-| `/feed` `/category` `/article` | `/feeds` `/categories` `/articles` | Phase 2~3 |
-| `/hook` `/webhook-log` | `/hooks` `/hook-logs` | Phase 4 |
-| `/custom-query` | `/custom-queries` | Phase 3 |
-| `/proxy-config` `/resource` | `/proxy-configs` `/resources` | Phase 2 / Phase 5 |
-| `/admin/*` | `/admin/*` | Phase 5 |
-| `/` `/docs` `/about` `/404` | `/` `/docs` `/about` `/404` | Phase 0/3 |
+> 说明：旧 UI 路由重定向规划在阶段 3C 实施；下表“阶段”列为旧编号对照，实际状态以 `docs/plan/todo.md` 与新定位阶段规划为准。
+
+| 旧版路由 | 新版路由 | 现状/规划 |
+|----------|----------|------|
+| `/login` `/register` `/personal` | `/login` `/register` `/personal` | 已迁移（Phase 1 API + 阶段 1 页面）；旧路由重定向待阶段 3C |
+| `/feed` `/category` `/article` | `/feeds` `/categories` `/articles` | 已迁移（阶段 1）；旧路由重定向待阶段 3C |
+| `/hook` `/webhook-log` | `/hooks` `/hook-logs` | 已迁移（阶段 2）；旧路由重定向待阶段 3C |
+| `/custom-query` | `/custom-queries` | 已迁移（阶段 2）；旧路由重定向待阶段 3C |
+| `/proxy-config` `/resource` | `/proxy-configs` `/resources` | 已迁移（阶段 1/2）；旧路由重定向待阶段 3C |
+| `/admin/*` | `/admin/*` | 规划中（阶段 3A，待立项）；旧路径重定向待阶段 3C |
+| `/` `/about` `/404` | `/` `/about`、Nuxt 默认 404（`/docs` 为 VitePress 文档站） | 已迁移/部分（`/`、`/about` 阶段 1 完成） |
 
 ## 7. 第三方服务依赖
 
-| 服务 | 旧版用途 | 新版规划 |
-|------|----------|----------|
-| push-all-in-one | 推送通知渠道 | Phase 4 复用 |
-| OpenAI 兼容接口 | AI 总结 / 分类生成 | Phase 5 复用 |
-| qBittorrent WebAPI | BitTorrent 自动下载 | Phase 5 复用 |
-| Auth0 / OIDC Provider | 第三方一键登录 | Phase 5 迁移 |
-| Redis | 缓存 | Phase 5 迁移 |
+| 服务 | 旧版用途 | 新版现状/规划 |
+|------|----------|--------------|
+| push-all-in-one | 推送通知渠道 | 已迁移（阶段 2B/2C） |
+| OpenAI 兼容接口 | AI 总结 / 分类生成 | 已迁移（阶段 2C） |
+| qBittorrent WebAPI | BitTorrent 自动下载 | 已迁移（阶段 2D） |
+| Auth0 / OIDC Provider | 第三方一键登录 | 规划中（阶段 3B，待立项） |
+| Redis | 缓存 | 未排期（当前仅 CustomQuery 单实例内存缓存；多实例共享待裁定） |
 
 ## 8. 风险与兼容性
 
 1. **Hook 配置兼容**：旧版 6 类 Hook 的 `config` JSON 结构需在新版保持可解析，避免用户配置丢失。
 2. **自定义查询语法**：旧版自定义查询的查询条件 DSL 需在新版文档化并保持兼容。
-3. **数据库迁移**：从旧版 SQLite/MySQL 数据迁移到新版时，主键策略（自增 → 雪花 ID）需提供转换脚本，详见 [数据库设计文档](../design/database.md#10-旧版数据迁移)。
+3. **数据库迁移**：从旧版 SQLite/MySQL/PostgreSQL 数据迁移到新版时需提供转换脚本，详见 [数据库设计文档](../design/database.md#_10-旧版数据迁移)；主键策略（保留旧数值 ID 字符串 vs 雪花 ID + legacy 映射）为阶段 3 草案 §7 待裁定项。
 4. **OIDC 兼容**：第三方登录涉及 OIDC 流程，参考旧版 `docs/oidc-compatibility.md` 的兼容性经验。
 5. **OPML 兼容**：导出格式需对齐 OPML 1.0/2.0，多级分类嵌套结构保持一致。
 

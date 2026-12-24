@@ -1138,7 +1138,7 @@ pnpm typeorm schema:sync -d server/database/data-source.ts
 
 ## 9. 后续规划
 
-- [x] Phase 2: 实现 RSS 相关实体（Category、Feed、Article、ProxyConfig），见 [迁移方案](./migration.md)。
+- [x] Phase 2: 实现 RSS 相关实体（Category、Feed、Article、ProxyConfig），见 [迁移方案](../plan/migration.md)。
 - [ ] Phase 2: 实现文章去重（GUID 索引防重复入库）与内容存储优化（采集阶段）。
 - [ ] Phase 3: 实现 CustomQuery 实体及多对多关联。
 - [ ] Phase 4: 实现 Hook 相关实体（Hook、HookLog）及多对多关联。
@@ -1148,6 +1148,8 @@ pnpm typeorm schema:sync -d server/database/data-source.ts
 ## 10. 旧版数据迁移
 
 > 本节定义从旧版 `rss-impact-server` 数据库（SQLite/MySQL/Postgres）迁移到新版的策略。旧版实体定义参考 `rss-impact-server/src/db/models/*`。
+>
+> 注（2026-12-24）：主键策略为 [阶段 3 实施规划（草案）](../plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) §7 待裁定项（推荐保留旧数值 ID 字符串；备选雪花 ID + `legacy_id` 映射）；实施 3C 时按裁定同步本节。
 
 ### 10.1 迁移总览
 
