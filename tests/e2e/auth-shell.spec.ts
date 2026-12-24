@@ -227,3 +227,23 @@ test('应用壳导航、侧边栏与移动抽屉交互', async ({ page }, testIn
     }
     expect(errors).toEqual([])
 })
+
+test('个人中心修改密码成功并可用新密码登录', async ({ page }) => {
+    const email = uniqueEmail('change-pwd')
+    await registerViaApi(email, '改密用户')
+    await signInWithBrowserApi(page, email)
+
+    await page.goto('/personal')
+    await expect(page.getByRole('heading', { level: 1, name: '个人中心' })).toBeVisible()
+    await page.locator('input[name="currentPassword"]').fill(E2E_PASSWORD)
+    await page.locator('input[name="newPassword"]').fill('NewPass123!')
+    await page.locator('input[name="confirmPassword"]').fill('NewPass123!')
+    await page.getByRole('button', { name: '修改密码' }).click()
+    await expect(page.getByText('密码已更新').first()).toBeVisible()
+
+    const login = await page.request.post('/api/auth/sign-in/email', {
+        headers: { origin: E2E_BASE_URL },
+        data: { email, password: 'NewPass123!' },
+    })
+    expect(login.ok()).toBeTruthy()
+})

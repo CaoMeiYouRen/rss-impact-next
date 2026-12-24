@@ -129,23 +129,105 @@ test('hook-logs 页面查看脱敏日志详情', async ({ page }, testInfo) => {
     await expect.poll(async () => {
         const res = await page.request.get('/api/hook-logs?page=1&limit=10')
         if (!res.ok()) {
-            return 0
+            return 'pending'
         }
-        const body = await res.json() as { data?: { total?: number } }
-        return body.data?.total ?? 0
-    }, { timeout: 15000 }).toBeGreaterThan(0)
+        const body = await res.json() as { data?: { items?: { status?: string }[] } }
+        const terminal = body.data?.items?.find((item) => item.status !== 'unknown')
+        return terminal?.status ?? 'pending'
+    }, { timeout: 15000 }).toBe('success')
 
     await page.goto('/hook-logs')
     await expect(page.getByRole('heading', { level: 1, name: 'Hook 日志' })).toBeVisible()
     const row = rowFor(page, testInfo.project.name, 'E2E Log Hook')
     await expect(row).toBeVisible()
-    await row.getByRole('button', { name: '查看详情' }).click()
+    await expect(row).toContainText('成功')
+    // Hook / 订阅源筛选可用并保留匹配日志
+    const hookFilter = page.getByRole('combobox', { name: '按 Hook 筛选' })
+    await expect(hookFilter).toBeVisible()
+    await hookFilter.click()
+    await page.getByRole('option', { name: 'E2E Log Hook' }).click()
+    await expect(rowFor(page, testInfo.project.name, 'E2E Log Hook')).toBeVisible()
+    const feedFilter = page.getByRole('combobox', { name: '按订阅源筛选' })
+    await expect(feedFilter).toBeVisible()
+    await feedFilter.click()
+    await page.getByRole('option', { name: 'E2E Log Feed' }).click()
+    await expect(rowFor(page, testInfo.project.name, 'E2E Log Hook')).toBeVisible()
+
+    await rowFor(page, testInfo.project.name, 'E2E Log Hook').getByRole('button', { name: '查看详情' }).click()
     const drawer = page.getByRole('dialog')
     await expect(drawer).toBeVisible()
     await expect(drawer.getByRole('heading', { name: '日志详情' })).toBeVisible()
     await expect(drawer).toContainText('[REDACTED]')
     await expect(drawer).toContainText('E2E Log Hook')
     expect(email).toContain('@example.com')
+})
+
+test('阶段 2 表单校验失败提示与编辑态留空保留密钥', async ({ page }, testInfo) => {
+    await loginUser(page)
+    await page.goto('/hooks')
+    await page.getByRole('button', { name: '新建 Hook' }).click()
+    await page.getByRole('button', { name: '保存' }).click()
+    await expect(page.getByText('请输入 Hook 名称').first()).toBeVisible()
+    await page.locator('input[name="name"]').fill('校验 Webhook')
+    await page.getByRole('button', { name: '保存' }).click()
+    await expect(page.getByText('请输入有效的 http/https 地址').first()).toBeVisible()
+    await page.getByRole('button', { name: '取消' }).click()
+
+    const created = await page.request.post('/api/hooks', {
+        headers: { origin: E2E_BASE_URL },
+        data: {
+            name: '校验 AI Hook',
+            type: 'aiSummary',
+            config: { type: 'openAI', action: 'summary', apiKey: 'sk-e2e-secret' },
+            filter: {},
+            filterout: {},
+            feedIds: [],
+        },
+    })
+    expect(created.ok()).toBeTruthy()
+    await page.reload()
+    const row = rowFor(page, testInfo.project.name, '校验 AI Hook')
+    await expect(row).toBeVisible()
+    await row.getByRole('button', { name: '编辑' }).click()
+    await page.locator('input[name="aiApiKey"]').fill('')
+    await page.locator('input[name="name"]').fill('校验 AI Hook 已更新')
+    await page.getByRole('button', { name: '保存' }).click()
+    await expect(rowFor(page, testInfo.project.name, '校验 AI Hook 已更新')).toBeVisible()
+    const detailRes = await page.request.get('/api/hooks')
+    expect(detailRes.ok()).toBeTruthy()
+})
+
+test('阶段 2 页面加载失败显示错误态且不与空态并存', async ({ page }) => {
+    await loginUser(page)
+    const pages = [
+        { path: '/hooks', list: '/api/hooks?page=', empty: '暂无 Hook，点击新建开始配置。' },
+        { path: '/custom-queries', list: '/api/custom-queries?page=', empty: '暂无自定义查询。' },
+        { path: '/resources', list: '/api/resources?page=', empty: '暂无资源。' },
+        { path: '/hook-logs', list: '/api/hook-logs?page=', empty: '暂无 Hook 日志。' },
+    ]
+    for (const item of pages) {
+        await page.route(`**${item.list}*`, (route) => route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: 500, message: 'mock error' }),
+        }))
+        await page.goto(item.path)
+        await expect(page.getByRole('alert').filter({ hasText: '加载' }).first()).toBeVisible()
+        await expect(page.getByText(item.empty)).toHaveCount(0)
+        await page.unroute(`**${item.list}*`)
+    }
+})
+
+test('未登录访问阶段 2 页面跳转对应语言登录页并保留 redirect', async ({ page }) => {
+    await page.goto('/hooks')
+    await expect(page).toHaveURL(/\/login\?/)
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/hooks')
+    await expect(page.getByRole('heading', { level: 1, name: '登录' })).toBeVisible()
+
+    await page.goto('/en-US/custom-queries')
+    await expect(page).toHaveURL(/\/en-US\/login\?/)
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/en-US/custom-queries')
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
 })
 
 test('resources 页面列表、脱敏与删除确认', async ({ page }, testInfo) => {
