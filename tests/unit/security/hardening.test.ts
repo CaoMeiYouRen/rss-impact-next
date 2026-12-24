@@ -135,3 +135,72 @@ describe('容器与 CI 安全加固静态检查', () => {
         expect(dockerfile).toContain('FROM node:24.22.2-alpine3.23')
     })
 })
+
+describe('容器交付加固与发布门禁静态检查', () => {
+    it('Compose 启用只读根、tmpfs、能力收敛、资源限制与可选环境透传', () => {
+        const compose = read('docker-compose.yml')
+        expect(compose).toContain('read_only: true')
+        expect(compose).toMatch(/tmpfs:\s*\n\s*- \/tmp/u)
+        expect(compose).toContain('security_opt:\n      - no-new-privileges:true')
+        expect(compose).toContain('cap_drop:\n      - ALL')
+        expect(compose).toContain('pids_limit: 512')
+        expect(compose).toContain('mem_limit: ${SERVER_MEMORY_LIMIT:-1g}')
+        expect(compose).toContain('cpus: ${SERVER_CPUS:-1.0}')
+        expect(compose).toContain('init: true')
+        expect(compose).toContain('stop_grace_period: 30s')
+        for (const key of [
+            'TRUSTED_PROXIES',
+            'DISABLE_REGISTRATION',
+            'MAX_FEEDS_PER_USER',
+            'ALLOW_PRIVATE_FEED_URLS',
+            'ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION',
+            'SSRF_GUARD_ENABLED',
+            'DATABASE_TYPE',
+            'DB_HOST',
+            'DB_PORT',
+            'DB_USER',
+            'DB_PASSWORD',
+            'DB_NAME',
+            'DB_SSL',
+            'OIDC_ISSUER',
+            'OIDC_DISCOVERY_URL',
+            'OIDC_CLIENT_ID',
+            'OIDC_CLIENT_SECRET',
+        ]) {
+            expect(compose, key).toContain(`${key}: \${${key}:-`)
+        }
+        expect(compose).toContain('image: ${RSS_IMAGE:-rss-impact-next:local}')
+    })
+
+    it('Docker 镜像构建与推送仅在手动触发且显式 publish=true 时执行', () => {
+        const dockerWorkflow = read('.github/workflows/docker.yml')
+        expect(dockerWorkflow).toContain('publish:')
+        expect(dockerWorkflow).toContain('type: boolean')
+        expect(dockerWorkflow).toContain('inputs.publish == true')
+        expect(dockerWorkflow.match(/inputs\.publish == true/gu)?.length).toBeGreaterThanOrEqual(2)
+        expect(dockerWorkflow).not.toMatch(/if:\s*github\.ref == 'refs\/heads\/master'\s*$/mu)
+    })
+
+    it('Dockerfile 增加停止信号与可选 npm registry 构建参数', () => {
+        const dockerfile = read('Dockerfile')
+        expect(dockerfile).toContain('STOPSIGNAL SIGTERM')
+        expect(dockerfile).toContain('ARG NPM_REGISTRY=')
+        expect(dockerfile).toContain('pnpm config set registry')
+    })
+
+    it('发布工作流保持不自动发布（semantic-release 命令保持注释）', () => {
+        const releaseWorkflow = read('.github/workflows/release.yml')
+        const activeLines = releaseWorkflow.split('\n').filter((line) => !line.trim().startsWith('#'))
+        expect(activeLines.join('\n')).not.toMatch(/\bpnpm\s+(run\s+)?release\b/u)
+        expect(activeLines.join('\n')).not.toMatch(/\bsemantic-release\b/u)
+    })
+
+    it('Docker 冒烟脚本覆盖只读根、重启持久化与备份恢复演练', () => {
+        const script = read('scripts/verify/docker-smoke.mjs')
+        for (const text of ['--read-only', '--tmpfs', '/tmp', 'cap-drop', 'no-new-privileges', 'docker', 'backup', 'restore']) {
+            expect(script, text).toContain(text)
+        }
+        expect(script).toContain('rss-impact.db')
+        expect(script).toContain('/api/auth/get-session')
+    })
+})
