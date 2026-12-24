@@ -38,6 +38,13 @@ export function readStreamWithLimit(stream: IncomingMessage, limit: number): Pro
         let total = 0
         let settled = false
 
+        const cleanup = () => {
+            stream.removeListener('data', onData)
+            stream.removeListener('end', onEnd)
+            stream.removeListener('error', onError)
+            stream.removeListener('aborted', onAborted)
+            stream.removeListener('close', onClose)
+        }
         const onData = (chunk: Buffer | string) => {
             if (settled) {
                 return
@@ -46,11 +53,7 @@ export function readStreamWithLimit(stream: IncomingMessage, limit: number): Pro
             total += buffer.length
             if (total > limit) {
                 settled = true
-                stream.removeListener('data', onData)
-                stream.removeListener('end', onEnd)
-                stream.removeListener('error', onError)
-                stream.removeListener('aborted', onAborted)
-                stream.removeListener('close', onClose)
+                cleanup()
                 stream.resume()
                 reject(payloadTooLargeError())
                 return
@@ -62,6 +65,7 @@ export function readStreamWithLimit(stream: IncomingMessage, limit: number): Pro
                 return
             }
             settled = true
+            cleanup()
             resolve(Buffer.concat(chunks))
         }
         const onError = (error: Error) => {
@@ -69,6 +73,7 @@ export function readStreamWithLimit(stream: IncomingMessage, limit: number): Pro
                 return
             }
             settled = true
+            cleanup()
             reject(error)
         }
 
@@ -77,6 +82,7 @@ export function readStreamWithLimit(stream: IncomingMessage, limit: number): Pro
                 return
             }
             settled = true
+            cleanup()
             reject(new Error('请求体读取中断'))
         }
         const onClose = () => {
@@ -84,6 +90,7 @@ export function readStreamWithLimit(stream: IncomingMessage, limit: number): Pro
                 return
             }
             settled = true
+            cleanup()
             reject(new Error('请求体连接已关闭'))
         }
         stream.on('data', onData)

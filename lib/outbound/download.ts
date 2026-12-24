@@ -86,9 +86,16 @@ async function runDownloadToFile(options: DownloadToFileOptions): Promise<Downlo
     }
 }
 
-/** 流式下载 URL 到 filepath（唯一 .part 临时文件，成功后原子移动；同一目标文件并发请求串行复用） */
+/** 流式下载 URL 到 filepath（唯一 .part 临时文件，成功后原子移动；仅同目标且同选项的并发请求复用） */
 export async function downloadToFile(options: DownloadToFileOptions): Promise<DownloadToFileResult> {
-    const key = path.resolve(options.filepath)
+    // 单飞键纳入影响下载语义的选项，避免不同用户/代理/大小上限并发时复用首个调用方配置
+    const key = JSON.stringify([
+        path.resolve(options.filepath),
+        options.timeoutMs ?? 60 * 1000,
+        options.proxyUrl ?? null,
+        options.maxBytes ?? null,
+        options.headers ?? null,
+    ])
     const active = activeDownloads.get(key)
     if (active) {
         try {

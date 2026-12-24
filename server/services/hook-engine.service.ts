@@ -69,6 +69,13 @@ const MAX_MERGED_CHUNKS = 5
 const MAX_SINGLE_CHUNKS = 3
 const SAFE_FEED_FIELDS = ['id', 'title', 'url', 'description', 'imageUrl'] as const
 
+/** 通知 Hook 等待 AI 总结的默认重试参数（累计退避约 140s，低于队列 10 分钟超时） */
+export const DEFAULT_AI_SUMMARY_WAIT_OPTIONS = {
+    maxRetries: 10,
+    initialInterval: 10 * 1000,
+    maxInterval: 2 * 60 * 1000,
+} as const
+
 function parsePositiveInt(value: string | undefined, fallback: number): number {
     if (!value) {
         return fallback
@@ -418,9 +425,9 @@ export class HookEngineService {
         }
         const dataSource = await this.getSource()
         const repository = dataSource.getRepository(Article)
-        const maxRetries = this.aiSummaryWaitOptions.maxRetries ?? 10
-        const initialInterval = this.aiSummaryWaitOptions.initialInterval ?? 10 * 1000
-        const maxInterval = this.aiSummaryWaitOptions.maxInterval ?? 2 * 60 * 1000
+        const maxRetries = this.aiSummaryWaitOptions.maxRetries ?? DEFAULT_AI_SUMMARY_WAIT_OPTIONS.maxRetries
+        const initialInterval = this.aiSummaryWaitOptions.initialInterval ?? DEFAULT_AI_SUMMARY_WAIT_OPTIONS.initialInterval
+        const maxInterval = this.aiSummaryWaitOptions.maxInterval ?? DEFAULT_AI_SUMMARY_WAIT_OPTIONS.maxInterval
         try {
             return await retryBackoff(async () => {
                 const list = await repository.find({ where: { id: In(ids) } })

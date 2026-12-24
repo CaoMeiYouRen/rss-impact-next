@@ -171,6 +171,11 @@ export async function executeBitTorrentHook(options: BitTorrentExecutorOptions):
                 if (!torrentInfo) {
                     continue
                 }
+                // 共享实例场景下，若其他记录仍持有同 hash 成功资源则跳过，避免影响其他用户种子
+                const sameHashSuccessCount = await repository.count({ where: { hash: item.hash, status: 'success' } })
+                if (sameHashSuccessCount > 1) {
+                    continue
+                }
                 await client.removeTorrent(item.hash, true)
                 item.status = 'skip'
                 item.path = ''

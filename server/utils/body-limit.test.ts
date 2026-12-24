@@ -16,9 +16,13 @@ describe('请求体大小限制', () => {
         expect(getBodyLimitForPath('/feeds')).toBeNull()
     })
 
-    it('读取未超限内容', async () => {
-        const body = await readStreamWithLimit(createStream(['abc', 'def']), 10)
+    it('读取未超限内容并清理监听器', async () => {
+        const stream = createStream(['abc', 'def'])
+        const body = await readStreamWithLimit(stream, 10)
         expect(body.toString()).toBe('abcdef')
+        expect(stream.listenerCount('data')).toBe(0)
+        expect(stream.listenerCount('end')).toBe(0)
+        expect(stream.listenerCount('error')).toBe(0)
     })
 
     it('超过上限时返回 413 错误', async () => {

@@ -280,10 +280,32 @@ describe('bitTorrent Hook 执行器', () => {
             hash: managedHash,
             status: 'success',
         }))
-        freeSpace = 100
-        torrentLookup = (lookupHash) => lookupHash === managedHash
-            ? { hash: managedHash, name: '受管种子', total_size: 5000, state: 'seeding' }
+        // 其他用户同 hash 成功资源：共享 qBittorrent 实例下不得自动清理
+        const sharedHash = 'shared'.padEnd(40, '0')
+        await ds.getRepository(Resource).save(ds.getRepository(Resource).create({
+            userId: 'user-2',
+            url: `magnet:?xt=urn:btih:${sharedHash}`,
+            name: '他人共享种子',
+            path: '',
+            type: 'application/x-bittorrent',
+            size: 6000,
+            hash: sharedHash,
+            status: 'success',
+        }))
+        await ds.getRepository(Resource).save(ds.getRepository(Resource).create({
+            userId: 'user-1',
+            url: `magnet:?xt=urn:btih:${sharedHash}`,
+            name: '本人同名种子',
+            path: '',
+            type: 'application/x-bittorrent',
+            size: 6000,
+            hash: sharedHash,
+            status: 'success',
+        }))
+        torrentLookup = (lookupHash) => lookupHash === managedHash || lookupHash === sharedHash
+            ? { hash: lookupHash, name: '受管种子', total_size: 5000, state: 'seeding' }
             : null
+        freeSpace = 100
         const auto = await executeBitTorrentHook({
             config: config({ minDiskSize: '1000', autoRemove: true }),
             articles: [article(`magnet:?xt=urn:btih:${'e'.repeat(40)}&xl=100`)],
