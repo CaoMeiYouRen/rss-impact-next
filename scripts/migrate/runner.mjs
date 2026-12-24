@@ -8,8 +8,8 @@
  * - 报告与日志不包含密码、token、密钥或配置原文。
  */
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { hashPassword } from 'better-auth/crypto'
 import {
     AUTH0_PROVIDER_DEFAULT,
@@ -48,6 +48,8 @@ const REQUIRED_TARGET_TABLES = [
     'category_custom_queries',
     'feed_custom_queries',
     'hook_log_articles',
+    'session',
+    'verification',
 ]
 
 const MAX_WARNING_SAMPLES = 50
@@ -83,13 +85,17 @@ function addWarning(report, reason, table, id) {
     }
 }
 
-function redactError(message, secrets) {
+export function redactErrorMessage(message, secrets = []) {
     let text = String(message ?? 'unknown error')
     for (const secret of secrets) {
         if (typeof secret === 'string' && secret.length > 0) {
             text = text.split(secret).join('[REDACTED]')
         }
     }
+    text = text
+        .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/gu, '[redacted-email]')
+        .replace(/'(?:[^']|''){1,200}'/gu, `'[redacted]'`)
+        .replace(/"[^"]{1,200}"/gu, `"[redacted]"`)
     return text.length > 500 ? `${text.slice(0, 500)}…` : text
 }
 
@@ -123,6 +129,24 @@ function validateOptions(options) {
     if (options.adminEmail && (!options.adminPassword || options.adminPassword.length < 8)) {
         throw new Error('设置管理员密码需通过环境变量 MIGRATION_ADMIN_PASSWORD 提供至少 8 个字符的密码')
     }
+    const auth0ProviderId = String(options.auth0ProviderId ?? AUTH0_PROVIDER_DEFAULT)
+    if (!/^[a-z0-9_-]{1,64}$/u.test(auth0ProviderId) || auth0ProviderId === CREDENTIAL_PROVIDER) {
+        throw new Error('--auth0-provider-id 仅允许字母/数字/-/_（≤64 字符）且不可为保留值 credential')
+    }
+    if (sourceType === 'sqlite' && targetType === 'sqlite' && resolve(options.source) === resolve(options.target)) {
+        throw new Error('源库与目标库不能是同一个 SQLite 文件（源库必须保持只读）')
+    }
+    if (sourceType === targetType && sourceType !== 'sqlite'
+        && (options.sourceHost ?? 'localhost') === (options.targetHost ?? 'localhost')
+        && Number(options.sourcePort ?? (sourceType === 'postgres' ? 5432 : 3306)) === Number(options.targetPort ?? (targetType === 'postgres' ? 5432 : 3306))
+        && options.sourceDatabase === options.targetDatabase) {
+        throw new Error('源库与目标库不能指向同一个数据库实例（源库必须保持只读）')
+    }
+    if (options.backup) {
+        if (resolve(options.backup) === resolve(options.target) || (sourceType === 'sqlite' && resolve(options.backup) === resolve(options.source))) {
+            throw new Error('--backup 路径不能与源库或目标库相同')
+        }
+    }
     return { sourceType, targetType }
 }
 
@@ -142,7 +166,14 @@ export async function migrateLegacy(rawOptions = {}) {
         const { sourceType, targetType } = validateOptions(options)
         if (options.backup) {
             mkdirSync(dirname(options.backup), { recursive: true })
-            copyFileSync(options.target, options.backup)
+            // 使用 SQLite backup API 生成 WAL 下一致快照（避免直接复制主库遗漏 -wal 内容）
+            const { default: Database } = await import('better-sqlite3')
+            const backupSource = new Database(options.target, { readonly: true, fileMustExist: true })
+            try {
+                await backupSource.backup(options.backup)
+            } finally {
+                backupSource.close()
+            }
             report.backupCreated = true
         }
         source = await createSourceReader({
@@ -154,6 +185,7 @@ export async function migrateLegacy(rawOptions = {}) {
             password: options.sourcePassword,
             database: options.sourceDatabase,
             ssl: options.sourceSsl,
+            sslInsecure: options.sourceSslInsecure,
         })
         if (!await source.hasTable(LEGACY_TABLES.user)) {
             throw new Error('源库缺少 user 表，请确认 --source 指向旧版 rss-impact 数据库')
@@ -171,6 +203,7 @@ export async function migrateLegacy(rawOptions = {}) {
                 password: options.targetPassword,
                 database: options.targetDatabase,
                 ssl: options.targetSsl,
+                sslInsecure: options.targetSslInsecure,
                 readOnly: options.dryRun,
             })
         }
@@ -284,6 +317,11 @@ export async function migrateLegacy(rawOptions = {}) {
                 for (const reason of mapped.warnings ?? []) {
                     addWarning(report, reason, key, targetRow.id ?? row.id)
                 }
+                if (targetRow.user_id !== undefined && !refs.users.has(String(targetRow.user_id))) {
+                    stats.skippedInvalid += 1
+                    addWarning(report, `${key}_missing_user`, key, targetRow.id)
+                    continue
+                }
                 if (await target.existsWhere(targetTable, { id: targetRow.id })) {
                     stats.skippedExisting += 1
                     refsSet?.add(targetRow.id)
@@ -345,22 +383,31 @@ export async function migrateLegacy(rawOptions = {}) {
             invalidReason: 'feed_hooks_invalid_row',
         })
 
+        const seenQueryKeys = new Set()
         const processCustomQueryRow = async (row) => {
             const mapped = mapLegacyCustomQuery(row)
             if (mapped.skip) {
                 return mapped
             }
             const targetRow = mapped.row
+            if (await target.existsWhere(TARGET_TABLES.customQuery, { id: targetRow.id })) {
+                return mapped
+            }
             if (!targetRow.key) {
                 targetRow.key = `${CUSTOM_QUERY_KEY_PREFIX}:${randomUUID()}`
                 mapped.warnings.push('custom_query_missing_key_generated')
-            } else if (await target.existsWhere(TARGET_TABLES.customQuery, { key: targetRow.key })) {
-                const existing = await target.findOne(TARGET_TABLES.customQuery, { key: targetRow.key })
-                if (!existing || String(existing.id) !== targetRow.id) {
+            } else {
+                let duplicate = seenQueryKeys.has(targetRow.key)
+                if (!duplicate && await target.existsWhere(TARGET_TABLES.customQuery, { key: targetRow.key })) {
+                    const existing = await target.findOne(TARGET_TABLES.customQuery, { key: targetRow.key })
+                    duplicate = !existing || String(existing.id) !== targetRow.id
+                }
+                if (duplicate) {
                     targetRow.key = `${CUSTOM_QUERY_KEY_PREFIX}:${randomUUID()}`
                     mapped.warnings.push('custom_query_duplicate_key_regenerated')
                 }
             }
+            seenQueryKeys.add(targetRow.key)
             return mapped
         }
         await processTable('custom_query', TARGET_TABLES.customQuery, legacyCustomQueries, processCustomQueryRow, refs.customQueries)
@@ -465,7 +512,7 @@ export async function migrateLegacy(rawOptions = {}) {
             await target.rollback()
         }
         report.ok = false
-        report.errors.push(redactError(error instanceof Error ? error.message : error, secrets))
+        report.errors.push(redactErrorMessage(error instanceof Error ? error.message : error, secrets))
     } finally {
         try {
             await source?.close()

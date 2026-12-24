@@ -47,6 +47,9 @@ export function sanitizeLogValue(value) {
             }
             return result
         }
+        if (typeof input === 'string') {
+            return input.replace(/([?&](?:token|key|secret|password|passwd|pwd|auth|api_key|access_token|refresh_token)=)[^&#\s]*/giu, '$1[REDACTED]')
+        }
         return input
     }
     const redacted = walk(value)
@@ -138,19 +141,35 @@ function toNullableInt(value) {
     return Number.isFinite(parsed) ? Math.trunc(parsed) : null
 }
 
+function pad2(value) {
+    return String(value).padStart(2, '0')
+}
+
+/** 统一为 `YYYY-MM-DD HH:mm:ss.SSS`（UTC，SQLite/PG/MySQL DATETIME 均可接受） */
+function formatUtcDate(date) {
+    return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}:${pad2(date.getUTCSeconds())}.${String(date.getUTCMilliseconds()).padStart(3, '0')}`
+}
+
 function toDateValue(value) {
     if (value === null || value === undefined || value === '') {
         return null
     }
     if (value instanceof Date) {
-        return value.toISOString()
+        return Number.isNaN(value.getTime()) ? null : formatUtcDate(value)
     }
-    return String(value)
+    const text = String(value).trim()
+    if (/^\d{4}-\d{2}-\d{2}T/u.test(text)) {
+        const parsed = new Date(text)
+        if (!Number.isNaN(parsed.getTime())) {
+            return formatUtcDate(parsed)
+        }
+    }
+    return text
 }
 
 /** 目标 created_at/updated_at 为 NOT NULL：旧数据缺失时使用迁移时间兜底 */
 function toRequiredDate(value) {
-    return toDateValue(value) ?? new Date().toISOString()
+    return toDateValue(value) ?? formatUtcDate(new Date())
 }
 
 function toText(value, fallback = null) {
@@ -177,6 +196,10 @@ export function mapLegacyUser(row, auth0ProviderId = AUTH0_PROVIDER_DEFAULT) {
     const email = String(row.email).trim().toLowerCase()
     const name = toText(row.username)?.trim() || email.split('@')[0] || 'User'
     const auth0Id = toText(row.auth0Id)?.trim() || null
+    const warnings = ['legacy_password_hash_not_migrated']
+    if (toText(row.accessToken)?.trim()) {
+        warnings.push('legacy_access_token_not_migrated')
+    }
     return {
         user: {
             id,
@@ -206,7 +229,7 @@ export function mapLegacyUser(row, auth0ProviderId = AUTH0_PROVIDER_DEFAULT) {
                 password: null,
             }
             : null,
-        warnings: ['legacy_password_hash_not_migrated'],
+        warnings,
     }
 }
 
@@ -420,9 +443,6 @@ export function mapLegacyCustomQuery(row) {
         warnings.push('custom_query_filterout_invalid_json')
     }
     const key = toText(row.key)?.trim() || null
-    if (!key) {
-        warnings.push('custom_query_missing_key_generated')
-    }
     return {
         row: {
             id,
@@ -439,7 +459,6 @@ export function mapLegacyCustomQuery(row) {
             filterout: JSON.stringify(filterout.value),
         },
         warnings,
-        keyMissing: !key,
     }
 }
 

@@ -13,25 +13,29 @@ export const HELP_TEXT = `用法: pnpm run migrate:legacy -- [选项]
   --source <path>                         SQLite 源库文件（只读打开）
   --source-host/--source-port/--source-user/--source-database  MySQL/PostgreSQL 源连接
   --source-password-env <ENV_NAME>        源库密码所在环境变量（默认 LEGACY_SOURCE_PASSWORD）
-  --source-ssl                            MySQL/PostgreSQL 源连接使用 TLS（不校验自签证书）
+  --source-ssl                            MySQL/PostgreSQL 源连接使用 TLS（默认校验证书）
+  --source-ssl-insecure                   源连接 TLS 不校验证书（自签证书/本地容器，注意 MITM 风险）
+                                          源/目标密码默认从 LEGACY_SOURCE_PASSWORD / LEGACY_TARGET_PASSWORD 读取
   --target-type <sqlite|mysql|postgres>   目标数据库类型（默认 sqlite，需已执行新版迁移）
   --target <path>                         SQLite 目标库文件
   --target-host/--target-port/--target-user/--target-database  MySQL/PostgreSQL 目标连接
   --target-password-env <ENV_NAME>        目标库密码所在环境变量（默认 LEGACY_TARGET_PASSWORD）
-  --target-ssl                            MySQL/PostgreSQL 目标连接使用 TLS（不校验自签证书）
+  --target-ssl                            MySQL/PostgreSQL 目标连接使用 TLS（默认校验证书）
+  --target-ssl-insecure                   目标连接 TLS 不校验证书（自签证书/本地容器，注意 MITM 风险）
 
 运行选项：
   --dry-run                               只读取/计算并生成报告，不写入目标库
   --backup <path>                         写入前复制 SQLite 目标库备份（PG 用 pg_dump，MySQL 用 mysqldump）
   --report <path>                         输出 JSON 报告（不含密码/密钥/配置原文）
-  --admin-email <email>                   迁移后为该管理员设置新密码（密码从 MIGRATION_ADMIN_PASSWORD 读取）
-  --auth0-provider-id <id>                旧 auth0Id 映射到 Account 的 providerId（默认 auth0）
+  --admin-email <email>                   迁移后为该管理员设置新密码（密码从 MIGRATION_ADMIN_PASSWORD 读取，通常必须设置以便登录新库）
+  --auth0-provider-id <id>                旧 auth0Id 映射到 Account 的 providerId（默认 auth0；仅字母/数字/-/_、≤64、不可为 credential；新环境 OIDC_PROVIDER_ID 需一致）
   --help                                  显示帮助
 
 说明：
   - 旧密码（bcrypt）与新 Better-Auth scrypt 不兼容，不迁移；请用 --admin-email + MIGRATION_ADMIN_PASSWORD 引导管理员密码，
     或迁移后通过管理端重置密码。
   - 旧 accessToken / demo 用户 / 含内嵌凭据的代理 URL 不迁移，报告中记录计数与样例。
+  - dry-run 的 inserted 为“计划写入数”，不执行最终唯一约束/长度等写入校验。
   - 旧 CustomQuery 的 id 与 key 原样保留，旧 /api/custom-query/rss/:id?key= 链接继续可用。
 `
 
@@ -60,7 +64,9 @@ export function parseCliArgs(argv, env = process.env) {
     const values = {}
     let dryRun = false
     let sourceSsl = false
+    let sourceSslInsecure = false
     let targetSsl = false
+    let targetSslInsecure = false
     let help = false
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index]
@@ -76,8 +82,18 @@ export function parseCliArgs(argv, env = process.env) {
             sourceSsl = true
             continue
         }
+        if (arg === '--source-ssl-insecure') {
+            sourceSsl = true
+            sourceSslInsecure = true
+            continue
+        }
         if (arg === '--target-ssl') {
             targetSsl = true
+            continue
+        }
+        if (arg === '--target-ssl-insecure') {
+            targetSsl = true
+            targetSslInsecure = true
             continue
         }
         if (!arg.startsWith('--')) {
@@ -108,6 +124,7 @@ export function parseCliArgs(argv, env = process.env) {
         sourceDatabase: values['source-database'],
         sourcePassword: env[sourcePasswordEnv] ?? '',
         sourceSsl,
+        sourceSslInsecure,
         targetType: values['target-type'] ?? 'sqlite',
         target: values.target,
         targetHost: values['target-host'],
@@ -116,6 +133,7 @@ export function parseCliArgs(argv, env = process.env) {
         targetDatabase: values['target-database'],
         targetPassword: env[targetPasswordEnv] ?? '',
         targetSsl,
+        targetSslInsecure,
         dryRun,
         backup: values.backup,
         reportPath: values.report,

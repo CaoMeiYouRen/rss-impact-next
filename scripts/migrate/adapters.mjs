@@ -5,18 +5,18 @@
  * - 目标写入全部参数化；标识符按引擎引用；不拼接任何值。
  */
 
-function quoteIdentifier(name, type) {
+export function quoteIdentifier(name, type) {
     if (type === 'mysql') {
         return `\`${String(name).replace(/`/g, '``')}\``
     }
     return `"${String(name).replace(/"/g, '""')}"`
 }
 
-function placeholder(index, type) {
+export function placeholder(index, type) {
     return type === 'postgres' ? `$${index}` : '?'
 }
 
-function serializeValue(value, type) {
+export function serializeValue(value, type) {
     if (value === undefined) {
         return null
     }
@@ -72,7 +72,9 @@ export async function createSourceReader(options) {
             password: options.password,
             database: options.database,
             dateStrings: true,
-            ssl: options.ssl ? { rejectUnauthorized: false } : undefined,
+            supportBigNumbers: true,
+            bigNumberStrings: true,
+            ssl: options.ssl ? { rejectUnauthorized: !options.sslInsecure } : undefined,
         })
         await connection.query('SET SESSION TRANSACTION READ ONLY')
         return {
@@ -95,13 +97,20 @@ export async function createSourceReader(options) {
     if (type === 'postgres') {
         const pgModule = await import('pg')
         const Client = pgModule.default?.Client ?? pgModule.Client
+        const pgTypes = pgModule.types ?? pgModule.default?.types
+        if (pgTypes?.setTypeParser) {
+            // 保留原始日期/时间字符串，避免 Date→ISO 在跨引擎（尤其 MySQL DATETIME）写入失败与时区偏移
+            for (const oid of [1082, 1114, 1184]) {
+                pgTypes.setTypeParser(oid, (value) => value)
+            }
+        }
         const client = new Client({
             host: options.host,
             port: Number(options.port ?? 5432),
             user: options.user,
             password: options.password,
             database: options.database,
-            ssl: options.ssl ? { rejectUnauthorized: false } : undefined,
+            ssl: options.ssl ? { rejectUnauthorized: !options.sslInsecure } : undefined,
         })
         await client.connect()
         await client.query('SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY')
@@ -209,11 +218,7 @@ async function createQueryTarget(connection, type, options) {
             }
         },
         async close() {
-            if (type === 'mysql') {
-                await connection.end()
-            } else {
-                await connection.end()
-            }
+            await connection.end()
         },
     }
 }
@@ -307,7 +312,9 @@ export async function createTargetWriter(options) {
             password: options.password,
             database: options.database,
             dateStrings: true,
-            ssl: options.ssl ? { rejectUnauthorized: false } : undefined,
+            supportBigNumbers: true,
+            bigNumberStrings: true,
+            ssl: options.ssl ? { rejectUnauthorized: !options.sslInsecure } : undefined,
         })
         if (readOnly) {
             await connection.query('SET SESSION TRANSACTION READ ONLY')
@@ -323,7 +330,7 @@ export async function createTargetWriter(options) {
             user: options.user,
             password: options.password,
             database: options.database,
-            ssl: options.ssl ? { rejectUnauthorized: false } : undefined,
+            ssl: options.ssl ? { rejectUnauthorized: !options.sslInsecure } : undefined,
         })
         await client.connect()
         if (readOnly) {

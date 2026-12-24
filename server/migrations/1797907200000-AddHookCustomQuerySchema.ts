@@ -3,8 +3,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm'
 /**
  * 新增 Hook / HookLog / CustomQuery / Resource / DailyCount 表与显式连接表。
  *
- * SQLite 使用 datetime / 0|1 布尔默认值，其余引擎（PostgreSQL / MySQL）使用
- * timestamp / false|true 与 now()；JSON 列使用表达式默认值 `'{}'` 兼容多引擎。
+ * SQLite 使用 datetime / 0|1 布尔默认值，PostgreSQL 使用 timestamp / false|true 与 now()，
+ * MySQL 使用反引号标识符与 0/1 布尔默认值；JSON 列使用表达式默认值 `'{}'` 兼容多引擎。
  */
 export class AddHookCustomQuerySchema1797907200000 implements MigrationInterface {
     name = 'AddHookCustomQuerySchema1797907200000'
@@ -84,8 +84,9 @@ export class AddHookCustomQuerySchema1797907200000 implements MigrationInterface
             'hook_log',
             'hook',
         ]
+        const isMysql = queryRunner.dataSource.options.type === 'mysql'
         for (const table of tables) {
-            await queryRunner.query(`DROP TABLE IF EXISTS "${table}"`)
+            await queryRunner.query(isMysql ? `DROP TABLE IF EXISTS \`${table}\`` : `DROP TABLE IF EXISTS "${table}"`)
         }
     }
 }
