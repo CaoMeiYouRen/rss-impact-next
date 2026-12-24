@@ -59,16 +59,19 @@ describe('DailyCountService', () => {
     })
 
     it('按日聚合各类计数并幂等 upsert（取最大值、全 0 跳过）', async () => {
+        const fixedDate = '2026-12-24'
+        const fixedIso = new Date(2026, 11, 24, 12, 0, 0).toISOString()
         const userRepo = ds.getRepository(User)
         const user = await userRepo.save(userRepo.create({ email: 'count@example.com', name: 'Count', role: UserRole.USER }))
+        await ds.query('UPDATE "user" SET created_at = ? WHERE id = ?', [fixedIso, user.id])
         const feedRepo = ds.getRepository(Feed)
-        await feedRepo.save(feedRepo.create({ userId: user.id, url: 'https://example.com/a.xml', title: 'A' }))
+        const feed = await feedRepo.save(feedRepo.create({ userId: user.id, url: 'https://example.com/a.xml', title: 'A' }))
+        await ds.query('UPDATE feed SET created_at = ? WHERE id = ?', [formatUtcDateTime(new Date(fixedIso)), feed.id])
         const articleRepo = ds.getRepository(Article)
-        await articleRepo.save(articleRepo.create({ userId: user.id, guid: 'g-1', title: 'One' }))
+        const article = await articleRepo.save(articleRepo.create({ userId: user.id, guid: 'g-1', title: 'One' }))
+        await ds.query('UPDATE article SET created_at = ? WHERE id = ?', [formatUtcDateTime(new Date(fixedIso)), article.id])
 
-        const today = new Date()
-        const todayString = formatDateOnly(today)
-        const counts = await service.countForDate(todayString)
+        const counts = await service.countForDate(fixedDate)
         expect(counts).toMatchObject({
             articleCount: 1,
             feedCount: 1,
@@ -77,22 +80,23 @@ describe('DailyCountService', () => {
             webhookLogCount: 0,
         })
 
-        const first = await service.upsertForDate(todayString)
+        const first = await service.upsertForDate(fixedDate)
         expect(first.action).toBe('created')
         expect(first.values.articleCount).toBe(1)
 
-        const second = await service.upsertForDate(todayString)
+        const second = await service.upsertForDate(fixedDate)
         expect(second.action).toBe('unchanged')
 
         // 新增数据后重算应取较大值
-        await articleRepo.save(articleRepo.create({ userId: user.id, guid: 'g-2', title: 'Two' }))
-        const third = await service.upsertForDate(todayString)
+        const secondArticle = await articleRepo.save(articleRepo.create({ userId: user.id, guid: 'g-2', title: 'Two' }))
+        await ds.query('UPDATE article SET created_at = ? WHERE id = ?', [formatUtcDateTime(new Date(fixedIso)), secondArticle.id])
+        const third = await service.upsertForDate(fixedDate)
         expect(third.action).toBe('updated')
         expect(third.values.articleCount).toBe(2)
 
         // 即使后续数据减少也不回退（幂等保留较大值）
         await articleRepo.delete({ userId: user.id })
-        const fourth = await service.upsertForDate(todayString)
+        const fourth = await service.upsertForDate(fixedDate)
         expect(fourth.action).toBe('unchanged')
         expect(fourth.values.articleCount).toBe(2)
 
@@ -125,7 +129,8 @@ describe('DailyCountService', () => {
     it('重算最近 N 天（含今天）并校验范围', async () => {
         const today = new Date(2026, 11, 24, 10, 0, 0)
         const userRepo = ds.getRepository(User)
-        await userRepo.save(userRepo.create({ email: 'recount@example.com', name: 'Recount', role: UserRole.USER }))
+        const user = await userRepo.save(userRepo.create({ email: 'recount@example.com', name: 'Recount', role: UserRole.USER }))
+        await ds.query('UPDATE "user" SET created_at = ? WHERE id = ?', [today.toISOString(), user.id])
         const result = await service.recount(2, { today })
         expect(result.dayNum).toBe(2)
         expect(result.results.map((item) => item.date)).toEqual(['2026-12-23', '2026-12-24'])
