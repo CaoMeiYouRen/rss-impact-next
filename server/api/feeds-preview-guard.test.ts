@@ -23,6 +23,7 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
             BETTER_AUTH_SECRET: 'rss-impact-next-guard-test-secret-0123456789',
             BETTER_AUTH_URL: 'http://localhost:3000',
             HEALTH_CHECK_SECRET: 'guard-health-check-secret',
+            MAX_FEEDS_PER_USER: '1',
         },
     })
 
@@ -78,6 +79,21 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
             expect(serialized, blocked).not.toContain('禁止访问')
             expect(serialized, blocked).not.toContain('ENOTFOUND')
         }
+    })
+
+    it('直接创建订阅受每用户订阅上限约束（达到 MAX_FEEDS_PER_USER 后拒绝）', async () => {
+        const first = await $fetch<{ code: number }>('/api/feeds', {
+            method: 'POST',
+            headers: { cookie, origin: url('/') },
+            body: { url: 'https://example.com/quota-1.xml', title: '配额源1', isEnabled: false },
+        })
+        expect(first.code).toBe(200)
+        const error = await $fetch('/api/feeds', {
+            method: 'POST',
+            headers: { cookie, origin: url('/') },
+            body: { url: 'https://example.com/quota-2.xml', title: '配额源2', isEnabled: false },
+        }).catch((caught: unknown) => caught) as { statusCode?: number, data?: { message?: string } }
+        expect(error.statusCode).toBe(400)
     })
 
     it('伪造不同 X-Forwarded-For 不能绕过认证接口限流', async () => {

@@ -6,6 +6,7 @@
  * - 每用户订阅上限由 MAX_FEEDS_PER_USER 配置（默认 500；0 表示不限制）
  */
 import type { DataSource } from 'typeorm'
+import { assertFeedQuota, resolveMaxFeedsPerUser, withFeedQuotaLock } from './feed-quota.service'
 import { Feed } from '@/server/entities/feed.entity'
 import { Category } from '@/server/entities/category.entity'
 import { Errors } from '@/server/utils/errors'
@@ -15,8 +16,6 @@ import { RSS_CRON_DEFAULT } from '@/lib/rss/constants'
 import { logger } from '@/server/utils/logger'
 import { sanitizeLogText } from '@/server/utils/log-sanitize'
 
-export const DEFAULT_MAX_FEEDS_PER_USER = 500
-
 export interface OpmlImportResult {
     total: number
     imported: number
@@ -24,15 +23,6 @@ export interface OpmlImportResult {
     failed: number
     errors: string[]
     categoryNames: string[]
-}
-
-export function resolveMaxFeedsPerUser(env: NodeJS.ProcessEnv = process.env): number {
-    const raw = env.MAX_FEEDS_PER_USER?.trim()
-    if (!raw) {
-        return DEFAULT_MAX_FEEDS_PER_USER
-    }
-    const parsed = Number(raw)
-    return Number.isInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_MAX_FEEDS_PER_USER
 }
 
 export async function importOpmlForUser(options: {
@@ -52,7 +42,7 @@ export async function importOpmlForUser(options: {
         throw Errors.badRequest(message)
     }
 
-    return dataSource.transaction(async (manager) => {
+    return withFeedQuotaLock(userId, () => dataSource.transaction(async (manager) => {
         const feedRepo = manager.getRepository(Feed)
         const categoryRepo = manager.getRepository(Category)
         const existingFeeds = await feedRepo.find({ where: { userId } })
@@ -81,9 +71,7 @@ export async function importOpmlForUser(options: {
             }
             seenInFile.add(url)
             wouldCreate++
-            if (maxFeedsPerUser > 0 && existingFeeds.length + wouldCreate > maxFeedsPerUser) {
-                throw Errors.badRequest(`订阅源数量超过上限（最多 ${maxFeedsPerUser} 个）`)
-            }
+            assertFeedQuota(existingFeeds.length, wouldCreate, maxFeedsPerUser)
 
             let categoryId: string | null = null
             const categoryName = item.categoryName?.trim().slice(0, 256)
@@ -116,9 +104,9 @@ export async function importOpmlForUser(options: {
                 }))
                 imported++
             } catch (error: unknown) {
-                failed++
+                // 数据库写入失败必须整体回滚，避免 PG 事务进入 aborted 状态或产生部分导入
                 logger.warn(`OPML 导入写入订阅源失败（${sanitizeLogText(url, 256)}）: ${sanitizeLogText(error, 300)}`)
-                errors.push('写入失败')
+                throw error
             }
         }
 
@@ -130,5 +118,5 @@ export async function importOpmlForUser(options: {
             errors,
             categoryNames: Object.values(categoryIds),
         }
-    })
+    }))
 }

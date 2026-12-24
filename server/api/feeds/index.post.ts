@@ -10,6 +10,7 @@ import { Errors } from '@/server/utils/errors'
 import { logger } from '@/server/utils/logger'
 import { createFeedSchema } from '@/server/schemas/rss'
 import { FeedFetchService } from '@/server/services/feed-fetch.service'
+import { assertFeedQuota, resolveMaxFeedsPerUser, withFeedQuotaLock } from '@/server/services/feed-quota.service'
 import { RSS_CRON_DEFAULT } from '@/lib/rss/constants'
 import { sanitizeLogText } from '@/server/utils/log-sanitize'
 
@@ -27,33 +28,38 @@ export default defineEventHandler(async (event) => {
     const dataSource = await getDataSource()
     const repository = dataSource.getRepository(Feed)
 
-    // URL 唯一（用户隔离）
-    const existing = await repository.findOneBy({ userId: user.id, url: body.url })
-    if (existing) {
-        throw Errors.conflict('相同 URL 的订阅源')
-    }
-
-    // 引用归属校验：分类与代理配置必须属于当前用户
-    if (body.categoryId) {
-        const category = await dataSource.getRepository(Category).findOneBy({ id: body.categoryId, userId: user.id })
-        if (!category) {
-            throw Errors.badRequest('分类不存在')
+    // 与 OPML 导入共用每用户订阅配额与同进程串行化（避免直接创建绕过配额）
+    const feed = await withFeedQuotaLock(user.id, async () => {
+        // URL 唯一（用户隔离）
+        const existing = await repository.findOneBy({ userId: user.id, url: body.url })
+        if (existing) {
+            throw Errors.conflict('相同 URL 的订阅源')
         }
-    }
-    if (body.proxyConfigId) {
-        const proxyConfig = await dataSource.getRepository(ProxyConfig).findOneBy({ id: body.proxyConfigId, userId: user.id })
-        if (!proxyConfig) {
-            throw Errors.badRequest('代理配置不存在')
-        }
-    }
+        const existingCount = await repository.count({ where: { userId: user.id } })
+        assertFeedQuota(existingCount, 1, resolveMaxFeedsPerUser())
 
-    const feed = await repository.save(repository.create({
-        ...body,
-        userId: user.id,
-        title: body.title ?? '',
-        cron: body.cron ?? RSS_CRON_DEFAULT,
-        isEnabled: body.isEnabled ?? true,
-    }))
+        // 引用归属校验：分类与代理配置必须属于当前用户
+        if (body.categoryId) {
+            const category = await dataSource.getRepository(Category).findOneBy({ id: body.categoryId, userId: user.id })
+            if (!category) {
+                throw Errors.badRequest('分类不存在')
+            }
+        }
+        if (body.proxyConfigId) {
+            const proxyConfig = await dataSource.getRepository(ProxyConfig).findOneBy({ id: body.proxyConfigId, userId: user.id })
+            if (!proxyConfig) {
+                throw Errors.badRequest('代理配置不存在')
+            }
+        }
+
+        return repository.save(repository.create({
+            ...body,
+            userId: user.id,
+            title: body.title ?? '',
+            cron: body.cron ?? RSS_CRON_DEFAULT,
+            isEnabled: body.isEnabled ?? true,
+        }))
+    })
 
     // 启用时立即抓取一次（对齐旧版 quickCreate 行为；失败记录 lastError 状态，不阻断创建）
     if (feed.isEnabled) {

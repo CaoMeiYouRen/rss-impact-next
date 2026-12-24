@@ -79,6 +79,7 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - `SSRF_GUARD_ENABLED`：默认 `true`，仅显式 `false` 关闭校验。
 - `SSRF_ALLOW_PRIVATE_NETWORK`：默认 `false`，控制私网/回环/CGNAT/ULA 是否放行；链路本地、云元数据、保留/组播与 IPv4-mapped/translated IPv6 默认拒绝（全部 IPv4-mapped IPv6 默认拒绝，需显式 IPv4 CIDR allowlist 才放行）。
 - `SSRF_ALLOWED_CIDRS` / `SSRF_BLOCKED_CIDRS`：逗号分隔的额外放行/封禁 CIDR，allowlist 优先级最高（可覆盖默认拒绝规则，包括云元数据；不建议放行云元数据）。
+- 订阅配额：`MAX_FEEDS_PER_USER`（默认 500，`0` 不限制）同时约束 OPML 导入与直接创建订阅；同进程内按用户串行计数并配合导入事务回滚，多实例极端并发下的跨实例配额一致性由共享锁/网关负责（当前单实例边界）。
 - 自托管的本地 qBittorrent、本地 OpenAI 兼容端点或本地 Webhook 需显式设置 `SSRF_ALLOW_PRIVATE_NETWORK=true` 或将目标加入 `SSRF_ALLOWED_CIDRS`；云元数据地址（如 `169.254.169.254`）默认始终拒绝，除非部署者明确将其加入 allowlist。
 - 请求会在每一跳重定向和连接前解析并固定 IP；Hook 关联代理与通知 `config`/`option` 中的代理字段均需通过同一代理策略校验（禁止内嵌凭据，重定向仅同源保留 Authorization/Cookie 等敏感头）。
 - Hook 队列并发：`HOOK_LIMIT_MAX`（10）、`NOTIFICATION_LIMIT_MAX`（5）、`DOWNLOAD_LIMIT_MAX`（5）、`AI_LIMIT_MAX`（3）、`BIT_TORRENT_LIMIT_MAX`（5）；单任务默认超时 10 分钟，进程内队列（重启丢失未完成任务，多实例重复执行见阶段 2 已知限制）。
@@ -121,7 +122,7 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 阶段 2D（2026-12-22）：download / bitTorrent Hook 执行器、qBittorrent 最小 WebAPI 客户端、流式下载与 MD5/MIME、ResourceService、`/api/resources` 只读/删除 API、受管 `autoRemove` 与资源/孤儿文件清理。
 - 阶段 2E（2026-12-22）：CustomQuery CRUD、有界候选集查询、RSS 2.0 / Atom / JSON Feed 序列化、公开 `key` 授权路由、内存有界 TTL 缓存与更新/删除失效。
 - 阶段 2F（2026-12-22）：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与移动端卡片、共享过滤条件编辑、侧栏入口与双语词条、E2E/axe 验证。
-- 规划中：阶段 3 管理员功能、旧库迁移 CLI、OIDC/账号补齐等（草案见 [阶段 3 实施规划（草案，2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)，待用户确认、未立项）。
+- 进行中（2026-12-24 已立项，方案 B）：阶段 3 已登记，首切片 3S-A 正在实施（安全/一致性残余加固）；后续 3S-B、3A 管理员功能、3B OIDC/账号补齐、3C 旧库迁移 CLI、3D 交付按序推进（旧库 ID 策略等数据迁移裁定仍待用户确认），详见 [阶段 3 实施规划（2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 [当前待办](./plan/todo.md)。
 
 详情请参考：
 

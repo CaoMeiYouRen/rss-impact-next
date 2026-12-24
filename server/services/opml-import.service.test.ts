@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DataSource } from 'typeorm'
-import { importOpmlForUser, resolveMaxFeedsPerUser } from './opml-import.service'
+import { importOpmlForUser } from './opml-import.service'
+import { resolveMaxFeedsPerUser } from './feed-quota.service'
 import { SnakeCaseNamingStrategy } from '@/server/database/naming-strategy'
 import { Article } from '@/server/entities/article.entity'
 import { Category } from '@/server/entities/category.entity'
@@ -79,7 +80,7 @@ describe('OPML 导入服务', () => {
             url: 'https://example.com/existing.xml',
             title: '已有源',
         }))
-        await expect(importOpmlForUser({
+        const quotaError = await importOpmlForUser({
             dataSource: ds,
             userId: 'user-1',
             maxFeedsPerUser: 2,
@@ -87,7 +88,9 @@ describe('OPML 导入服务', () => {
                 '<outline text="应回滚分类"><outline text="新源1" type="rss" xmlUrl="https://example.com/new1.xml" /></outline>',
                 '<outline text="超限" type="rss" xmlUrl="https://example.com/new2.xml" />',
             ]),
-        })).rejects.toMatchObject({ statusCode: 400 })
+        }).catch((error: unknown) => error) as Error & { statusCode?: number }
+        expect(quotaError.statusCode).toBe(400)
+        expect(quotaError.message).toContain('订阅源数量超过上限')
         expect(await feedRepo.count({ where: { userId: 'user-1' } })).toBe(1)
         expect(await ds.getRepository(Category).count({ where: { userId: 'user-1' } })).toBe(0)
     })
@@ -103,5 +106,19 @@ describe('OPML 导入服务', () => {
             ]),
         })
         expect(result.imported).toBe(2)
+    })
+
+    it('写入过程中发生数据库异常时整体回滚（含先前已写入分类与订阅）', async () => {
+        await ds.query(`CREATE TRIGGER fail_boom_feed BEFORE INSERT ON feed WHEN NEW.url LIKE '%boom%' BEGIN SELECT RAISE(ABORT, 'boom'); END;`)
+        await expect(importOpmlForUser({
+            dataSource: ds,
+            userId: 'user-1',
+            content: opml([
+                '<outline text="应回滚分类"><outline text="正常1" type="rss" xmlUrl="https://example.com/ok1.xml" /></outline>',
+                '<outline text="失败" type="rss" xmlUrl="https://example.com/boom.xml" />',
+            ]),
+        })).rejects.toThrow()
+        expect(await ds.getRepository(Feed).count({ where: { userId: 'user-1' } })).toBe(0)
+        expect(await ds.getRepository(Category).count({ where: { userId: 'user-1' } })).toBe(0)
     })
 })
