@@ -11,7 +11,7 @@
 ## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，已立项推进）
 
 > 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；2026-12-21 确认按 4 项决策推荐与四阶段方案推进。
-> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 实施规划草案（2026-12-24）已登记为候选，待用户确认后立项，当前未启动**；阶段 4 尚未启动。
+> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 开始实施（3S-A 首切片进行中，详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 策略等数据迁移裁定仍保持待裁定）**；阶段 4 尚未启动。
 > 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
 > 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
@@ -25,19 +25,19 @@
   - 切片：2A 实体/迁移/共享校验 → 2B 出站安全/队列/日志/触发挂点 → 2C 通知/Webhook/正则/AI + 反转触发 → 2D 下载/BitTorrent/资源 → 2E 自定义查询输出（RSS/Atom/JSON + key 兼容）→ 2F 页面（hooks/custom-queries/resources/hook-logs）/i18n/E2E。
   - 前置：阶段 1 设计系统/i18n/表单模式；旧版 Hook/CustomQuery 字段语义；依赖安全评估；Docker 交付不作为阶段 2 前置（Docker/CI 已在阶段 2 期间独立加固，阶段 3D 继续交付演练）。
   - 验收：旧版核心能力对等、配置校验/SSRF/日志脱敏/用户隔离测试、页面浏览器验证与 Review Gate；推送前须经用户确认并完成安全审计、UI 审计与秘密数据检查。
-- [ ] **阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付**（估算 15–23.5 人日；**2026-12-24 规划草案已登记，待用户确认，未立项**）
-  - 状态：候选规划（未立项）；建议顺序 3S-A 阶段 2 后端残余加固 → 3S-B 错误码本地化/前端/E2E/文档 → 3A admin-only 用户/系统/日统计 → 3B OIDC/账号补齐 → 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量/真实 PG+MySQL 验证 → 3D Docker/CI/文档/发布 checklist；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)。
+- [ ] **阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付**（估算 15–23.5 人日；**2026-12-24 已正式立项，方案 B 实施中，3S-A 进行中**）
+  - 状态：已立项（2026-12-24）；顺序 3S-A 阶段 2 后端残余加固（进行中）→ 3S-B 错误码本地化/前端/E2E/文档 → 3A admin-only 用户/系统/日统计 → 3B OIDC/账号补齐 → 3C 旧库迁移 CLI/dry-run/兼容 URL/环境变量/真实 PG+MySQL 验证 → 3D Docker/CI/文档/发布 checklist；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
   - 前置：阶段 1/2 实体与页面；旧库样本；§7 待裁定项（ID 策略、admin 边界、OIDC/账号范围、demo、残余收敛纳入等）确认。
   - 验收：非管理员不可访问管理端；迁移 dry-run/样本验证与回滚；旧 CustomQuery URL 兼容；单 Docker 应用可用；不自动发布（首个发布需用户单独确认）。
 - [ ] **阶段 4：AI 友好增强（可选，后置）**（估算 5–10 人日）
   - 候选：4A 阅读页摘要/翻译入口；4B 自然语言规则草稿（预览确认、不自动保存/执行）；旧 AI Hook 已在阶段 2 承接；不做工作流/Agent 套件。
   - 前置：阶段 2 AI 配置/调用封装；用户明确选择才启动。
 
-## 阶段 2 残余与阶段 3 前加固候选（2026-12-24 登记，待立项）
+## 阶段 2 残余与阶段 3 前加固候选（2026-12-24 登记；3S-A 已随阶段 3 立项进入进行中）
 
-> 来源：`docs/plan/todo.md` 2A–2F 验证边界与 [阶段 3 实施规划草案](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) §2.2/§5；均为候选，未进入当前迭代，不改变已完成阶段 2 的验收记录。
+> 来源：`docs/plan/todo.md` 2A–2F 验证边界与 [阶段 3 实施规划草案](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) §2.2/§5；3S-A 已作为首切片在 `todo.md` 阶段 3 章节登记为进行中，3S-B 及以下仍为候选，不改变已完成阶段 2 的验收记录。
 
-- [ ] **3S-A 后端残余与安全加固**：`/api/feeds/import` 未认证 16MiB 缓冲、限流单实例/未知 auth 桶与 `TRUSTED_PROXIES` 文档、OPML 导入事务化与每用户订阅上限、AI 重试/分类部分写入/regular 隔离/HookLog 用户过滤、下载 `.part` 竞态与 autoRemove/引用保护/文件大小复核、CustomQuery 公开路由 key 校验顺序与 XML 控制字符清洗。
+- [ ] **3S-A 后端残余与安全加固（阶段 3 首切片，2026-12-24 进行中，详见 `todo.md`）**：`/api/feeds/import` 未认证 16MiB 缓冲、限流单实例/未知 auth 桶与 `TRUSTED_PROXIES` 文档、OPML 导入事务化与每用户订阅上限、AI 重试/分类部分写入/regular 隔离/HookLog 用户过滤、下载 `.part` 竞态与 autoRemove/引用保护/文件大小复核、CustomQuery 公开路由 key 校验顺序与 XML 控制字符清洗。
 - [ ] **3S-B 错误码本地化、前端/E2E 与文档收敛**：API 稳定错误码与 `Accept-Language` 本地化基线；2F 页面错误/空态互斥、Hook 密钥提示、HookLog 筛选、表单/错误态/改密成功路径 E2E、日志终态等待；`migration.md` 状态同步（`AGENTS.md` 当前阶段同步需用户授权）。
 - [ ] **待裁定项**：旧库 ID 策略、迁移源库范围、admin 权限边界、OIDC/账号范围、`demo` 模式、残余收敛是否前置、注册默认与订阅上限、限流单实例/Redis、PG/MySQL 实测与错误本地化时序、浏览器矩阵、发布授权、`AGENTS.md` 同步授权、旧 `accessToken`/API Token 取舍；详见阶段 3 草案 §7。
 - [ ] **后续候选（未排期）**：阶段 4 AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。

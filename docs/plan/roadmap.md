@@ -19,7 +19,7 @@
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
 - 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
 - 已完成：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 完成 2A–2F，见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)；独立 Review Gate Pass）。
-- 规划中（待用户确认，未立项）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；规划草案见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)，阶段 2 残余候选见 `backlog.md`。
+- 进行中（2026-12-24 正式立项）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；方案 B 顺序 3S-A → 3S-B → 3A → 3B → 3C → 3D，当前 3S-A 首切片实施中；规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
 - 未开始：新定位承接 · 阶段 4（AI 友好增强，可选，后置）。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
 
 ## 3. 阶段规划
@@ -52,10 +52,15 @@
 
 - 2A–2F 已完成并独立 Review Gate Pass：Hook/HookLog/CustomQuery/Resource/DailyCount 实体迁移、出站安全/队列/日志、6 类 Hook 执行器与反转触发、下载/BitTorrent 与资源服务、自定义查询 RSS/Atom/JSON 输出与公开 key 路由、页面/E2E/a11y/视觉证据；详见 `todo.md`、[阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md) 与 `artifacts/review-gate/2026-12-22-phase2-*.md`。
 
-### 新定位承接 · 阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付（规划草案待确认，未立项）
+### 新定位承接 · 阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付（2026-12-24 正式立项并实施）
 
-- 建议顺序：3S-A 阶段 2 后端残余与安全加固 → 3S-B 错误码本地化、前端/E2E 与文档收敛 → 3A admin-only 管理端与日统计 → 3B 认证/账号补齐 → 3C 旧库迁移与兼容 → 3D 交付与发布准备。
-- 详见 [阶段 3 实施规划（草案，2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；尚未登记到 `todo.md` 执行，待用户确认 §7 裁定项后立项。
+- [ ] **3S-A** 阶段 2 后端残余与安全加固（进行中，2026-12-24 首切片）
+- [ ] **3S-B** 错误码本地化、前端/E2E 与文档收敛
+- [ ] **3A** admin-only 管理端与日统计
+- [ ] **3B** 认证/账号补齐
+- [ ] **3C** 旧库迁移与兼容（旧库 ID 策略/MySQL 等数据迁移裁定仍待用户确认）
+- [ ] **3D** 交付与发布准备（不自动发布）
+- 详见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
 
 ### 新定位承接 · 阶段 4：AI 友好增强（可选，后置，未开始）
 
@@ -113,7 +118,7 @@
 
 - **M1**：完成 Phase 1，形成稳定开发骨架。（✅ 已达成 2026-08）
 - **M2**：完成新定位阶段 1 与阶段 2（UI/多用户基础 + Hook/自定义查询承接）。（✅ 已达成 2026-12-21 / 2026-12-22）
-- **M3**：完成新定位阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付），形成可承接旧版的发布候选。（规划草案待确认，未立项）
+- **M3**：完成新定位阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付），形成可承接旧版的发布候选。（2026-12-24 已立项，3S-A 实施中）
 - **M4**：完成新定位阶段 4（可选 AI 友好增强）与后续发布准备，达到生产可部署标准。（可选，后置，未开始）
 
 ## 5. 风险与依赖

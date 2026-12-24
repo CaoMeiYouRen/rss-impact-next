@@ -5,7 +5,30 @@
 
 > **阶段 2 已完成（2026-12-22）**：用户确认阶段 2 实施规划及 §8 全部待确认项（按推荐执行），2A–2F 已全部完成并独立 Review Gate Pass；完成记录、验证边界与残余见下方阶段 2 章节。规划依据：[阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)。
 >
-> **下一阶段（阶段 3）规划草案（2026-12-24，未立项）**：见 [阶段 3 实施规划：残余收敛、管理端、账号补齐与旧库迁移交付（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)。当前**无进行中执行任务**；待用户确认草案 §7 裁定项后，再登记 3S-A/3S-B/3A–3D 到本文件，阶段 2 残余候选见 `backlog.md`。
+> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A 为当前首切片。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
+
+## 新定位承接 · 阶段 3（2026-12-24 正式立项并实施）
+
+> **本轮授权裁定记录（2026-12-24）**：用户授权按草案方案 B 推进并开始 3S-A；仅采用草案中不改变安全/权限/外部承诺的推荐默认（如每用户订阅上限推荐默认 500 可配置、单实例限流仅文档化且不引入 Redis、3S 残余收敛前置、不授权发布/发包）；§7 中旧库 ID 策略、迁移源库范围、MySQL/跨引擎数据迁移相关决策、admin 边界/OIDC 范围等未获明确裁定的项保持待裁定，不在 3S-A 中定案；不修改 `AGENTS.md`。
+
+- [ ] **3S-A 阶段 2 后端残余与安全加固** (Priority: High) — **进行中（2026-12-24）**
+  - 范围：`/api/feeds/import` 认证/守卫前不读取/缓冲大 body 与流中断测试；限流未知 `/api/auth/*` 桶收敛 + `TRUSTED_PROXIES` 部署文档示例（不引 Redis）；OPML 导入事务化 + 每用户订阅上限（默认 500 可配置，推荐默认为初始值）+ 回滚测试；AI 重试/超时/部分写库、分类分段、regular 批量单篇隔离、HookLog 关联文章二次 userId 过滤；下载 `.part` 并发互斥、autoRemove 状态同步/qBittorrent 实例校验、`Fails.`/会话过期、引用保护/跨用户路径、已存在文件 maxFileSize、未知大小轮询耗尽；CustomQuery 公开路由 key 校验顺序/不可区分错误与 XML 控制字符清洗。
+  - 验收：对应残余均有回归测试（成功/失败/回滚/边界/安全）；`pnpm install --frozen-lockfile`（如需）、`check`/`lint`/`typecheck`/`test`/`build` 通过；独立 Review Gate Pass + 安全评估；未完成子项如实登记剩余。
+- [ ] **3S-B 错误码本地化、前端/E2E 与文档收敛** (Priority: High)
+  - 范围：稳定错误码与 `Accept-Language` 本地化基线；2F 前端残余与 E2E 补强；`migration.md` 同步与 `AGENTS.md`（待授权）。
+  - 验收：错误码/本地化测试、E2E/a11y/视觉验证、文档检查与 Review Gate Pass。
+- [ ] **3A admin-only 管理端与日统计** (Priority: High)
+  - 范围：`/admin/*` 用户/系统/日统计页面与 `/api/admin/*`（`requireAdmin`）、DailyCount 统计任务/重算、侧栏真实入口、i18n/a11y/E2E。
+  - 验收：普通用户拒绝（路由/API/导航）；管理员操作与危险确认/日志；日统计幂等与跨引擎边界；Review Gate Pass。
+- [ ] **3B 认证/账号补齐** (Priority: High)
+  - 范围：可选 OIDC/Auth0（Better-Auth 能力 spike + mock 测试）、个人资料编辑；演示模式/邮箱验证/密码重置/旧 accessToken 按待裁定项处理。
+  - 验收：配置开关显隐、绑定/冲突规则、密钥脱敏、回归测试与 Review Gate Pass。
+- [ ] **3C 旧库迁移与兼容** (Priority: High)
+  - 范围：只读旧库迁移 CLI（SQLite/MySQL/PostgreSQL，ID 策略待裁定）、`--dry-run`/报告/备份回滚、旧 fixture 与测试、旧路由重定向、环境变量映射、真实 PostgreSQL/MySQL 容器验证。
+  - 验收：dry-run 0 未解释丢失、样本导入可登录/旧 URL 兼容、源库只读、回滚演练、Review Gate Pass。
+- [ ] **3D 交付与发布准备** (Priority: High)
+  - 范围：Docker/Compose 加固与容器冒烟、备份恢复演练、部署/升级/迁移/回退文档、发布 checklist（不自动发布）。
+  - 验收：容器/Compose smoke、文档检查、全量门禁与 Review Gate Pass；发布授权待用户确认。
 
 ## 新定位承接 · 阶段 2（已完成，2026-12-22）
 

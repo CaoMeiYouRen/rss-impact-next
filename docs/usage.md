@@ -47,7 +47,8 @@ npm run build
 基础步骤：
 
 1. 准备必需环境变量（可写入仓库外 `.env` 或部署平台 secret）：`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`HEALTH_CHECK_SECRET`。
-2. 按需追加安全相关配置：`TRUSTED_PROXIES`（仅当直连来源属于可信代理时才解析 `X-Forwarded-For`）、`DISABLE_REGISTRATION=true`（关闭公开注册）、`ALLOW_PRIVATE_FEED_URLS`/`ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION`（默认关闭私网 RSS 源，云元数据地址始终拒绝）、`SSRF_GUARD_ENABLED`/`SSRF_ALLOW_PRIVATE_NETWORK`/`SSRF_ALLOWED_CIDRS`/`SSRF_BLOCKED_CIDRS`（Hook 出站 SSRF 策略，与 RSS 源策略独立）。
+2. 按需追加安全相关配置：`TRUSTED_PROXIES`（仅当直连来源属于可信代理时才解析 `X-Forwarded-For`）、`DISABLE_REGISTRATION=true`（关闭公开注册）、`MAX_FEEDS_PER_USER`（每用户订阅上限，默认 500，`0` 不限制）、`ALLOW_PRIVATE_FEED_URLS`/`ALLOW_PRIVATE_FEED_URLS_ALLOW_PRODUCTION`（默认关闭私网 RSS 源，云元数据地址始终拒绝）、`SSRF_GUARD_ENABLED`/`SSRF_ALLOW_PRIVATE_NETWORK`/`SSRF_ALLOWED_CIDRS`/`SSRF_BLOCKED_CIDRS`（Hook 出站 SSRF 策略，与 RSS 源策略独立）。
+   - 单实例限流与可信代理部署注意：限流为单实例内存实现，多实例/水平扩展需在网关或共享存储层限流（当前不引入 Redis）；反向代理或 Docker/Compose 部署时必须把实际直连地址（例如 Docker bridge 网关 `172.18.0.1` 或代理容器 IP）配置到 `TRUSTED_PROXIES`，否则代理后所有用户会共享同一 IP 桶并可能触发认证限流误伤；反向代理还应设置 `client_max_body_size`（至少覆盖 `/api/feeds/import` 的 16 MiB 上限）。未知 `/api/auth/*` 路径已归一为同一限流桶。
 3. 执行 `docker compose up -d`（Compose 已设置 `DB_MIGRATIONS_RUN=true`，首次启动自动在 `rss-impact-data` 卷内执行迁移），通过 `docker compose ps`/健康检查确认 `/api/health` 正常。
 4. 使用 `docker compose down` 停止服务（数据保留在 `rss-impact-data` 卷）。
 
