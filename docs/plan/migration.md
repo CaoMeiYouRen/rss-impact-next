@@ -138,7 +138,7 @@
 
 | 旧版路由 | 新版路由 | 现状/规划 |
 |----------|----------|------|
-| `/login` `/register` `/personal` | `/login` `/register` `/personal` | 已迁移（Phase 1 API + 阶段 1 页面）；3C 完成旧路由 301 重定向（`/feed` 等旧路径，保留 locale/查询串） |
+| `/login` `/register` `/personal` | `/login` `/register` `/personal` | 已迁移（Phase 1 API + 阶段 1 页面）；同路由无需重定向（3C 新增 `/feed` 等旧路径 301 重定向，保留 locale/查询串） |
 | `/feed` `/category` `/article` | `/feeds` `/categories` `/articles` | 已迁移（阶段 1）；3C 完成旧路由 301 重定向（保留 locale/查询串） |
 | `/hook` `/webhook-log` | `/hooks` `/hook-logs` | 已迁移（阶段 2）；3C 完成旧路由 301 重定向 |
 | `/custom-query` | `/custom-queries` | 已迁移（阶段 2）；3C 完成旧路由 301 重定向与旧 id+key URL 兼容 |

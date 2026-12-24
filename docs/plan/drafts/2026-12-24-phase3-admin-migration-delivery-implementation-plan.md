@@ -16,7 +16,7 @@
   5. **3C 旧库迁移与兼容**（估算 5–8 人日）：离线迁移 CLI（只读旧库 + `--dry-run`/报告/备份指引）、fixture 与迁移测试、旧 UI 路由重定向、环境变量兼容映射、真实 PostgreSQL/MySQL 容器实测、旧 `CustomQuery` URL 保持兼容。
   6. **3D 交付与发布准备**（估算 2–3 人日）：Docker/Compose 加固与容器冒烟、备份恢复演练、部署/升级/回退文档、发布 checklist；**不自动发布**。
 - **总估算**：约 **15–23.5 人日**（3S 残余 3–5 人日 + 3A–3D 细化分片 12–18.5 人日；原四阶段方案粗粒度口径为 12–20 人日）。建议拆为 2 个迭代执行：迭代 1 = 3S-A、3S-B、3A；迭代 2 = 3B、3C、3D（每迭代 3 个切片）。
-- **待用户确认项见 §7**（推荐默认已标注）：旧库 ID 策略、迁移源库范围、admin 权限边界、OIDC/账号范围、演示模式、残余收敛纳入、注册默认与订阅上限、限流单实例/Redis、PG/MySQL 实测与错误本地化时序、仅 Chromium 策略、发布授权、`AGENTS.md` 当前阶段同步授权、旧 `accessToken`/API Token 取舍。
+- **待用户确认项见 §7**（推荐默认已标注）：旧库 ID 策略、迁移源库范围、admin 权限边界、OIDC/账号范围、演示模式、残余收敛纳入、注册默认与订阅上限、限流单实例/Redis、PG/MySQL 实测与错误本地化时序、仅 Chromium 策略、发布授权、`AGENTS.md` 当前阶段同步授权、旧 `accessToken`/API Token 取舍。注（2026-12-24）：3S/3A/3B/3C 已按推荐默认实施（含 3C 保留旧 ID 字符串、跨引擎迁移本地容器实测、旧 accessToken 默认不迁移）；真实生产旧库迁移、真实 OIDC 凭据、正式发布授权等仍待人工确认。
 - **明确非目标**：阶段 4 的阅读页 AI 摘要/翻译入口与自然语言规则草稿（待阶段 3 收口后单独确认）；旧 REST API 全量兼容层；独立 AI 对话/工作流/Agent/MCP 平台；多实例共享队列/Redis（默认仅文档化，若需多实例部署另立切片）；TS7 升级；跨仓库改动；自动发版/自动合并 PR。
 
 ## 1. 基线核对（只读，2026-12-24）
@@ -124,7 +124,7 @@
 ### 4.3 旧库迁移与兼容（3C）
 
 - **迁移方向**：沿用已采纳决策 ①：离线迁移 CLI + 新建库导入 + 旧实例只读回退；**不修改源库**；保留 `CustomQuery.key` 与 `/api/custom-query/rss/:id?key=` 契约；旧 REST API 不默认全量兼容（可选别名层待用户确认）。
-- **ID 策略（待裁定，推荐 A）**：A 保留旧数值 ID 作为字符串主键（`BaseEntity` 已支持，URL/外键最简）；B 生成新雪花 ID + `legacy_id` 映射表 + 兼容查询层。`docs/design/database.md §10` 当前描述为“自增→雪花 ID”；若选 A，需在 3C 同步修正设计文档。
+- **ID 策略（3C 已按推荐默认 A 实施）**：A 保留旧数值 ID 作为字符串主键（`BaseEntity` 已支持，URL/外键最简）；B 生成新雪花 ID + `legacy_id` 映射表 + 兼容查询层。`docs/design/database.md §10` 已在 3C 同步为“保留旧 ID 字符串”；真实生产旧库迁移仍需人工确认并在备份副本上执行。
 - **迁移清单与顺序**：User（username→name、roles[]→role 最高权限、password 哈希兼容评估/重置流程、auth0Id→Account、accessToken/API Token 默认不迁移并在报告注明）、Category、ProxyConfig（凭据需掩码/迁移策略确认）、Feed（category 映射、cron/全文开关）、Article（isRead 映射、GUID 非唯一、附件字段）、Hook（config JSON 兼容校验）、CustomQuery（scope/format/key/关联）、连接表 `feed_hooks`/`feed_custom_queries`/`category_custom_queries`/`hook_log_articles`、Resource、DailyCount、HookLog（`webhook_log` 更名）；按依赖顺序导入，记录行数/跳过/失败/对账。
 - **CLI 约定**：`scripts/migrate-legacy.ts`（或 `scripts/migrate/`，支持 `--source`/`--target`/`--dry-run`/`--report`/`--backup`；纯函数拆分便于 Vitest；不读取/打印真实密钥；报告脱敏）；重复执行幂等/可回滚/备份恢复演练；旧 fixture（合成数据，无真实用户）放在 `tests/fixtures/legacy-db/`。
 - **兼容层**：旧 UI 路由 301/302 重定向（`/feed`→`/feeds`、`/category`→`/categories`、`/article`→`/articles`、`/hook`→`/hooks`、`/webhook-log`→`/hook-logs`、`/custom-query`→`/custom-queries`、`/proxy-config`→`/proxy-configs`、`/resource`→`/resources`、`/admin/user`→`/admin/users`、`/admin/system`→`/admin/system`、`/admin/daily-count`→`/admin/daily-count` 等，保留 locale 前缀）；旧环境变量映射表与兼容读取（`DATABASE_HOST/PORT/USERNAME/PASSWORD/DATABASE` → `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`；`SESSION_SECRET`→`BETTER_AUTH_SECRET`；`BASE_URL`→`BETTER_AUTH_URL`；`ENABLE_REGISTER`→`DISABLE_REGISTRATION`（语义反转需谨慎）；`AUTH0_*`→新 OIDC env；`RESOURCE_DOWNLOAD_PATH`/`LOG_SAVE_DAYS`/`RESOURCE_SAVE_DAYS`/`REVERSE_TRIGGER_LIMIT`/`HOOK_LIMIT_MAX`/`NOTIFICATION_LIMIT_MAX`/`DOWNLOAD_LIMIT_MAX`/`AI_LIMIT_MAX`/`BIT_TORRENT_LIMIT_MAX`/`CACHE_EXPIRE` 等已对齐，具体以实施时逐项核对为准）；`docs/usage.md` 更新迁移指南与回退说明。
@@ -236,7 +236,7 @@
 
 ### 7.2 待用户裁定项（含推荐默认）
 
-> 2026-12-24 用户授权阶段 3 推进时仅采纳不改变安全/权限/外部承诺的推荐默认（#6 残余收敛前置、#7 每用户订阅上限默认 500 可配置、#8 单实例限流仅文档化不引 Redis、#11 不授权发布、#12 视为待用户另行授权；`AGENTS.md` 未修改）；#1/#2 旧库 ID 策略与迁移源库/MySQL 等数据迁移决策，#3 admin 边界/#4 OIDC 范围/#5 demo/#9 时序/#10 浏览器矩阵/#13 accessToken 仍保持待裁定，实施到对应切片前需用户确认。
+> 2026-12-24 用户授权阶段 3 推进时仅采纳不改变安全/权限/外部承诺的推荐默认（#6 残余收敛前置、#7 每用户订阅上限默认 500 可配置、#8 单实例限流仅文档化不引 Redis、#11 不授权发布、#12 视为待用户另行授权；`AGENTS.md` 未修改）；3S/3A/3B/3C 已按推荐默认实施：#1 旧库 ID 保留字符串、#2 迁移源库/MySQL/PG 在 3C 本地容器实测、#3 admin 边界、#4 OIDC 范围、#13 旧 accessToken 默认不迁移；真实生产旧库迁移执行、真实 OIDC 凭据联调、#5 demo/#9 时序/#10 浏览器矩阵、发布授权等未明确项保持待裁定/待人工确认。
 
 | # | 议题 | 选项 | 推荐默认 | 影响 |
 | :---: | :--- | :--- | :--- | :--- |
