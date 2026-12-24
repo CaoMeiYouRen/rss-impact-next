@@ -138,10 +138,11 @@ docker compose stop server  # 避免占用 127.0.0.1:3000；或改用下方 3001
 docker run -d --name rss-restore-check --read-only --tmpfs /tmp \
   -v rss-impact-restore-data:/app/.data -v rss-impact-next_rss-impact-downloads:/app/data \
   -e NODE_ENV=production -e DB_PATH=/app/.data/rss-impact.db -e DB_MIGRATIONS_RUN=true \
-  -e BETTER_AUTH_SECRET=<实际密钥> -e BETTER_AUTH_URL=https://rss.example.com -e HEALTH_CHECK_SECRET=<实际密钥> \
-  -p 127.0.0.1:3001:3000 rss-impact-next:local  # 镜像/卷名按实际项目名与 RSS_IMAGE 调整
+  -e BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" -e BETTER_AUTH_URL=https://rss.example.com -e HEALTH_CHECK_SECRET="$HEALTH_CHECK_SECRET" \
+  -p 127.0.0.1:3001:3000 rss-impact-next:local  # 镜像/卷名按实际项目名与 RSS_IMAGE 调整；先在当前 shell export 两个密钥变量
 # 验证 /api/health、原账号登录与数据后清理：
 docker rm -f rss-restore-check
+docker compose start server
 ```
 
 `scripts/verify/docker-smoke.mjs` 自动执行“停止容器 → 备份数据卷 → 恢复到新卷 → 启动 → 登录与数据校验”的完整演练，可作为发布前回归。
