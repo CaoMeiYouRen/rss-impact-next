@@ -188,6 +188,15 @@ describe('CustomQueryService', () => {
         expect(rss.body).toContain('技术文章')
         expect(rss.body).toContain('生活文章')
         expect(rss.body).not.toContain('他人文章')
+
+        // 未绑定用户（userId 为空）与错误 key 返回相同的 403 文案，不泄露绑定状态
+        await ds.query('UPDATE custom_query SET user_id = ? WHERE id = ?', ['', created.id])
+        const unboundValidKey = await service.renderPublicFeed(created.id, key).catch((error: unknown) => error) as Error & { statusCode?: number }
+        expect(unboundValidKey.statusCode).toBe(403)
+        expect(unboundValidKey.message).toBe('错误的 key，没有权限访问！')
+        const unboundWrongKey = await service.renderPublicFeed(created.id, 'wrong-key').catch((error: unknown) => error) as Error & { statusCode?: number }
+        expect(unboundWrongKey.statusCode).toBe(403)
+        expect(unboundWrongKey.message).toBe(unboundValidKey.message)
     })
 
     it('scope/filter/filterout/时间/AI 开关与三格式输出', async () => {

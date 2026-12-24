@@ -79,4 +79,29 @@ describe('custom query serializers', () => {
         const json = JSON.parse(serializeCustomQueryFeed('json', data).body) as { items: { date_published?: string }[] }
         expect(json.items[0]!.date_published).toBeUndefined()
     })
+
+    it('XML 1.0 非法控制字符不会写入 RSS/Atom 输出', () => {
+        const polluted = articleToDataItem({
+            guid: 'guid-\u0000-\u0008-\u000B',
+            link: 'https://example.com/\u0001post',
+            title: '标题\u0000\u0008正常',
+            content: '<p>正文\u0001\u000B</p>',
+            contentSnippet: '摘要\u0002',
+            summary: '总结\u0003',
+            pubDate: new Date('2026-08-15T10:30:00.000Z'),
+            author: '作者\u0004',
+            categories: ['技术\u0005'],
+        })
+        const data = { ...baseData, item: [polluted] }
+        for (const format of ['rss2.0', 'atom'] as const) {
+            const body = serializeCustomQueryFeed(format, data).body
+            expect(body).toContain('标题正常')
+            expect(body).toContain('正文')
+            const hasInvalidControl = Array.from(body).some((char) => {
+                const code = char.codePointAt(0) ?? 0
+                return (code < 0x20 && code !== 0x9 && code !== 0xA && code !== 0xD) || code === 0xB || code === 0xC
+            })
+            expect(hasInvalidControl).toBe(false)
+        }
+    })
 })

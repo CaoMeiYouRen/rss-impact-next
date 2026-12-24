@@ -280,10 +280,8 @@ export class CustomQueryService {
         if (!query) {
             throw Errors.notFound('自定义查询')
         }
-        if (!query.userId) {
-            throw new AppError(403, '该自定义查询未绑定用户', 403)
-        }
-        if (!safeKeyEqual(key, query.key)) {
+        // 先做 key 校验（含未绑定用户查询），错误信息不可区分，避免泄露绑定状态
+        if (!query.userId || !safeKeyEqual(key, query.key)) {
             throw new AppError(403, '错误的 key，没有权限访问！', 403)
         }
         const cacheKey = `${id}:${key}`

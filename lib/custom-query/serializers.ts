@@ -39,8 +39,24 @@ function firstText(...values: (string | null | undefined)[]): string {
     return ''
 }
 
+/** 去除 XML 1.0 不允许的控制字符（保留 tab/LF/CR 与合法 Unicode 范围） */
+export function stripInvalidXmlChars(value: string): string {
+    let result = ''
+    for (const char of value) {
+        const code = char.codePointAt(0) ?? 0
+        const allowed = code === 0x9 || code === 0xA || code === 0xD
+            || (code >= 0x20 && code <= 0xD7FF)
+            || (code >= 0xE000 && code <= 0xFFFD)
+            || (code >= 0x10000 && code <= 0x10FFFF)
+        if (allowed) {
+            result += char
+        }
+    }
+    return result
+}
+
 function escapeXml(value: unknown): string {
-    return textOf(value)
+    return stripInvalidXmlChars(textOf(value))
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -49,7 +65,7 @@ function escapeXml(value: unknown): string {
 }
 
 function cdata(value: unknown): string {
-    return `<![CDATA[${textOf(value).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
+    return `<![CDATA[${stripInvalidXmlChars(textOf(value)).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
 }
 
 function rssItem(item: CustomQueryData['item'][number]): string {
