@@ -76,8 +76,10 @@ export default defineNuxtConfig({
         },
         // rss-fetch 每 5 分钟轮询一次，按订阅源 cron 频率筛选到期项（对齐旧版 RssCron）
         // hook-retention 每日 04:00 清理超过 LOG_SAVE_DAYS 的 Hook 日志
+        // daily-count 每日 01:00 统计前一天的计数（对齐旧版 dailyCountTimer）
         scheduledTasks: {
             '*/5 * * * *': ['rss-fetch'],
+            '0 1 * * *': ['daily-count'],
             '0 4 * * *': ['hook-retention'],
         },
         esbuild: {

@@ -79,6 +79,18 @@ const MESSAGE_EN_MAP: Record<string, string> = {
     无效的请求来源: 'Invalid request origin',
     'Service Unavailable - Health check not configured': 'Service Unavailable - Health check not configured',
     Unauthorized: 'Unauthorized',
+    邮箱已存在: 'Email already exists',
+    邮箱格式不正确: 'Invalid email format',
+    名称不能为空: 'Name is required',
+    '密码至少 8 个字符': 'Password must be at least 8 characters',
+    不能删除当前登录用户: 'Cannot delete the currently signed-in user',
+    不能删除最后一个管理员: 'Cannot delete the last administrator',
+    不能移除最后一个管理员: 'Cannot remove the last administrator',
+    '仅 SQLite 数据库支持 VACUUM': 'VACUUM is only supported for SQLite databases',
+    日期格式无效: 'Invalid date format',
+    开始日期不能晚于结束日期: 'Start date must not be after end date',
+    '重新统计天数必须在 1-365 之间': 'Recount days must be between 1 and 365',
+    至少提供一个待更新字段: 'At least one field must be provided',
 }
 
 const MESSAGE_ZH_MAP: Record<string, string> = {
