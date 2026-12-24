@@ -70,6 +70,7 @@ export default defineNuxtConfig({
     },
 
     nitro: {
+        errorHandler: '~/server/error-handler',
         experimental: {
             tasks: true,
         },

@@ -81,6 +81,25 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
         }
     })
 
+    it('API 错误响应按 Accept-Language 本地化并保持统一 envelope', async () => {
+        const defaultError = await $fetch('/api/feeds/import', {
+            method: 'POST',
+            body: { content: '<opml/>' },
+        }).catch((caught: unknown) => caught) as { statusCode?: number, data?: { code?: number, message?: string, timestamp?: string } }
+        expect(defaultError.statusCode).toBe(401)
+        expect(defaultError.data).toMatchObject({ code: 401, message: '未认证，请先登录' })
+        expect(typeof defaultError.data?.timestamp).toBe('string')
+
+        const englishError = await $fetch('/api/feeds/import', {
+            method: 'POST',
+            headers: { 'accept-language': 'en-US,en;q=0.9' },
+            body: { content: '<opml/>' },
+        }).catch((caught: unknown) => caught) as { statusCode?: number, data?: { code?: number, message?: string } }
+        expect(englishError.statusCode).toBe(401)
+        expect(englishError.data?.code).toBe(401)
+        expect(englishError.data?.message).toContain('Unauthorized')
+    })
+
     it('直接创建订阅受每用户订阅上限约束（达到 MAX_FEEDS_PER_USER 后拒绝）', async () => {
         const first = await $fetch<{ code: number }>('/api/feeds', {
             method: 'POST',
@@ -94,6 +113,23 @@ describe('订阅源预览 SSRF 防护（guard 启用）', async () => {
             body: { url: 'https://example.com/quota-2.xml', title: '配额源2', isEnabled: false },
         }).catch((caught: unknown) => caught) as { statusCode?: number, data?: { message?: string } }
         expect(error.statusCode).toBe(400)
+    })
+
+    it('API 校验/资源错误按 Accept-Language 本地化且不泄露中文细节', async () => {
+        const validationError = await $fetch('/api/feeds', {
+            method: 'POST',
+            headers: { cookie, origin: url('/'), 'accept-language': 'en-US' },
+            body: { url: 'not-a-url' },
+        }).catch((caught: unknown) => caught) as { statusCode?: number, data?: { code?: number, message?: string, data?: { errors?: { field?: string, message?: string }[] } } }
+        expect(validationError.statusCode).toBe(400)
+        expect(validationError.data?.message).toBe('Validation failed')
+        expect(validationError.data?.data?.errors?.[0]?.message).toBe('Only credential-free http/https URLs are supported')
+
+        const notFoundError = await $fetch('/api/feeds/no-such-id', {
+            headers: { cookie, 'accept-language': 'en-US' },
+        }).catch((caught: unknown) => caught) as { statusCode?: number, data?: { message?: string } }
+        expect(notFoundError.statusCode).toBe(404)
+        expect(notFoundError.data?.message).toBe('Feed not found')
     })
 
     it('伪造不同 X-Forwarded-For 不能绕过认证接口限流', async () => {
