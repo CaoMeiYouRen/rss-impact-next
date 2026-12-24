@@ -76,7 +76,7 @@
       "vacuumFailed": "VACUUM failed",
       "vacuumUnsupported": "VACUUM is only supported for SQLite databases",
       "emptyFeedsTitle": "Empty feed cleanup",
-      "emptyFeedsDesc": "Disable enabled feeds not referenced by any hook or custom query. No data is deleted.",
+      "emptyFeedsDesc": "Disable enabled feeds not referenced by any hook or custom query of their owner. No data is deleted.",
       "emptyFeedsButton": "Clean empty feeds",
       "emptyFeedsConfirmTitle": "Clean empty feeds?",
       "emptyFeedsConfirmDesc": "Enabled feeds not referenced by any hook or custom query will be disabled and can be re-enabled later.",

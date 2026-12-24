@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DataSource } from 'typeorm'
 import { SystemService } from './system.service'
 import { SnakeCaseNamingStrategy } from '@/server/database/naming-strategy'
@@ -14,6 +14,7 @@ import { ProxyConfig } from '@/server/entities/proxy-config.entity'
 import { Resource } from '@/server/entities/resource.entity'
 import { Session } from '@/server/entities/session.entity'
 import { User, UserRole } from '@/server/entities/user.entity'
+import { logger } from '@/server/utils/logger'
 import { Verification } from '@/server/entities/verification.entity'
 
 const ENTITIES = [User, Session, Account, Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount, Verification]
@@ -58,12 +59,21 @@ describe('SystemService', () => {
         expect(serialized).not.toContain('DB_PASSWORD')
     })
 
-    it('SQLite VACUUM 仅在 SQLite 时允许', async () => {
-        const sqliteService = new SystemService(ds, { DATABASE_TYPE: 'sqlite' })
-        await expect(sqliteService.vacuumSqlite()).resolves.toEqual({ vacuumed: true })
+    it('SQLite VACUUM 仅在 SQLite 时允许并写入审计日志', async () => {
+        const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => undefined)
+        try {
+            const sqliteService = new SystemService(ds, { DATABASE_TYPE: 'sqlite' })
+            await expect(sqliteService.vacuumSqlite('actor-1')).resolves.toEqual({ vacuumed: true })
 
-        const postgresService = new SystemService(ds, { DATABASE_TYPE: 'postgres' })
-        await expect(postgresService.vacuumSqlite()).rejects.toThrow('仅 SQLite 数据库支持 VACUUM')
+            const postgresService = new SystemService(ds, { DATABASE_TYPE: 'postgres' })
+            await expect(postgresService.vacuumSqlite('actor-1')).rejects.toThrow('仅 SQLite 数据库支持 VACUUM')
+
+            const auditCalls = infoSpy.mock.calls.filter((call) => call[0] === '[admin-audit]')
+            expect(auditCalls).toHaveLength(1)
+            expect(auditCalls[0]?.[1]).toMatchObject({ action: 'system.sqlite-vacuum', actorId: 'actor-1' })
+        } finally {
+            infoSpy.mockRestore()
+        }
     })
 
     it('空订阅清理：禁用未关联 Hook/自定义查询的启用订阅，保留有引用的订阅', async () => {
@@ -143,8 +153,21 @@ describe('SystemService', () => {
             feeds: [crossUserFeed],
         }))
 
+        const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => undefined)
         const service = new SystemService(ds, { DATABASE_TYPE: 'sqlite' })
-        const result = await service.disableEmptyFeeds()
+        let result: Awaited<ReturnType<SystemService['disableEmptyFeeds']>>
+        try {
+            result = await service.disableEmptyFeeds('actor-1')
+            const auditCalls = infoSpy.mock.calls.filter((call) => call[0] === '[admin-audit]')
+            expect(auditCalls).toHaveLength(1)
+            expect(auditCalls[0]?.[1]).toMatchObject({
+                action: 'system.disable-empty-feeds',
+                actorId: 'actor-1',
+                details: { disabledCount: 2, skippedCount: 4 },
+            })
+        } finally {
+            infoSpy.mockRestore()
+        }
         expect(result.disabledFeedIds.sort()).toEqual([emptyFeed.id, crossUserFeed.id].sort())
         expect(result.disabledCount).toBe(2)
         expect(result.totalEnabled).toBe(6)

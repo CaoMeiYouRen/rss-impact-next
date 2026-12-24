@@ -80,6 +80,7 @@ async function loadInfo(): Promise<void> {
         const res = await $fetch<ApiEnvelope<SystemInfo>>('/api/admin/system')
         info.value = res.data
     } catch {
+        info.value = null
         loadError.value = t('admin.system.loadFailed')
     } finally {
         loading.value = false

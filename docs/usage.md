@@ -123,7 +123,7 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 阶段 2E（2026-12-22）：CustomQuery CRUD、有界候选集查询、RSS 2.0 / Atom / JSON Feed 序列化、公开 `key` 授权路由、内存有界 TTL 缓存与更新/删除失效。
 - 阶段 2F（2026-12-22）：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与移动端卡片、共享过滤条件编辑、侧栏入口与双语词条、E2E/axe 验证。
 - 进行中（2026-12-24 已立项，方案 B）：阶段 3 已登记，3S-A（安全/一致性残余加固）、3S-B（API 错误本地化、2F UI/E2E 残余收敛）与 3A（admin-only 管理端与日统计）已完成并通过独立 Review Gate；后续 3B OIDC/账号补齐、3C 旧库迁移 CLI、3D 交付按序推进（旧库 ID 策略等数据迁移裁定仍待用户确认），详见 [阶段 3 实施规划（2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 [当前待办](./plan/todo.md)。
-- 管理端（3A，2026-12-24）：`/admin/users`（用户列表/搜索/角色过滤、创建/编辑/重置密码/删除，响应脱敏，禁止自删与删除/降级最后一个管理员）、`/admin/system`（运行时与数据库信息脱敏、SQLite VACUUM 仅 SQLite、空订阅清理仅禁用不删除）、`/admin/daily-count`（日统计查询与最近 N 天含今天幂等重算）；`/api/admin/*` 全部 `requireAdmin`，普通用户路由跳转首页、API 返回 403；每日 01:00 `daily-count` 任务统计前一天计数。删除用户仅清理认证数据（Session/Account），业务数据保留。
+- 管理端（3A，2026-12-24）：`/admin/users`（用户列表/搜索/角色过滤、创建/编辑/重置密码/删除，响应脱敏，禁止自删与删除/降级最后一个管理员）、`/admin/system`（运行时与数据库信息脱敏、SQLite VACUUM 仅 SQLite、空订阅清理仅禁用不删除）、`/admin/daily-count`（日统计查询与最近 N 天含今天幂等重算）；`/api/admin/*` 全部 `requireAdmin`，普通用户路由跳转首页、API 返回 403；每日 01:00 `daily-count` 任务统计前一天计数。删除用户仅清理认证数据（Session/Account），业务数据保留；管理端敏感操作写入 `[admin-audit]` 结构化日志（操作人/目标/动作/脱敏摘要，不记录密码与邮箱原文）；空订阅清理仅禁用未关联本用户 Hook/自定义查询的启用订阅（不删除数据，可在订阅页重新启用）。
 - API 错误响应：`/api/*` 统一 envelope，支持 `Accept-Language` 本地化（默认 `zh-CN` 兼容，可选 `en-US`），覆盖 400/401/403/404/409/413/429/500 与校验错误；不返回堆栈、密钥或内部实现细节。
 
 详情请参考：

@@ -76,7 +76,7 @@
       "vacuumFailed": "VACUUM 执行失败",
       "vacuumUnsupported": "仅 SQLite 数据库支持 VACUUM",
       "emptyFeedsTitle": "空订阅清理",
-      "emptyFeedsDesc": "禁用未关联任何 Hook 或自定义查询的已启用订阅，不删除数据。",
+      "emptyFeedsDesc": "禁用未关联任何 Hook 或自定义查询的已启用订阅（按订阅所属用户判断关联），不删除数据。",
       "emptyFeedsButton": "清理空订阅",
       "emptyFeedsConfirmTitle": "清理空订阅？",
       "emptyFeedsConfirmDesc": "将禁用未关联 Hook 或自定义查询的已启用订阅，可稍后手动重新启用。",

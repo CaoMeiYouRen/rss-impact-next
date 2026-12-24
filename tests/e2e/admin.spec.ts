@@ -12,11 +12,18 @@ function todayString(): string {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-test('非管理员访问管理端被拒，未登录管理 API 返回 401', async ({ page }) => {
+test('非管理员访问管理端被拒，未登录管理 API 返回 401', async ({ page }, testInfo) => {
     const anonymous = await fetch(`${E2E_BASE_URL}/api/admin/users`)
     expect(anonymous.status).toBe(401)
 
     await loginUser(page)
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (testInfo.project.name === 'desktop-1440') {
+        const sidebar = page.getByRole('complementary')
+        await expect(sidebar.getByText('管理', { exact: true })).toHaveCount(0)
+        await expect(sidebar.getByRole('link', { name: '用户管理' })).toHaveCount(0)
+    }
     const forbidden = await page.request.get('/api/admin/users')
     expect(forbidden.status()).toBe(403)
     const forbiddenSystem = await page.request.get('/api/admin/system')
