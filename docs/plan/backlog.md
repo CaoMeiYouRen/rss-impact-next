@@ -44,7 +44,20 @@
 - [x] **3A admin-only 管理端与日统计（已完成 2026-12-24，详见 `todo.md`）**：`/admin/users`、`/admin/system`、`/admin/daily-count` 页面与 `/api/admin/*`（admin-only 守卫）、用户 CRUD/自删与最后管理员保护/响应脱敏、系统信息脱敏/SQLite VACUUM/空订阅清理、DailyCount 聚合/重算/每日任务、侧栏入口、i18n/a11y/视觉/E2E。
 - [x] **3S-B 错误码本地化、前端/E2E 与文档收敛（已完成 2026-12-24）**：API 稳定错误码与 `Accept-Language` 本地化基线；2F 页面错误/空态互斥、Hook 密钥提示、HookLog 筛选、表单/错误态/改密成功路径 E2E、日志终态等待；`migration.md` 状态同步（`AGENTS.md` 当前阶段同步需用户授权）。
 - [ ] **待裁定/待人工项**：真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
-- [ ] **后续候选（未排期）**：阶段 4 AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
+- [ ] **后续候选（未排期）**：页面抓取/全文抓取分层（见下方 2026-12-25 候选）；阶段 4 AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
+
+## 页面抓取/全文抓取分层候选（2026-12-25 登记，未启动）
+
+> 来源：用户 2026-12-25 确认页面抓取分层方向，指示登记到项目规划（如有需要）；**仅候选登记，不实现功能、不改运行代码/依赖/数据库 schema，也不进入当前阶段 `todo.md` 或改变阶段 3/4 状态**。
+> 方案草案：[页面抓取与全文抓取分层架构（候选草案）](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)。
+
+- [ ] **页面抓取/全文抓取分层架构（候选，未启动）**
+  - 问题现状：当前全文抓取在文章入库前同步阻塞、每次抓取最多 50 篇、实例级并发 5（`MAX_FULLTEXT_ARTICLES=50`、`FULL_TEXT_CONCURRENCY=5`，跨实例不共享）、仅用 `jsdom` 从 `article/main/[role="main"]/body` 静态提取、缺 JS 渲染/质量判定/按域名限流，Hook 在入库后立即触发。
+  - 目标与边界：RSS 快速入库 + 全文异步抓取；`lib/rss/fetcher.ts` 作为唯一出站入口（代理/SSRF/DNS 固定/重定向每跳校验/超时/体积限制）；遵守 robots/ToS，不绕过登录墙/付费墙/验证码/访问控制；浏览器渲染默认关闭且不进入应用进程。
+  - 推荐分层：纯函数 extractor `extract(html, url)`（默认 Readability，Postlight 仅可选 adapter 且只吃已抓 HTML、禁止自行联网）→ 可选独立 Playwright sidecar（默认关闭、仅内网调用、Compose profile/外部服务适配、禁止私网/metadata/file scheme、资源与并发隔离）→ `auto` 模式仅在正文质量判定失败时回退浏览器 → 全文异步队列（共享队列 + 按域名限流、去重、429/`Retry-After` 退避）→ 文章记录 `fullTextStatus`/`fullTextSource`/`fullTextScore` 候选 → 依赖全文的 Hook 完成后触发或超时回退 RSS 原文 → 质量评分（长度/段落/链接密度/空壳页等）。
+  - 候选影响：`lib/rss/fulltext.ts`、`lib/rss/fetcher.ts`、`server/services/feed-fetch.service.ts`、全文队列/质量评分模块、Article 实体与迁移、Compose/Docker 文档、管理端诊断候选；对应单测/集成/mock 渲染器/SSRF 用例见草案 §4。
+  - 实施阶段建议：阶段 A 默认静态增强（无浏览器）→ 阶段 B 可选浏览器 sidecar → 阶段 C 扩展适配/外部服务；均未排期、未获实施授权。
+  - 待用户裁定：默认 extractor 是否 Readability；是否保留 Postlight adapter；浏览器 sidecar 与外部服务取舍；新增字段与迁移；依赖全文 Hook 的等待/超时语义；robots/合规策略；何时进入后续阶段（详见草案 §6）。
 
 ## Phase 3 阅读与管理交互 (Reader Experience)
 
