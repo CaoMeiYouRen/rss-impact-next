@@ -1,6 +1,6 @@
 # RSS Impact Next 迁移方案
 
-> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B 已完成，3A 待实施），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；阶段 3A/3B/3C/3D 待 3S 完成后按序实施，旧库 ID 策略等数据迁移裁定仍待用户确认。
+> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A 已完成，3B 待实施），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；阶段 3A/3B/3C/3D 待 3S 完成后按序实施，旧库 ID 策略等数据迁移裁定仍待用户确认。
 
 ## 1. 概述
 
@@ -72,7 +72,7 @@
 
 ## 4. 功能迁移矩阵
 
-> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待实施）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 已立项，3S-A 实施中，3A–3D 按序待实施）。
+> 状态说明：`已迁移` / `部分完成`（仅部分能力已交付，其余待规划）/ `规划中（待实施）`（对应 [路线图](./roadmap.md) 阶段；阶段 3 已立项，3S-A/3S-B/3A 已完成，3B–3D 按序待实施）。
 
 | 旧版功能 | 目标阶段 | 状态 | 备注 |
 |----------|----------|------|------|
@@ -102,8 +102,8 @@
 | BitTorrent Hook（qBittorrent、体积过滤） | 新定位阶段 2 | 已迁移 | 2D：qBittorrent 最小 WebAPI 客户端、体积过滤、受管 `autoRemove` |
 | AI Hook（总结、总结后推送、分类生成/翻译） | 新定位阶段 2 | 已迁移 | 2C：OpenAI 兼容自建 HTTP、token 近似切分、通知等待摘要与分类生成 |
 | 资源管理（下载文件管理） | 新定位阶段 2 | 已迁移 | 2D：ResourceService、`/api/resources` 只读/删除、清理任务 |
-| 日统计（Daily Count） | 新定位阶段 3A | 部分完成（实体/迁移已交付；3A 待实施） | 2A 已建实体/迁移；统计任务/重算/管理 API/页面规划中（阶段 3A，待实施） |
-| 系统管理（OS 信息、用户管理） | 新定位阶段 3A | 规划中（待实施） | 阶段 3A admin-only 管理端；按阶段 3 方案 B 顺序实施 |
+| 日统计（Daily Count） | 新定位阶段 3A | 已迁移（3A 完成） | 2A 实体/迁移；3A 完成 `DailyCountService` 聚合/幂等重算、每日 01:00 任务、`/api/admin/daily-count` 与 `/admin/daily-count` 页面（真实 PG/MySQL 验证归 3C） |
+| 系统管理（OS 信息、用户管理） | 新定位阶段 3A | 已迁移（3A 完成） | 3A 完成 `/admin/users`、`/admin/system`、`/api/admin/*`（admin-only）、用户 CRUD/保护/脱敏、系统信息脱敏、SQLite VACUUM、空订阅清理 |
 | Auth0 / OIDC 第三方登录 | 新定位阶段 3B | 规划中（待实施） | 旧版 Auth0 + 草梅 Auth；Better-Auth 集成方案待 spike |
 | Redis 缓存 | 未排期 | 规划中（待裁定） | 当前 CustomQuery 使用单实例内存 TTL 缓存；多实例共享缓存/限流待后续裁定（阶段 3 默认不纳入） |
 | Docker 部署与 CI/CD 质量门禁 | 新定位阶段 3D | 部分完成（基础已交付；3D 待实施） | Docker 镜像/Compose 基础与 CI 4 工作流已落地；备份恢复演练、发布 checklist 与交付验收规划中（阶段 3D，待实施） |
@@ -126,7 +126,7 @@
 | Hook | `Hook` | 新定位阶段 2 | 已迁移（2A/2C，type + config JSON） |
 | WebhookLog | `HookLog` | 新定位阶段 2 | 已迁移（2A/2B，更名并新增 retryCount） |
 | Resource | `Resource` | 新定位阶段 2 | 已迁移（2A/2D） |
-| DailyCount | `DailyCount` | 新定位阶段 2A / 3A | 实体/迁移已迁移（2A）；统计写入/重算待阶段 3A |
+| DailyCount | `DailyCount` | 新定位阶段 2A / 3A | 实体/迁移（2A）与统计写入/重算/管理 API（3A）已完成 |
 | `feed_hooks` | `feed_hooks` | 新定位阶段 2 | 已迁移（2A，显式表名） |
 | `feed_custom_queries` | `feed_custom_queries` | 新定位阶段 2 | 已迁移（2A，显式表名） |
 | `category_custom_queries` | `category_custom_queries` | 新定位阶段 2 | 已迁移（2A，显式表名） |
@@ -143,7 +143,7 @@
 | `/hook` `/webhook-log` | `/hooks` `/hook-logs` | 已迁移（阶段 2）；旧路由重定向待阶段 3C |
 | `/custom-query` | `/custom-queries` | 已迁移（阶段 2）；旧路由重定向待阶段 3C |
 | `/proxy-config` `/resource` | `/proxy-configs` `/resources` | 已迁移（阶段 1/2）；旧路由重定向待阶段 3C |
-| `/admin/*` | `/admin/*` | 规划中（阶段 3A，待实施）；旧路径重定向待阶段 3C |
+| `/admin/*` | `/admin/*` | 已迁移（阶段 3A：`/admin/users`、`/admin/system`、`/admin/daily-count`）；旧路径重定向待阶段 3C |
 | `/` `/about` `/404` | `/` `/about`、Nuxt 默认 404（`/docs` 为 VitePress 文档站） | 已迁移/部分（`/`、`/about` 阶段 1 完成） |
 
 ## 7. 第三方服务依赖

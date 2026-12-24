@@ -5,7 +5,7 @@
 
 > **阶段 2 已完成（2026-12-22）**：用户确认阶段 2 实施规划及 §8 全部待确认项（按推荐执行），2A–2F 已全部完成并独立 Review Gate Pass；完成记录、验证边界与残余见下方阶段 2 章节。规划依据：[阶段 2 实施规划（2026-12-21）](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)。
 >
-> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A 为当前首切片。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
+> **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A、3S-B、3A 已完成，下一步 3B。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略、迁移源库/MySQL 等数据迁移决策继续保留待裁定，不擅自定案。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
 
 ## 新定位承接 · 阶段 3（2026-12-24 正式立项并实施）
 
@@ -21,10 +21,13 @@
   - 验收：错误码/本地化测试、E2E/a11y/视觉验证、文档检查与 Review Gate Pass。
   - 进度：已完成（2026-12-24）；注册并本地化 `/api/*` 统一错误处理（zh-CN 默认/en-US，覆盖 400/401/403/404/409/413/429/500 与校验错误，不泄露堆栈/密钥）；2F 四页面错误态与空态互斥、`/hook-logs` Hook/订阅源筛选、Hook 表单编辑态留空/掩码保留密钥与校验修复（服务端 schema 允许合并前留空）、补表单校验/未登录跳转/错误态/日志终态等待/改密成功 E2E；`migration.md`/`usage.md` 同步（`AGENTS.md` 仍未授权修改）。
   - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3sb.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`pnpm run test:e2e` 84 passed（3 视口，含 a11y/视觉）；UI 记录 `artifacts/ui-validation/2026-12-24-3sb-ui-validation.md` 与 `artifacts/ui-validation/2026-12-24-3sb/`。
-- [ ] **3A admin-only 管理端与日统计** (Priority: High)
+- [x] **3A admin-only 管理端与日统计** (Priority: High) — **已完成（2026-12-24）**
   - 范围：`/admin/*` 用户/系统/日统计页面与 `/api/admin/*`（`requireAdmin`）、DailyCount 统计任务/重算、侧栏真实入口、i18n/a11y/E2E。
   - 验收：普通用户拒绝（路由/API/导航）；管理员操作与危险确认/日志；日统计幂等与跨引擎边界；Review Gate Pass。
-- [ ] **3B 认证/账号补齐** (Priority: High)
+  - 进度：已完成（2026-12-24）；新增 `middleware/admin.ts` 与 `/admin/users`、`/admin/system`、`/admin/daily-count` 页面（侧栏 admin 链接、双语词条、移动卡片、暗色）；新增 `/api/admin/users`（列表脱敏/搜索/角色过滤、创建 Better-Auth 兼容哈希密码、更新名称/角色/重置密码吊销会话、删除清理 Session/Account 且禁止自删/删除或降级最后一个管理员）、`/api/admin/system`（脱敏运行时/数据库信息、SQLite VACUUM 仅 SQLite、空订阅清理仅禁用不删除）、`/api/admin/daily-count`（按日聚合/幂等取最大值/全 0 跳过、最近 N 天含今天重算、日期范围分页查询）；新增 `DailyCountService` 与每日 01:00 `daily-count` 任务；修复 SQLite 下 Better-Auth ISO 与 TypeORM 时间字符串混合导致的排序/统计边界（用户列表排序、用户计数按 UTC 归一化）。
+  - 验证边界：真实 PostgreSQL/MySQL 未连接（VACUUM 仅 SQLite 已断言 400，系统信息其余引擎为 best-effort 查询；真实跨引擎验证归 3C）；删除用户仅清理认证数据，业务数据按旧版语义保留并在确认文案说明。
+  - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3a.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`pnpm run test:e2e`（含新增 admin.spec、admin-visual、a11y 管理端）通过；UI 记录 `artifacts/ui-validation/2026-12-24-3a-ui-validation.md` 与 `artifacts/ui-validation/2026-12-24-3a/`。
+- [ ] **3B 认证/账号补齐** (Priority: High) — **下一步**
   - 范围：可选 OIDC/Auth0（Better-Auth 能力 spike + mock 测试）、个人资料编辑；演示模式/邮箱验证/密码重置/旧 accessToken 按待裁定项处理。
   - 验收：配置开关显隐、绑定/冲突规则、密钥脱敏、回归测试与 Review Gate Pass。
 - [ ] **3C 旧库迁移与兼容** (Priority: High)
