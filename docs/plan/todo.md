@@ -11,9 +11,11 @@
 
 > **本轮授权裁定记录（2026-12-24）**：用户授权按草案方案 B 推进并开始 3S-A；仅采用草案中不改变安全/权限/外部承诺的推荐默认（如每用户订阅上限推荐默认 500 可配置、单实例限流仅文档化且不引入 Redis、3S 残余收敛前置、不授权发布/发包）；§7 中旧库 ID 策略、迁移源库范围、MySQL/跨引擎数据迁移相关决策、admin 边界/OIDC 范围等未获明确裁定的项保持待裁定，不在 3S-A 中定案；不修改 `AGENTS.md`。
 
-- [ ] **3S-A 阶段 2 后端残余与安全加固** (Priority: High) — **进行中（2026-12-24）**
+- [x] **3S-A 阶段 2 后端残余与安全加固** (Priority: High) — **已完成（2026-12-24）**
   - 范围：`/api/feeds/import` 认证/守卫前不读取/缓冲大 body 与流中断测试；限流未知 `/api/auth/*` 桶收敛 + `TRUSTED_PROXIES` 部署文档示例（不引 Redis）；OPML 导入事务化 + 每用户订阅上限（默认 500 可配置，推荐默认为初始值）+ 回滚测试；AI 重试/超时/部分写库、分类分段、regular 批量单篇隔离、HookLog 关联文章二次 userId 过滤；下载 `.part` 并发互斥、autoRemove 状态同步/qBittorrent 实例校验、`Fails.`/会话过期、引用保护/跨用户路径、已存在文件 maxFileSize、未知大小轮询耗尽；CustomQuery 公开路由 key 校验顺序/不可区分错误与 XML 控制字符清洗。
   - 验收：对应残余均有回归测试（成功/失败/回滚/边界/安全）；`pnpm install --frozen-lockfile`（如需）、`check`/`lint`/`typecheck`/`test`/`build` 通过；独立 Review Gate Pass + 安全评估；未完成子项如实登记剩余。
+  - 进度：已完成（2026-12-24）；配额统一接入直接创建与 OPML 导入（`feed-quota.service.ts`，默认 500/0 不限/同进程按用户串行），OPML 写入异常整体回滚；限流精确认证路径白名单；AI 分类分段全成功才写回且等待默认退避预算约 140s；regular 单篇保存隔离与回退；HookLog 关联文章二次 userId 过滤；下载唯一 `.part`/单飞选项键/已有文件大小复核/跨用户 skip 不复用路径；资源引用保护仅成功资源；qBittorrent `Fails.`/403 重登/autoRemove 实例与跨用户同 hash 保护/未知体积耗尽记 fail；CustomQuery key 先校验且未绑定与错误 key 文案一致、XML 控制字符清洗。
+  - 验收证据：提交 `95eacef`（立项登记）、`6322c6c`（导入缓冲/事务/配额初版）、`2d9da64`（限流桶）、`b5bc3b2`（AI/regular/HookLog）、`7825bfd`（下载/BT/资源）、`bed38fc`（CustomQuery）、`0d2a0e8`/`ae17cc8`/`5bb1e89`（Review Gate 修复）；独立 Review Gate 首轮 Reject → Round 2 Pass（含 security-guardian 评估），记录 `artifacts/review-gate/2026-12-24-phase3-3s-a.md`；验证：`pnpm run check`、`lint`（0 error / 8 warning 既有）、`typecheck`、`test`（60 文件 / 448 用例）、`build`、`lint:md`、`docs:build`、`git diff --check` 通过；未连接真实 PostgreSQL/MySQL（归 3C），无 UI 变更 V 跳过。
 - [ ] **3S-B 错误码本地化、前端/E2E 与文档收敛** (Priority: High)
   - 范围：稳定错误码与 `Accept-Language` 本地化基线；2F 前端残余与 E2E 补强；`migration.md` 同步与 `AGENTS.md`（待授权）。
   - 验收：错误码/本地化测试、E2E/a11y/视觉验证、文档检查与 Review Gate Pass。
