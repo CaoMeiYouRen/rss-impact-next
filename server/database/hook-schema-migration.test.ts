@@ -160,33 +160,75 @@ describe('AddHookCustomQuerySchema 迁移', () => {
         await ds.destroy()
     })
 
-    it('PostgreSQL 与 MySQL 分支生成对应类型、默认值与索引', async () => {
-        for (const type of ['postgres', 'mysql']) {
-            const migration = new AddHookCustomQuerySchema1797907200000()
-            const { queryRunner, queries } = createMockQueryRunner(type)
-            await migration.up(queryRunner)
+    it('PostgreSQL 分支生成对应类型、默认值与索引', async () => {
+        const migration = new AddHookCustomQuerySchema1797907200000()
+        const { queryRunner, queries } = createMockQueryRunner('postgres')
+        await migration.up(queryRunner)
 
-            const sql = queries.join('\n')
-            expect(sql).toContain('"created_at" timestamp NOT NULL DEFAULT (now())')
-            expect(sql).toContain('"config" json NOT NULL DEFAULT (\'{}\')')
-            expect(sql).toContain('"is_reversed" boolean NOT NULL DEFAULT (false)')
-            expect(sql).toContain('"use_ai_summary" boolean NOT NULL DEFAULT (false)')
-            expect(sql).toContain('CREATE UNIQUE INDEX "idx_custom_query_key" ON "custom_query" ("key")')
-            expect(sql).toContain('CREATE TABLE "feed_hooks"')
-            expect(sql).toContain('ON DELETE CASCADE')
-            expect(sql).not.toContain('"is_reversed" boolean NOT NULL DEFAULT (0)')
+        const sql = queries.join('\n')
+        expect(sql).toContain('"created_at" timestamp NOT NULL DEFAULT (now())')
+        expect(sql).toContain('"config" json NOT NULL DEFAULT (\'{}\')')
+        expect(sql).toContain('"is_reversed" boolean NOT NULL DEFAULT (false)')
+        expect(sql).toContain('"use_ai_summary" boolean NOT NULL DEFAULT (false)')
+        expect(sql).toContain('CREATE UNIQUE INDEX "idx_custom_query_key" ON "custom_query" ("key")')
+        expect(sql).toContain('CREATE TABLE "feed_hooks"')
+        expect(sql).toContain('ON DELETE CASCADE')
+        expect(sql).not.toContain('"is_reversed" boolean NOT NULL DEFAULT (0)')
 
-            const downRunner = createMockQueryRunner(type)
-            await migration.down(downRunner.queryRunner)
-            const downSql = downRunner.queries
-            expect(downSql).toHaveLength(9)
-            expect(downSql.every((item) => item.startsWith('DROP TABLE IF EXISTS'))).toBe(true)
-            expect(downSql).toEqual(expect.arrayContaining([
-                'DROP TABLE IF EXISTS "hook"',
-                'DROP TABLE IF EXISTS "hook_log_articles"',
-                'DROP TABLE IF EXISTS "custom_query"',
-            ]))
-        }
+        const downRunner = createMockQueryRunner('postgres')
+        await migration.down(downRunner.queryRunner)
+        const downSql = downRunner.queries
+        expect(downSql).toHaveLength(9)
+        expect(downSql.every((item) => item.startsWith('DROP TABLE IF EXISTS'))).toBe(true)
+        expect(downSql).toEqual(expect.arrayContaining([
+            'DROP TABLE IF EXISTS "hook"',
+            'DROP TABLE IF EXISTS "hook_log_articles"',
+            'DROP TABLE IF EXISTS "custom_query"',
+        ]))
+    })
+
+    it('MySQL 分支使用反引号标识符与 0/1 布尔默认值', async () => {
+        const migration = new AddHookCustomQuerySchema1797907200000()
+        const { queryRunner, queries } = createMockQueryRunner('mysql')
+        await migration.up(queryRunner)
+
+        const sql = queries.join('\n')
+        expect(sql).toContain('`created_at` timestamp NOT NULL DEFAULT (now())')
+        expect(sql).toContain('`config` json NOT NULL DEFAULT (\'{}\')')
+        expect(sql).toContain('`is_reversed` boolean NOT NULL DEFAULT 0')
+        expect(sql).toContain('`use_ai_summary` boolean NOT NULL DEFAULT 0')
+        expect(sql).toContain('CREATE UNIQUE INDEX `idx_custom_query_key` ON `custom_query` (`key`)')
+        expect(sql).toContain('CREATE TABLE `feed_hooks`')
+        expect(sql).toContain('ON DELETE CASCADE')
+        expect(sql).not.toContain('"')
+        expect(sql).not.toContain('DEFAULT (false)')
+        expect(sql).not.toContain('DEFAULT (true)')
+
+        const downRunner = createMockQueryRunner('mysql')
+        await migration.down(downRunner.queryRunner)
+        expect(downRunner.queries).toHaveLength(9)
+        expect(downRunner.queries.every((item) => item.startsWith('DROP TABLE IF EXISTS'))).toBe(true)
+    })
+
+    it('InitialSchema MySQL 分支使用反引号、前缀索引且不执行临时表重建', async () => {
+        const migration = new InitialSchema1786791415173()
+        const { queryRunner, queries } = createMockQueryRunner('mysql')
+        await migration.up(queryRunner)
+
+        const sql = queries.join('\n')
+        expect(sql).toContain('CREATE TABLE `user`')
+        expect(sql).toContain('CREATE TABLE `article`')
+        expect(sql).toContain('CREATE INDEX `IDX_8b50ee8dd27f84bebd722d64a7` ON `feed` (`url`(512))')
+        expect(sql).toContain('CREATE INDEX `idx_article_guid` ON `article` (`guid`(512))')
+        expect(sql).not.toContain('"')
+        expect(sql).not.toContain('temporary_')
+
+        const downRunner = createMockQueryRunner('mysql')
+        await migration.down(downRunner.queryRunner)
+        expect(downRunner.queries).toEqual(expect.arrayContaining([
+            'DROP TABLE IF EXISTS `article`',
+            'DROP TABLE IF EXISTS `user`',
+        ]))
     })
 
     it('SQLite 分支使用 datetime 与 0/1 布尔默认值', async () => {

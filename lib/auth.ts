@@ -3,8 +3,10 @@ import { genericOAuth } from 'better-auth/plugins'
 import { createAuthDb } from './auth-db'
 import { validateConfig } from '@/server/utils/config'
 import { resolveOidcConfig } from '@/server/utils/oidc'
+import { applyLegacyEnvAliases } from '@/server/utils/env-compat'
 
-// 启动时验证环境变量配置
+// 兼容旧版环境变量（新变量优先），再验证配置
+applyLegacyEnvAliases()
 validateConfig()
 
 const oidcConfig = resolveOidcConfig()

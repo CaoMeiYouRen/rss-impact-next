@@ -5,6 +5,7 @@ import type { DataSource, DataSourceOptions, NamingStrategyInterface } from 'typ
 import { getDateType } from './type'
 import { bundledMigrations } from './migrations'
 import { logger } from '@/server/utils/logger'
+import { applyLegacyEnvAliases } from '@/server/utils/env-compat'
 
 // 兼容导出：getDateType 的权威定义在 ./type（供装饰器与文档指向），此处 re-export 保持既有引用可用
 export { getDateType }
@@ -17,6 +18,7 @@ let cachedConfig: DataSourceOptions | null = null
  * 获取数据库配置（供运行时与 TypeORM CLI 共用）
  */
 export async function getDatabaseConfig(): Promise<DataSourceOptions> {
+    applyLegacyEnvAliases()
     if (cachedConfig) {
         return cachedConfig
     }
@@ -102,6 +104,7 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 username: process.env.DB_USER ?? 'postgres',
                 password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME ?? 'rss_impact',
+                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
             } as DataSourceOptions
             return cachedConfig
         case 'mysql':
@@ -113,6 +116,7 @@ export async function getDatabaseConfig(): Promise<DataSourceOptions> {
                 username: process.env.DB_USER ?? 'root',
                 password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME ?? 'rss_impact',
+                ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
             } as DataSourceOptions
             return cachedConfig
         default:

@@ -14,9 +14,11 @@ import { Kysely, MysqlDialect, PostgresDialect, SqliteDialect } from 'kysely'
 import Database from 'better-sqlite3'
 import { createPool as createMysqlPool } from 'mysql2'
 import { Pool as PgPool } from 'pg'
+import { applyLegacyEnvAliases } from '@/server/utils/env-compat'
 
 /** 创建认证数据库实例（Better-Auth 模块初始化时调用，返回 Kysely 实例） */
 export function createAuthDb(): Kysely<never> {
+    applyLegacyEnvAliases()
     const dbType = process.env.DATABASE_TYPE ?? 'sqlite'
     switch (dbType) {
         case 'postgres': {
@@ -28,6 +30,7 @@ export function createAuthDb(): Kysely<never> {
                         user: process.env.DB_USER ?? 'postgres',
                         password: process.env.DB_PASSWORD,
                         database: process.env.DB_NAME ?? 'rss_impact',
+                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
                     }),
                 }),
             })
@@ -41,6 +44,7 @@ export function createAuthDb(): Kysely<never> {
                         user: process.env.DB_USER ?? 'root',
                         password: process.env.DB_PASSWORD,
                         database: process.env.DB_NAME ?? 'rss_impact',
+                        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
                     })),
                 }),
             })

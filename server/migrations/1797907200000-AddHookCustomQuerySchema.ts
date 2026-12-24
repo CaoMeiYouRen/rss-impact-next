@@ -61,7 +61,13 @@ export class AddHookCustomQuerySchema1797907200000 implements MigrationInterface
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         const isSqlite = queryRunner.dataSource.options.type === 'better-sqlite3'
-        for (const sql of this.buildUpQueries(isSqlite)) {
+        const isMysql = queryRunner.dataSource.options.type === 'mysql'
+        const queries = this.buildUpQueries(isSqlite)
+        for (const rawSql of queries) {
+            let sql = rawSql
+            if (isMysql) {
+                sql = sql.replaceAll('"', '`').replaceAll('DEFAULT (false)', 'DEFAULT 0').replaceAll('DEFAULT (true)', 'DEFAULT 1')
+            }
             await queryRunner.query(sql)
         }
     }
