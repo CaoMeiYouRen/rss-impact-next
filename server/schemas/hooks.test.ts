@@ -353,5 +353,14 @@ describe('Hook 配置 Schema 与旧配置兼容', () => {
         expect(updateHookSchema.safeParse({
             config: { url: 'https://example.com/hook' },
         }).success).toBe(true)
+        // 编辑态留空/掩码密钥在合并已存密钥前不应被判为必填缺失
+        expect(updateHookSchema.safeParse({
+            type: 'aiSummary',
+            config: { type: 'openAI', action: 'summary', apiKey: '' },
+        }).success).toBe(true)
+        expect(updateHookSchema.safeParse({
+            type: 'bitTorrent',
+            config: { type: 'qBittorrent', baseUrl: 'http://localhost:8080', username: 'admin', password: '' },
+        }).success).toBe(true)
     })
 })

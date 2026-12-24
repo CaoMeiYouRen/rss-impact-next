@@ -214,7 +214,7 @@ onMounted(loadResources)
             </template>
         </CaomeiMessage>
 
-        <div class="desktop-table">
+        <div v-if="!loadError" class="desktop-table">
             <CaomeiDataTable
                 :data="items"
                 :columns="columns"
@@ -273,7 +273,7 @@ onMounted(loadResources)
             </CaomeiDataTable>
         </div>
 
-        <div class="mobile-cards">
+        <div v-if="!loadError" class="mobile-cards">
             <CaomeiSkeleton
                 v-if="loading"
                 variant="rectangular"

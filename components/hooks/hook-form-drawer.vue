@@ -280,6 +280,9 @@ function buildConfig(): Record<string, unknown> {
             if (!notifType.value) {
                 throw new Error(t('hooks.requiredField', { field: t('hooks.notificationTypeLabel') }))
             }
+            if (isRemotePush.value && !/^https?:\/\/.+/i.test(notifRemoteUrl.value.trim())) {
+                throw new Error(t('hooks.requiredField', { field: t('hooks.notificationRemoteUrl') }))
+            }
             return {
                 ...baseConfig.value,
                 type: notifType.value,
@@ -313,7 +316,8 @@ function buildConfig(): Record<string, unknown> {
             }
         }
         case 'aiSummary': {
-            if (!aiApiKey.value) {
+            // 编辑态允许留空/保留掩码，由服务端合并保留原密钥；创建态必填
+            if (props.mode !== 'edit' && !aiApiKey.value) {
                 throw new Error(t('hooks.requiredField', { field: t('hooks.aiApiKey') }))
             }
             return {
@@ -340,8 +344,11 @@ function buildConfig(): Record<string, unknown> {
             if (!/^https?:\/\/.+/i.test(baseUrl)) {
                 throw new Error(t('hooks.urlRequired'))
             }
-            if (!btUsername.value.trim() || !btPassword.value) {
+            if (!btUsername.value.trim()) {
                 throw new Error(t('hooks.requiredField', { field: t('hooks.btUsername') }))
+            }
+            if (props.mode !== 'edit' && !btPassword.value) {
+                throw new Error(t('hooks.requiredField', { field: t('hooks.btPassword') }))
             }
             return {
                 ...baseConfig.value,
@@ -707,7 +714,7 @@ async function onSubmit(): Promise<void> {
                 <CaomeiFormItem
                     :label="t('hooks.aiApiKey')"
                     name="aiApiKey"
-                    required
+                    :required="mode === 'create'"
                 >
                     <template #default="field">
                         <CaomeiInput
@@ -855,7 +862,7 @@ async function onSubmit(): Promise<void> {
                     <CaomeiFormItem
                         :label="t('hooks.btPassword')"
                         name="btPassword"
-                        required
+                        :required="mode === 'create'"
                     >
                         <template #default="field">
                             <CaomeiInput

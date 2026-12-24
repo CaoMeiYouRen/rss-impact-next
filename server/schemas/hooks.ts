@@ -11,6 +11,8 @@ import { PushAllInOne } from 'push-all-in-one'
 import { paginationSchema } from '@/server/utils/api-response'
 import { isValidRegex } from '@/lib/hooks/filter'
 import { isValidDataSize } from '@/lib/utils/bytes'
+import { HOOK_SECRET_MASK } from '@/server/services/hook-secret'
+import { isSensitiveKey } from '@/server/services/hook-log-sanitize'
 import {
     AI_ACTIONS,
     AI_CONTENT_TYPES,
@@ -313,6 +315,25 @@ export const createHookSchema = z.discriminatedUnion('type', [
     }),
 ])
 
+/** 更新校验阶段将留空/掩码的敏感字段替换为占位值，由服务层合并已存密钥后再做最终校验 */
+function fillHiddenSecrets(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map((item) => fillHiddenSecrets(item))
+    }
+    if (value && typeof value === 'object') {
+        const result: Record<string, unknown> = {}
+        for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+            if (isSensitiveKey(key) && (item === '' || item === HOOK_SECRET_MASK)) {
+                result[key] = 'placeholder-secret'
+            } else {
+                result[key] = fillHiddenSecrets(item)
+            }
+        }
+        return result
+    }
+    return value
+}
+
 export const updateHookSchema = z.object({
     name: z.string().trim().min(1, 'Hook 名称不能为空').max(256).optional(),
     type: hookTypeSchema.optional(),
@@ -334,7 +355,7 @@ export const updateHookSchema = z.object({
         })
         return
     }
-    const parsed = parseHookConfig(value.type, value.config)
+    const parsed = parseHookConfig(value.type, fillHiddenSecrets(value.config))
     if (!parsed.success) {
         for (const issue of parsed.error.issues) {
             ctx.addIssue({

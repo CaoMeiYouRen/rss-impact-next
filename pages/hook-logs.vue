@@ -46,6 +46,10 @@ const loading = ref(false)
 const loadError = ref('')
 const filterType = ref('')
 const filterStatus = ref('')
+const filterHookId = ref('')
+const filterFeedId = ref('')
+const hooks = ref<{ id: string, name: string }[]>([])
+const feeds = ref<{ id: string, title: string }[]>([])
 const detailOpen = ref(false)
 const detailLoading = ref(false)
 const detail = ref<HookLogDetail | null>(null)
@@ -54,6 +58,14 @@ const typeOptions = computed(() => [
     { value: '', label: t('hookLogs.allTypes') },
     { value: 'notification', label: t('hookLogs.type.notification') },
     { value: 'webhook', label: t('hookLogs.type.webhook') },
+])
+const hookOptions = computed(() => [
+    { value: '', label: t('hookLogs.allHooks') },
+    ...hooks.value.map((hook) => ({ value: hook.id, label: hook.name })),
+])
+const feedOptions = computed(() => [
+    { value: '', label: t('hookLogs.allFeeds') },
+    ...feeds.value.map((feed) => ({ value: feed.id, label: feed.title })),
 ])
 const statusOptions = computed(() => [
     { value: '', label: t('hookLogs.allStatuses') },
@@ -102,6 +114,12 @@ async function loadLogs(): Promise<void> {
         if (filterStatus.value) {
             query.status = filterStatus.value
         }
+        if (filterHookId.value) {
+            query.hookId = filterHookId.value
+        }
+        if (filterFeedId.value) {
+            query.feedId = filterFeedId.value
+        }
         const res = await $fetch<ApiEnvelope<Paginated<HookLogSummary>>>('/api/hook-logs', { query })
         items.value = res.data.items
         total.value = res.data.total
@@ -109,6 +127,19 @@ async function loadLogs(): Promise<void> {
         loadError.value = t('hookLogs.loadFailed')
     } finally {
         loading.value = false
+    }
+}
+
+async function loadMeta(): Promise<void> {
+    try {
+        const [hookRes, feedRes] = await Promise.all([
+            $fetch<ApiEnvelope<Paginated<{ id: string, name: string }>>>('/api/hooks', { query: { page: 1, limit: 100 } }),
+            $fetch<ApiEnvelope<Paginated<{ id: string, title: string }>>>('/api/feeds', { query: { page: 1, limit: 100 } }),
+        ])
+        hooks.value = hookRes.data.items
+        feeds.value = feedRes.data.items
+    } catch {
+        // 筛选项加载失败不阻塞日志列表
     }
 }
 
@@ -137,7 +168,10 @@ function onPageChange(next: number): void {
 }
 
 useHead(() => ({ title: `${t('hookLogs.title')} - ${t('app.title')}` }))
-onMounted(loadLogs)
+onMounted(() => {
+    void loadLogs()
+    void loadMeta()
+})
 </script>
 
 <template>
@@ -172,6 +206,28 @@ onMounted(loadLogs)
                 class="filter-select"
                 @update:model-value="applyFilters"
             />
+            <CaomeiSelect
+                v-model="filterHookId"
+                :options="hookOptions"
+                option-label="label"
+                option-value="value"
+                allow-empty-value
+                :label="t('hookLogs.filterHook')"
+                :aria-label="t('hookLogs.filterHook')"
+                class="filter-select"
+                @update:model-value="applyFilters"
+            />
+            <CaomeiSelect
+                v-model="filterFeedId"
+                :options="feedOptions"
+                option-label="label"
+                option-value="value"
+                allow-empty-value
+                :label="t('hookLogs.filterFeed')"
+                :aria-label="t('hookLogs.filterFeed')"
+                class="filter-select"
+                @update:model-value="applyFilters"
+            />
             <CaomeiButton
                 variant="ghost"
                 :loading="loading"
@@ -202,7 +258,7 @@ onMounted(loadLogs)
             </template>
         </CaomeiMessage>
 
-        <div class="desktop-table">
+        <div v-if="!loadError" class="desktop-table">
             <CaomeiDataTable
                 :data="items"
                 :columns="columns"
@@ -257,7 +313,7 @@ onMounted(loadLogs)
             </CaomeiDataTable>
         </div>
 
-        <div class="mobile-cards">
+        <div v-if="!loadError" class="mobile-cards">
             <CaomeiSkeleton
                 v-if="loading"
                 variant="rectangular"
