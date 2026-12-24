@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { E2E_BASE_URL, E2E_PASSWORD, collectPageErrors, ensureDatabase, uniqueEmail } from './helpers/e2e-env'
-import { loginUser } from './helpers/rss-fixture'
+import { loginAdmin, loginUser } from './helpers/rss-fixture'
 
 test.beforeEach(async ({ request }) => {
     await ensureDatabase(request)
@@ -105,6 +105,15 @@ test('@a11y 登录后应用壳与首页无 serious/critical axe 违规', async (
 test('@a11y 阶段 2 新页面无 serious/critical axe 违规', async ({ page }) => {
     await loginUser(page)
     for (const path of ['/hooks', '/custom-queries', '/resources', '/hook-logs']) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await expectNoSeriousAxeViolations(page, path)
+    }
+})
+
+test('@a11y 管理端页面无 serious/critical axe 违规', async ({ page }) => {
+    await loginAdmin(page)
+    for (const path of ['/admin/users', '/admin/system', '/admin/daily-count']) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         await expectNoSeriousAxeViolations(page, path)

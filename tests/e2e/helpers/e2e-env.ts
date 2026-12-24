@@ -1,3 +1,5 @@
+import path from 'node:path'
+import Database from 'better-sqlite3'
 import type { APIRequestContext } from '@playwright/test'
 
 export const E2E_HOST = process.env.E2E_HOST ?? '127.0.0.1'
@@ -41,6 +43,19 @@ export async function ensureDatabase(request: APIRequestContext): Promise<void> 
 }
 
 export const E2E_PASSWORD = 'S11SmokePass123!'
+
+/** 将指定邮箱提升为管理员（仅用于隔离的 E2E 测试数据库） */
+export function promoteToAdmin(email: string, demoteOthers = false): void {
+    const sqlite = new Database(path.resolve(process.cwd(), E2E_DB_PATH))
+    try {
+        if (demoteOthers) {
+            sqlite.prepare('UPDATE "user" SET role = ? WHERE role = ? AND email != ?').run('user', 'admin', email)
+        }
+        sqlite.prepare('UPDATE "user" SET role = ? WHERE email = ?').run('admin', email)
+    } finally {
+        sqlite.close()
+    }
+}
 
 export function uniqueEmail(prefix = 'e2e'): string {
     const random = Math.random().toString(36).slice(2, 8)

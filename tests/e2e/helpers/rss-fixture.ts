@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { expect, type Page } from '@playwright/test'
-import { E2E_BASE_URL, E2E_PASSWORD, uniqueEmail } from './e2e-env'
+import { E2E_BASE_URL, E2E_PASSWORD, promoteToAdmin, uniqueEmail } from './e2e-env'
 
 export let rssServer: Server
 export let rssBaseUrl = ''
@@ -48,6 +48,26 @@ export async function loginUser(page: Page): Promise<string> {
     if (!response.ok) {
         throw new Error(`注册失败: ${response.status} ${await response.text()}`)
     }
+    const signIn = await page.request.post('/api/auth/sign-in/email', {
+        headers: { origin: E2E_BASE_URL },
+        data: { email, password: E2E_PASSWORD },
+    })
+    expect(signIn.ok()).toBeTruthy()
+    return email
+}
+
+/** 注册并提升为管理员后登录（仅用于隔离的 E2E 测试数据库） */
+export async function loginAdmin(page: Page): Promise<string> {
+    const email = uniqueEmail('admin')
+    const response = await fetch(`${E2E_BASE_URL}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: E2E_BASE_URL },
+        body: JSON.stringify({ name: '管理测试', email, password: E2E_PASSWORD }),
+    })
+    if (!response.ok) {
+        throw new Error(`注册管理员失败: ${response.status} ${await response.text()}`)
+    }
+    promoteToAdmin(email, true)
     const signIn = await page.request.post('/api/auth/sign-in/email', {
         headers: { origin: E2E_BASE_URL },
         data: { email, password: E2E_PASSWORD },
