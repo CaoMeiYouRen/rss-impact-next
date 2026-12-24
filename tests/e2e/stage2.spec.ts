@@ -118,6 +118,7 @@ test('hook-logs 页面查看脱敏日志详情', async ({ page }, testInfo) => {
         },
     })
     expect(hookRes.ok()).toBeTruthy()
+    const hook = await hookRes.json() as { data: { id: string } }
     // 更新为新的 RSS 路径，刷新后产生新文章并触发 Webhook
     await page.request.put(`/api/feeds/${feed.data.id}`, {
         headers: { origin: E2E_BASE_URL },
@@ -141,16 +142,28 @@ test('hook-logs 页面查看脱敏日志详情', async ({ page }, testInfo) => {
     const row = rowFor(page, testInfo.project.name, 'E2E Log Hook')
     await expect(row).toBeVisible()
     await expect(row).toContainText('成功')
-    // Hook / 订阅源筛选可用并保留匹配日志
+    // Hook / 订阅源筛选可用、请求带对应查询参数并保留匹配日志
     const hookFilter = page.getByRole('combobox', { name: '按 Hook 筛选' })
     await expect(hookFilter).toBeVisible()
+    const hookFiltered = page.waitForRequest((request) => {
+        const url = new URL(request.url())
+        return url.pathname === '/api/hook-logs' && url.searchParams.get('hookId') === hook.data.id
+    })
     await hookFilter.click()
     await page.getByRole('option', { name: 'E2E Log Hook' }).click()
+    await hookFiltered
     await expect(rowFor(page, testInfo.project.name, 'E2E Log Hook')).toBeVisible()
     const feedFilter = page.getByRole('combobox', { name: '按订阅源筛选' })
     await expect(feedFilter).toBeVisible()
+    const feedFiltered = page.waitForRequest((request) => {
+        const url = new URL(request.url())
+        return url.pathname === '/api/hook-logs'
+            && url.searchParams.get('hookId') === hook.data.id
+            && url.searchParams.get('feedId') === feed.data.id
+    })
     await feedFilter.click()
     await page.getByRole('option', { name: 'E2E Log Feed' }).click()
+    await feedFiltered
     await expect(rowFor(page, testInfo.project.name, 'E2E Log Hook')).toBeVisible()
 
     await rowFor(page, testInfo.project.name, 'E2E Log Hook').getByRole('button', { name: '查看详情' }).click()

@@ -22,6 +22,7 @@ const STATUS_MESSAGES: Record<number, LocalizedText> = {
     '413': { zh: '请求体过大', en: 'Request payload too large' },
     '429': { zh: '请求过于频繁，请稍后再试', en: 'Too many requests. Please try again later.' },
     '500': { zh: '服务内部错误', en: 'Internal server error' },
+    '503': { zh: '服务暂不可用', en: 'Service unavailable' },
 }
 
 const VALIDATION_MESSAGES: LocalizedText = { zh: '参数验证失败', en: 'Validation failed' }
@@ -74,6 +75,15 @@ const MESSAGE_EN_MAP: Record<string, string> = {
     'URL 过长': 'URL is too long',
     'Hook 名称不能为空': 'Hook name is required',
     'API Key 不能为空': 'API key is required',
+    跨站请求被拒绝: 'Cross-site request rejected',
+    无效的请求来源: 'Invalid request origin',
+    'Service Unavailable - Health check not configured': 'Service Unavailable - Health check not configured',
+    Unauthorized: 'Unauthorized',
+}
+
+const MESSAGE_ZH_MAP: Record<string, string> = {
+    Unauthorized: '未认证，请先登录',
+    'Service Unavailable - Health check not configured': '服务暂不可用（健康检查未配置）',
 }
 
 const RESOURCE_EN: Record<string, string> = {
@@ -157,10 +167,28 @@ function translateToEnglish(message: string): string | null {
     return null
 }
 
+/**
+ * 判断消息是否属于已登记的可安全展示文案（白名单）。
+ * 未登记的错误消息（数据库/文件/第三方内部错误等）不得原样返回给客户端。
+ */
+export function isKnownApiErrorMessage(message: string | undefined): boolean {
+    const trimmed = message?.trim()
+    if (!trimmed) {
+        return false
+    }
+    if (MESSAGE_EN_MAP[trimmed]) {
+        return true
+    }
+    return /^订阅源数量超过上限（最多 \d+ 个）$/u.test(trimmed)
+}
+
 /** 本地化 API 错误 message；英文未知中文消息回退为状态码通用英文 */
 export function localizeApiErrorMessage(message: string | undefined, statusCode: number, locale: ApiErrorLocale): string {
     if (locale === 'zh-CN') {
-        return message?.trim() ? message : statusDefault(statusCode, locale)
+        if (!message?.trim()) {
+            return statusDefault(statusCode, locale)
+        }
+        return MESSAGE_ZH_MAP[message.trim()] ?? message
     }
     if (message) {
         const translated = translateToEnglish(message)
