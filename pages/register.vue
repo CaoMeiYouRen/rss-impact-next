@@ -2,7 +2,8 @@
 import { UserPlus } from '@lucide/vue'
 import { resolveSafeRedirect } from '~/utils/shared/redirect'
 import { useAuth } from '~/composables/use-auth'
-import { getAuthErrorKey } from '~/lib/auth-errors'
+import { getAuthErrorKey, getOAuthErrorKey, normalizeAuthError } from '~/lib/auth-errors'
+import { authClient } from '~/lib/auth-client'
 
 definePageMeta({ layout: 'auth' })
 
@@ -20,6 +21,17 @@ const submitting = ref(false)
 const formErrorKey = ref<string | null>(null)
 
 const formError = computed(() => (formErrorKey.value ? t(formErrorKey.value) : ''))
+
+const { data: providersData } = await useFetch<{ data: { providers: { providerId: string, name: string }[] } }>('/api/auth-providers', { key: 'auth-providers' })
+const oidcProviders = computed(() => providersData.value?.data?.providers ?? [])
+const oauthSubmitting = ref<string | null>(null)
+const callbackErrorKey = computed(() => {
+    const raw = route.query.error
+    const code = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] : undefined
+    return code ? getOAuthErrorKey(code) : null
+})
+const oauthError = computed(() => (callbackErrorKey.value ? t(callbackErrorKey.value) : ''))
+const displayError = computed(() => formError.value || oauthError.value)
 
 const redirectQuery = computed(() => (typeof route.query.redirect === 'string' ? route.query.redirect : ''))
 const loginLink = computed(() => ({
@@ -95,6 +107,31 @@ async function onSubmit(): Promise<void> {
     await navigateTo(getSafeRedirect())
 }
 
+async function onOAuthSignIn(providerId: string): Promise<void> {
+    if (oauthSubmitting.value || submitting.value) {
+        return
+    }
+    oauthSubmitting.value = providerId
+    formErrorKey.value = null
+    try {
+        const result = await authClient.signIn.social({
+            provider: providerId,
+            callbackURL: getSafeRedirect(),
+        })
+        if (result?.error) {
+            formErrorKey.value = getAuthErrorKey(normalizeAuthError(result.error))
+            oauthSubmitting.value = null
+            return
+        }
+        if (result?.data?.url) {
+            window.location.assign(result.data.url)
+        }
+    } catch (error: unknown) {
+        formErrorKey.value = getAuthErrorKey(normalizeAuthError(error))
+        oauthSubmitting.value = null
+    }
+}
+
 useHead(() => ({
     title: `${t('auth.register.title')} - ${t('app.title')}`,
 }))
@@ -108,11 +145,11 @@ useHead(() => ({
         </header>
 
         <CaomeiMessage
-            v-if="formError"
+            v-if="displayError"
             tone="danger"
             role="alert"
             :title="t('auth.errors.title')"
-            :description="formError"
+            :description="displayError"
         />
 
         <CaomeiForm
@@ -226,6 +263,26 @@ useHead(() => ({
             </CaomeiButton>
         </CaomeiForm>
 
+        <template v-if="oidcProviders.length > 0">
+            <div class="oauth-divider">
+                <span>{{ t('auth.oauth.orContinue') }}</span>
+            </div>
+            <div class="oauth-actions">
+                <CaomeiButton
+                    v-for="provider in oidcProviders"
+                    :key="provider.providerId"
+                    type="button"
+                    variant="secondary"
+                    block
+                    :loading="oauthSubmitting === provider.providerId"
+                    :disabled="Boolean(oauthSubmitting) || submitting"
+                    @click="onOAuthSignIn(provider.providerId)"
+                >
+                    {{ oauthSubmitting === provider.providerId ? t('auth.oauth.redirecting') : t('auth.oauth.continueWith', {name: provider.name}) }}
+                </CaomeiButton>
+            </div>
+        </template>
+
         <p class="auth-switch">
             {{ t('auth.register.hasAccount') }}
             <NuxtLink :to="loginLink">
@@ -260,6 +317,28 @@ useHead(() => ({
     color: var(--caomei-color-text-muted);
     font-size: var(--caomei-font-size-md);
     line-height: 1.5;
+}
+
+.oauth-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--caomei-color-text-muted);
+    font-size: var(--caomei-font-size-sm);
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background-color: var(--caomei-color-border);
+}
+
+.oauth-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
 }
 
 .auth-switch {

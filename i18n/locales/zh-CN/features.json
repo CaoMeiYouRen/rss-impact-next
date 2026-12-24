@@ -88,7 +88,14 @@
     "passwordRequired": "请输入当前密码",
     "newPasswordRequired": "请输入新密码",
     "passwordChanged": "密码已更新",
-    "passwordFailed": "密码修改失败"
+    "passwordFailed": "密码修改失败",
+    "profileTitle": "个人资料",
+    "displayNameLabel": "显示名称",
+    "displayNamePlaceholder": "你的显示名称",
+    "displayNameRequired": "请输入显示名称",
+    "displayNameTooLong": "名称不能超过 100 个字符",
+    "profileSaved": "个人资料已保存",
+    "profileSaveFailed": "保存个人资料失败"
   },
   "workbench": {
     "statsTitle": "数据概览",

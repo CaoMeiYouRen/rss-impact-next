@@ -88,7 +88,14 @@
     "passwordRequired": "Please enter your current password",
     "newPasswordRequired": "Please enter a new password",
     "passwordChanged": "Password updated",
-    "passwordFailed": "Failed to change password"
+    "passwordFailed": "Failed to change password",
+    "profileTitle": "Profile details",
+    "displayNameLabel": "Display name",
+    "displayNamePlaceholder": "Your display name",
+    "displayNameRequired": "Please enter a display name",
+    "displayNameTooLong": "Name must be 100 characters or fewer",
+    "profileSaved": "Profile saved",
+    "profileSaveFailed": "Failed to save profile"
   },
   "workbench": {
     "statsTitle": "Overview",
