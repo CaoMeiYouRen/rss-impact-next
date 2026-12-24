@@ -19,7 +19,7 @@
   - 工程优化：文件结构调整（`server/database/` 数据库层集中、`lib/` 库代码、`server/routes/` 路由分层、测试就近放置）、`@/` 路径别名统一、Vitest 超时配置。
 - 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
 - 已完成：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 完成 2A–2F，见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)；独立 Review Gate Pass）。
-- 进行中（2026-12-24 正式立项）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；方案 B 顺序 3S-A → 3S-B → 3A → 3B → 3C → 3D，3S-A 已完成（Review Gate Pass），下一步 3S-B 待实施；规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
+- 进行中（2026-12-24 正式立项）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；方案 B 顺序 3S-A → 3S-B → 3A → 3B → 3C → 3D，3S-A 与 3S-B 已完成（Review Gate Pass），下一步 3A 待实施；规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
 - 未开始：新定位承接 · 阶段 4（AI 友好增强，可选，后置）。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
 
 ## 3. 阶段规划
@@ -55,8 +55,8 @@
 ### 新定位承接 · 阶段 3：残余收敛 + 管理端 + 旧库迁移 + 交付（2026-12-24 正式立项并实施）
 
 - [x] **3S-A** 阶段 2 后端残余与安全加固（已完成 2026-12-24，独立 Review Gate Pass）
-- [ ] **3S-B** 错误码本地化、前端/E2E 与文档收敛（待实施）
-- [ ] **3A** admin-only 管理端与日统计
+- [x] **3S-B** 错误码本地化、前端/E2E 与文档收敛（已完成 2026-12-24，独立 Review Gate Pass）
+- [ ] **3A** admin-only 管理端与日统计（待实施）
 - [ ] **3B** 认证/账号补齐
 - [ ] **3C** 旧库迁移与兼容（旧库 ID 策略/MySQL 等数据迁移裁定仍待用户确认）
 - [ ] **3D** 交付与发布准备（不自动发布）

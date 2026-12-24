@@ -122,7 +122,8 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 阶段 2D（2026-12-22）：download / bitTorrent Hook 执行器、qBittorrent 最小 WebAPI 客户端、流式下载与 MD5/MIME、ResourceService、`/api/resources` 只读/删除 API、受管 `autoRemove` 与资源/孤儿文件清理。
 - 阶段 2E（2026-12-22）：CustomQuery CRUD、有界候选集查询、RSS 2.0 / Atom / JSON Feed 序列化、公开 `key` 授权路由、内存有界 TTL 缓存与更新/删除失效。
 - 阶段 2F（2026-12-22）：`/hooks`、`/custom-queries`、`/resources`、`/hook-logs` 页面与移动端卡片、共享过滤条件编辑、侧栏入口与双语词条、E2E/axe 验证。
-- 进行中（2026-12-24 已立项，方案 B）：阶段 3 已登记，首切片 3S-A 已完成（安全/一致性残余加固，独立 Review Gate Pass）；后续 3S-B、3A 管理员功能、3B OIDC/账号补齐、3C 旧库迁移 CLI、3D 交付按序推进（旧库 ID 策略等数据迁移裁定仍待用户确认），详见 [阶段 3 实施规划（2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 [当前待办](./plan/todo.md)。
+- 进行中（2026-12-24 已立项，方案 B）：阶段 3 已登记，3S-A（安全/一致性残余加固）与 3S-B（API 错误本地化、2F UI/E2E 残余收敛）已完成并通过独立 Review Gate；后续 3A 管理员功能、3B OIDC/账号补齐、3C 旧库迁移 CLI、3D 交付按序推进（旧库 ID 策略等数据迁移裁定仍待用户确认），详见 [阶段 3 实施规划（2026-12-24）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 [当前待办](./plan/todo.md)。
+- API 错误响应：`/api/*` 统一 envelope，支持 `Accept-Language` 本地化（默认 `zh-CN` 兼容，可选 `en-US`），覆盖 400/401/403/404/409/413/429/500 与校验错误；不返回堆栈、密钥或内部实现细节。
 
 详情请参考：
 

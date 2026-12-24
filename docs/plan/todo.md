@@ -16,9 +16,11 @@
   - 验收：对应残余均有回归测试（成功/失败/回滚/边界/安全）；`pnpm install --frozen-lockfile`（如需）、`check`/`lint`/`typecheck`/`test`/`build` 通过；独立 Review Gate Pass + 安全评估；未完成子项如实登记剩余。
   - 进度：已完成（2026-12-24）；配额统一接入直接创建与 OPML 导入（`feed-quota.service.ts`，默认 500/0 不限/同进程按用户串行），OPML 写入异常整体回滚；限流精确认证路径白名单；AI 分类分段全成功才写回且等待默认退避预算约 140s；regular 单篇保存隔离与回退；HookLog 关联文章二次 userId 过滤；下载唯一 `.part`/单飞选项键/已有文件大小复核/跨用户 skip 不复用路径；资源引用保护仅成功资源；qBittorrent `Fails.`/403 重登/autoRemove 实例与跨用户同 hash 保护/未知体积耗尽记 fail；CustomQuery key 先校验且未绑定与错误 key 文案一致、XML 控制字符清洗。
   - 验收证据：提交 `95eacef`（立项登记）、`6322c6c`（导入缓冲/事务/配额初版）、`2d9da64`（限流桶）、`b5bc3b2`（AI/regular/HookLog）、`7825bfd`（下载/BT/资源）、`bed38fc`（CustomQuery）、`0d2a0e8`/`ae17cc8`/`5bb1e89`（Review Gate 修复）；独立 Review Gate 首轮 Reject → Round 2 Pass（含 security-guardian 评估），记录 `artifacts/review-gate/2026-12-24-phase3-3s-a.md`；验证：`pnpm run check`、`lint`（0 error / 8 warning 既有）、`typecheck`、`test`（60 文件 / 448 用例）、`build`、`lint:md`、`docs:build`、`git diff --check` 通过；未连接真实 PostgreSQL/MySQL（归 3C），无 UI 变更 V 跳过。
-- [ ] **3S-B 错误码本地化、前端/E2E 与文档收敛** (Priority: High)
+- [x] **3S-B 错误码本地化、前端/E2E 与文档收敛** (Priority: High) — **已完成（2026-12-24）**
   - 范围：稳定错误码与 `Accept-Language` 本地化基线；2F 前端残余与 E2E 补强；`migration.md` 同步与 `AGENTS.md`（待授权）。
   - 验收：错误码/本地化测试、E2E/a11y/视觉验证、文档检查与 Review Gate Pass。
+  - 进度：已完成（2026-12-24）；注册并本地化 `/api/*` 统一错误处理（zh-CN 默认/en-US，覆盖 400/401/403/404/409/413/429/500 与校验错误，不泄露堆栈/密钥）；2F 四页面错误态与空态互斥、`/hook-logs` Hook/订阅源筛选、Hook 表单编辑态留空/掩码保留密钥与校验修复（服务端 schema 允许合并前留空）、补表单校验/未登录跳转/错误态/日志终态等待/改密成功 E2E；`migration.md`/`usage.md` 同步（`AGENTS.md` 仍未授权修改）。
+  - 验收证据：独立 Review Gate Pass（见 `artifacts/review-gate/2026-12-24-phase3-3sb.md`）；`pnpm run check`/`lint`/`typecheck`/`test`/`build`/`lint:md`/`docs:build` 通过；`pnpm run test:e2e` 84 passed（3 视口，含 a11y/视觉）；UI 记录 `artifacts/ui-validation/2026-12-24-3sb-ui-validation.md` 与 `artifacts/ui-validation/2026-12-24-3sb/`。
 - [ ] **3A admin-only 管理端与日统计** (Priority: High)
   - 范围：`/admin/*` 用户/系统/日统计页面与 `/api/admin/*`（`requireAdmin`）、DailyCount 统计任务/重算、侧栏真实入口、i18n/a11y/E2E。
   - 验收：普通用户拒绝（路由/API/导航）；管理员操作与危险确认/日志；日统计幂等与跨引擎边界；Review Gate Pass。

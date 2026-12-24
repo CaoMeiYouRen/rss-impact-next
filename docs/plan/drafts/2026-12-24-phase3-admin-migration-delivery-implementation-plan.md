@@ -1,6 +1,6 @@
 # RSS Impact Next 阶段 3 实施规划：残余收敛、管理端、账号补齐与旧库迁移交付（草案，2026-12-24）
 
-> **状态（2026-12-24 更新）：用户已授权阶段 3 推进，本规划按推荐方案 B 正式立项（`docs/plan/todo.md` 阶段 3），首切片 3S-A 已完成（独立 Review Gate Pass），下一步 3S-B 待实施。** 本轮仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、残余收敛前置、不授权自动发布）；§7 中旧库 ID 策略、迁移源库/MySQL 等数据迁移决策及 admin/OIDC 等未明确裁定的项继续保持待裁定；不改 `AGENTS.md`。历史说明：本文件最初为只读调研 + 规划草案，不含实现代码。
+> **状态（2026-12-24 更新）：用户已授权阶段 3 推进，本规划按推荐方案 B 正式立项（`docs/plan/todo.md` 阶段 3），3S-A 与 3S-B 已完成（独立 Review Gate Pass），下一步 3A 待实施。** 本轮仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、残余收敛前置、不授权自动发布）；§7 中旧库 ID 策略、迁移源库/MySQL 等数据迁移决策及 admin/OIDC 等未明确裁定的项继续保持待裁定；不改 `AGENTS.md`。历史说明：本文件最初为只读调研 + 规划草案，不含实现代码。
 >
 > **关联文档**：[四阶段实施方案](./2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[决策细化与 S1.0/S1.1 实施就绪计划](./2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[阶段 2 实施规划](./2026-12-21-phase2-hook-custom-query-implementation-plan.md)、[新定位规划候选](./2026-12-20-repositioning-next-phase-candidates.md)、[数据库设计](../../design/database.md)、[认证设计](../../design/authentication.md)、[迁移方案](../migration.md)、[路线图](../roadmap.md)、[当前待办](../todo.md)、[积压待办](../backlog.md)。
 >
