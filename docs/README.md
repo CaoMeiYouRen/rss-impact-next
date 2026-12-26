@@ -33,7 +33,9 @@
 - [四阶段实施方案（caomei-ui 1.9.0 接入与阶段 1 细化，2026-12-20）](./plan/drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)
 - [决策细化与 S1.0 / S1.1 实施就绪计划（2026-12-21）](./plan/drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)
 - [阶段 2 实施规划：Hook 与自定义查询承接（草案，2026-12-21；已完成，2026-12-22）](./plan/drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)
-- [阶段 3 实施规划：残余收敛、管理端、账号补齐与旧库迁移交付（2026-12-24 已立项，3S-A 实施中）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)
+- [阶段 3 实施规划：残余收敛、管理端、账号补齐与旧库迁移交付（2026-12-24 已立项，2026-12-25 已完成收口）](./plan/drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)
+- [页面抓取与全文抓取分层架构（候选草案，2026-12-25；未启动）](./plan/drafts/2026-12-25-page-fetching-fulltext-architecture.md)
+- [下一阶段规划评估（2026-12-26；草案，未立项）](./plan/drafts/2026-12-26-next-stage-planning-evaluation.md)
 - [UI/UX 与 caomei-ui 迁移方案（2026-12-20）](./design/drafts/2026-12-20-ui-experience-redesign.md)
 
 ## 维护原则
