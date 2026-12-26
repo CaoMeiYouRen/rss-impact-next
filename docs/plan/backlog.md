@@ -11,7 +11,7 @@
 ## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，已立项推进）
 
 > 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；2026-12-21 确认按 4 项决策推荐与四阶段方案推进。
-> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口（Review Gate 复审收口），详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 尚未启动。
+> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口（Review Gate 复审收口），详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 已于 2026-12-26 正式立项（组合 1：页面抓取阶段 A + 仓库卫生 D，见 `todo.md`）。
 > 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
 > 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
@@ -29,7 +29,7 @@
   - 状态：已立项（2026-12-24）；3S-A、3S-B、3A、3B、3C 与 3D（均 Review Gate 复审收口）全部完成（阶段 3 收口；不自动发布，首个公开发布待用户单独授权）；详见 [阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
   - 前置：阶段 1/2 实体与页面；真实生产旧库样本（人工确认在备份副本执行）；§7 推荐默认已用于 3S/3A/3B/3C 实现，未明确项（demo、真实生产数据迁移执行、发布授权等）保持待裁定。
   - 验收：非管理员不可访问管理端；迁移 dry-run/样本验证与回滚；旧 CustomQuery URL 兼容；单 Docker 应用可用；不自动发布（首个发布需用户单独确认）。
-- [ ] **阶段 4：AI 友好增强（可选，后置）**（估算 5–10 人日）
+- [ ] **后续候选：AI 友好增强（非当前阶段；原阶段 4 候选后置）**（估算 5–10 人日）
   - 候选：4A 阅读页摘要/翻译入口；4B 自然语言规则草稿（预览确认、不自动保存/执行）；旧 AI Hook 已在阶段 2 承接；不做工作流/Agent 套件。
   - 前置：阶段 2 AI 配置/调用封装；用户明确选择才启动。
 
@@ -44,20 +44,22 @@
 - [x] **3A admin-only 管理端与日统计（已完成 2026-12-24，详见 `todo.md`）**：`/admin/users`、`/admin/system`、`/admin/daily-count` 页面与 `/api/admin/*`（admin-only 守卫）、用户 CRUD/自删与最后管理员保护/响应脱敏、系统信息脱敏/SQLite VACUUM/空订阅清理、DailyCount 聚合/重算/每日任务、侧栏入口、i18n/a11y/视觉/E2E。
 - [x] **3S-B 错误码本地化、前端/E2E 与文档收敛（已完成 2026-12-24）**：API 稳定错误码与 `Accept-Language` 本地化基线；2F 页面错误/空态互斥、Hook 密钥提示、HookLog 筛选、表单/错误态/改密成功路径 E2E、日志终态等待；`migration.md` 状态同步（`AGENTS.md` 当前阶段同步需用户授权）。
 - [ ] **待裁定/待人工项**：真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
-- [ ] **后续候选（未排期）**：页面抓取/全文抓取分层（见下方 2026-12-25 候选）；阶段 4 AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
-  - 候选评估与组合推荐：[下一阶段规划评估（2026-12-26，草案，未立项）](./drafts/2026-12-26-next-stage-planning-evaluation.md)。
+- [ ] **后续候选（未排期）**：页面抓取阶段 B/C（浏览器 sidecar/扩展适配；阶段 A 已随 2026-12-26 组合 1 立项）；AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
+  - 候选评估与组合推荐：[下一阶段规划评估（2026-12-26；组合 1 已立项，记录保留）](./drafts/2026-12-26-next-stage-planning-evaluation.md)。
 
-## 页面抓取/全文抓取分层候选（2026-12-25 登记，未启动）
+## 页面抓取/全文抓取分层（2026-12-26 阶段 A 立项；阶段 B/C 候选）
 
-> 来源：用户 2026-12-25 确认页面抓取分层方向，指示登记到项目规划（如有需要）；**仅候选登记，不实现功能、不改运行代码/依赖/数据库 schema，也不进入当前阶段 `todo.md` 或改变阶段 3/4 状态**。
+> 来源：用户 2026-12-25 确认页面抓取分层方向；2026-12-26 决策卡 `dec_4bb70b61` 选择组合 1，**阶段 A 已随阶段 4 正式立项在 `todo.md` 实施，阶段 B/C 仍为未启动候选**（不引入浏览器 sidecar/Redis）。
 > 方案草案：[页面抓取与全文抓取分层架构（候选草案）](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)。
+>
+> 2026-12-26 用户决策卡 `dec_4bb70b61` 选择组合 1：**阶段 A（静态增强）已随阶段 4 正式立项并在 `todo.md` 推进**；阶段 B/C（浏览器 sidecar/扩展适配）仍未启动，保留候选。
 
-- [ ] **页面抓取/全文抓取分层架构（候选，未启动）**
+- [-] **页面抓取/全文抓取分层架构（阶段 A 已随阶段 4 立项实施；B/C 保留候选）**
   - 问题现状：当前全文抓取在文章入库前同步阻塞、每次抓取最多 50 篇、实例级并发 5（`MAX_FULLTEXT_ARTICLES=50`、`FULL_TEXT_CONCURRENCY=5`，跨实例不共享）、仅用 `jsdom` 从 `article/main/[role="main"]/body` 静态提取、缺 JS 渲染/质量判定/按域名限流，Hook 在入库后立即触发。
   - 目标与边界：RSS 快速入库 + 全文异步抓取；`lib/rss/fetcher.ts` 作为唯一出站入口（代理/SSRF/DNS 固定/重定向每跳校验/超时/体积限制）；遵守 robots/ToS，不绕过登录墙/付费墙/验证码/访问控制；浏览器渲染默认关闭且不进入应用进程。
   - 推荐分层：纯函数 extractor `extract(html, url)`（默认 Readability，Postlight 仅可选 adapter 且只吃已抓 HTML、禁止自行联网）→ 可选独立 Playwright sidecar（默认关闭、仅内网调用、Compose profile/外部服务适配、禁止私网/metadata/file scheme、资源与并发隔离）→ `auto` 模式仅在正文质量判定失败时回退浏览器 → 全文异步队列（共享队列 + 按域名限流、去重、429/`Retry-After` 退避）→ 文章记录 `fullTextStatus`/`fullTextSource`/`fullTextScore` 候选 → 依赖全文的 Hook 完成后触发或超时回退 RSS 原文 → 质量评分（长度/段落/链接密度/空壳页等）。
   - 候选影响：`lib/rss/fulltext.ts`、`lib/rss/fetcher.ts`、`server/services/feed-fetch.service.ts`、全文队列/质量评分模块、Article 实体与迁移、Compose/Docker 文档、管理端诊断候选；对应单测/集成/mock 渲染器/SSRF 用例见草案 §4。
-  - 实施阶段建议：阶段 A 默认静态增强（无浏览器）→ 阶段 B 可选浏览器 sidecar → 阶段 C 扩展适配/外部服务；均未排期、未获实施授权。
+  - 实施阶段建议：阶段 A 默认静态增强（无浏览器，2026-12-26 已立项实施）→ 阶段 B 可选浏览器 sidecar → 阶段 C 扩展适配/外部服务；B/C 未排期、未获实施授权。
   - 待用户裁定：默认 extractor 是否 Readability；是否保留 Postlight adapter；浏览器 sidecar 与外部服务取舍；新增字段与迁移；依赖全文 Hook 的等待/超时语义；robots/合规策略；何时进入后续阶段（详见草案 §6）。
 
 ## Phase 3 阅读与管理交互 (Reader Experience)

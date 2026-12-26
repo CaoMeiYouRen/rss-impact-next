@@ -7,6 +7,40 @@
 >
 > **阶段 3 已正式立项（2026-12-24 用户授权推进）**：按 [阶段 3 实施规划（草案）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 推荐方案 B 执行：`3S-A → 3S-B → 3A → 3B → 3C → 3D`；3S-A、3S-B、3A、3B、3C、3D 全部已完成（Review Gate 复审收口；不自动发布）。用户仅采用不改变安全/权限/外部承诺的推荐默认（每用户订阅上限默认 500 可配置、限流保持单实例仅文档化不引 Redis、不授权自动发布、残余收敛前置）；旧库 ID 策略按 §7 推荐默认 A 实现（保留旧数值 ID 为字符串主键，真实生产旧库迁移仍需人工确认并在备份副本上执行）、旧 accessToken 按推荐默认不迁移（如需迁移待用户另行确认）、MySQL/PG 跨引擎迁移按推荐默认在 3C 本地容器实测；未明确的真实生产数据迁移、真实 OIDC 凭据与发布授权保持待人工确认。`AGENTS.md` 当前阶段同步仍列为待授权项（未修改）。
 
+## 新定位承接 · 阶段 4：页面抓取阶段 A + 仓库卫生 D（2026-12-26 正式立项，组合 1）
+
+> **用户裁定记录（2026-12-26，决策卡 `dec_4bb70b61`）**：选择「组合 1：页面抓取阶段 A + 仓库卫生 D（推荐）」。本阶段仅包含页面抓取/全文抓取阶段 A（静态增强，A1–A6）与仓库卫生 D（D1–D5），不引入浏览器 sidecar/Redis，不纳入阶段 4 AI 友好、账号/多实例专项，不自动发布、不触发 `workflow_dispatch`、不打 tag、不 push；`AGENTS.md` 仍未授权修改。规划依据：[下一阶段规划评估（2026-12-26）](./drafts/2026-12-26-next-stage-planning-evaluation.md) 与 [页面抓取与全文抓取分层架构候选（2026-12-25）](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)。
+
+- [x] **A1 纯函数 extractor** (Priority: High) — **已完成（2026-12-26）**
+  - 范围：`extract(html, url)` 纯函数（Readability 风格启发式，无网络、无全局状态）；保留 `extractFullText` 兼容；输出标题/正文/作者/时间/摘要；XSS 过滤延续 `sanitizeHtml`。
+  - 验收：单测覆盖正文/元数据/编码/噪音/多容器评分/空壳页；断言 extract 不调用出站网络；既有 `fulltext.test.ts` 与 feed-fetch 全文用例回归通过。
+- [x] **A2 质量评分与策略** (Priority: High) — **已完成（2026-12-26）**
+  - 范围：`lib/rss/extract-quality.ts` 纯函数质量评分（正文长度/段落/链接密度/空壳页/登录墙/验证码/错误页特征）；`fetchFullTextForArticle` 仅在质量达标时覆盖 RSS 原文，否则保留原文并记录告警日志。
+  - 验收：表驱动单测覆盖阈值边界与典型空壳/错误页；集成测试断言低质量页面保留 RSS 原文、既有全文抓取用例通过。
+- [ ] **A3 异步队列与限流** (Priority: Medium) — **待实施**
+  - 范围：RSS 入库不再同步等待全文；共享队列 + 按域名并发/间隔、URL 去重、`429`/`Retry-After` 退避、失败上限；不引入 Redis（单进程队列，文档说明）。
+  - 验收：慢全文不阻塞 `fetchFeed` 返回；同域名并发不超限；重复 link 只入队一次；429 按 `Retry-After` 退避。
+- [ ] **A4 数据字段与迁移** (Priority: Medium) — **待实施**
+  - 范围：Article 增加 `fullTextStatus`/`fullTextSource`/`fullTextScore`（最终命名实施前确认）与 SQLite/PG/MySQL 迁移/回滚；旧数据默认状态兼容。
+  - 验收：三引擎迁移 SQL 分支/幂等/回滚测试；API/序列化兼容。
+- [ ] **A5 Hook 等待/回退** (Priority: Medium) — **待实施**
+  - 范围：依赖全文 Hook 等待完成后触发；超时回退 RSS 原文并标注来源；不依赖全文 Hook 保持即时。
+  - 验收：Hook 完成/超时路径测试；原有 Hook 回归通过。
+- [ ] **A6 文档与配置** (Priority: Low) — **待实施**
+  - 范围：`.env.example`/`docs/usage.md` 配置与限制说明（单实例/进程内队列、robots/ToS 合规）；管理端全文诊断按需另立。
+  - 验收：`lint:md`/`docs:build` 通过；文档常量与代码一致。
+- [ ] **D1 告警与依赖** (Priority: Medium) — **阻塞（需人工/上游）**
+  - 现状：3 条 open Dependabot 告警均为 dev 依赖链 `stylelint-config-cmyr@1.0.0 → postcss-html@1.8.1 → htmlparser2@8.0.2 → domutils@3.2.2`；Dependabot 日志显示 `security_update_not_possible`（latest-resolvable 3.2.2，non-vulnerable 4.1.0，跨 major）。升级可能破坏 stylelint 生态，且改依赖/override 需用户裁定，本轮跳过不修改。
+- [ ] **D2 PR 同步** (Priority: Medium) — **跳过（需远端/用户授权）**
+  - 现状：6 个 open Dependabot PR（#3 mergeable 但 Test 失败；#8/#13/#16/#21/#30 冲突）。本轮不 push/不合并远端 PR、不改写分支，保留待用户授权后处理。
+- [x] **D3 机器人噪音** (Priority: Low) — **部分完成（2026-12-26）**
+  - 范围：调整 `docs/usage.md` 发布 checklist 中会触发待办转 Issue 工作流的字面量，避免后续 push 再次生成假 Issue；Issue #31 关闭属远端写操作需用户授权，本轮不关闭并登记跳过。
+  - 验收：`docs/usage.md` 检查项不再包含触发词；Issue #31 关闭待授权。
+- [ ] **D4 Dependabot Updates 失败** (Priority: Low) — **已定位（需上游/人工）**
+  - 现状：失败日志为 `security_update_not_possible`（`domutils` 3.2.2 → 4.1.0 跨 major），与 D1 同根因；未发现仓库工作流配置错误。修复需上游升级 `postcss-html`/`htmlparser2` 或用户确认 override/豁免，本轮记录不改配置。
+- [ ] **D5 发布 checklist 预演** (Priority: Low) — **本轮未执行（留待独立任务）**
+  - 现状：本轮按用户要求不触发发布、不 `workflow_dispatch`、不 push；本地只读预演未纳入本轮范围，3D 已交付 checklist 保留，发布相关预演与授权留待后续独立任务。
+
 ## 新定位承接 · 阶段 3（2026-12-24 正式立项并实施）
 
 > **本轮授权裁定记录（2026-12-24）**：用户授权按草案方案 B 推进并开始 3S-A；仅采用草案中不改变安全/权限/外部承诺的推荐默认（如每用户订阅上限推荐默认 500 可配置、单实例限流仅文档化且不引入 Redis、3S 残余收敛前置、不授权发布/发包）；§7 中旧库 ID 策略按推荐默认 A 在 3C 实现（真实生产迁移待人工确认）、MySQL/跨引擎迁移在 3C 本地容器实测；admin 边界/OIDC 按推荐默认 A 在 3A/3B 实施；其余未明确裁定的项保持待裁定；不修改 `AGENTS.md`。

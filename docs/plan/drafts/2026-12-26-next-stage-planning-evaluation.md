@@ -1,7 +1,7 @@
 # 下一阶段规划评估（2026-12-26）
 
-> 状态：**规划评估草案，未立项、未启动**。本轮仅 docs-only 评估与登记，不创建/启动阶段、不改 `docs/plan/todo.md` 当前阶段、不实现代码/配置/依赖/数据库、不改 `AGENTS.md`、不 push、不发布、不触发 release。
-> 基线：`master` = `origin/master` = `c73788f`（2026-12-26 核对）；CI 最近一次 `c73788f` 的 Test / Release / Run TODO to Issue 均 success；阶段 3 已收口，当前无进行中阶段。
+> 状态：**2026-12-26 用户决策卡 `dec_4bb70b61` 选择组合 1（页面抓取阶段 A + 仓库卫生 D）；已按 `docs/plan/todo.md` 阶段 4 立项推进，仅组合 1，不纳入组合 2/3/AI/账号/多实例。** 本文件保留为决策前的评估与裁定依据（评估时基线：无进行中阶段；原始评估约束为仅文档评估，后续阶段 4 登记与实施另行记录于 `todo.md`）。
+> 基线：`master` = `origin/master` = `c73788f`（2026-12-26 核对）；CI 最近一次 `c73788f` 的 Test / Release / Run TODO to Issue 均 success；阶段 3 已收口（评估时无进行中阶段；2026-12-26 决策后阶段 4 已立项）。
 > 关联：[当前待办](../todo.md)、[积压待办](../backlog.md)、[路线图](../roadmap.md)、[迁移方案](../migration.md)、[页面抓取与全文抓取分层架构候选](./2026-12-25-page-fetching-fulltext-architecture.md)。
 
 ## 1. 现状核对（2026-12-26）
@@ -35,7 +35,7 @@
 | H3 | `demo` 模式、邮箱验证、密码重置、旧 `accessToken`/API Token 取舍 | 阶段 3 按推荐默认暂缓（3B/3C 已登记） | 否（账号/邮件类需 SMTP 与产品决定） | 需用户裁定 |
 | H4 | 正式发布授权（semantic-release、镜像推送、tag、Release） | 3D 已交付 checklist；Release 命令保持注释；镜像仅手动 `publish=true` | 否 | 需用户明确授权，且按新规则先完成 git log 审计 |
 | H5 | `AGENTS.md` 当前阶段同步授权 | 未修改，仍为待授权项 | 否 | 需用户明确授权 |
-| H6 | 页面抓取/全文抓取分层 7 项决策（草案 §6） | 2026-12-25 已登记候选草案；未启动 | 阶段 A 可在裁定后自动实施；sidecar/外部服务阶段需额外确认 | 需用户裁定（见 §5 #1–#4 合并后的页面抓取决策） |
+| H6 | 页面抓取/全文抓取分层 7 项决策（草案 §6） | 2026-12-26 已选组合 1，阶段 A 已立项实施；B/C 仍未启动 | 阶段 A 自动实施中；sidecar/外部服务阶段需额外确认 | 需用户裁定（见 §5 #1–#4 合并后的页面抓取决策） |
 | H7 | 6 个 Open PR / 3 条 Dependabot 告警 / Issue #31 清理 | 本轮只读核对 | 可自动化准备与验证；合并 PR、关闭 Issue 需用户授权边界 | 需用户确认是否授权合并/关闭与清理策略 |
 | H8 | 单实例限流 / `TRUSTED_PROXIES` / 多实例共享缓存 | 3S-A/3D 已文档化单实例边界与反向代理配置；未引入 Redis | 单实例文档已闭环；多实例能力需立项 | 需用户确认是否进入多实例支持（Redis/唯一约束/持久队列） |
 | H9 | `/api/feeds/import` 16MiB 缓冲 | **已在 3S-A 完成**：`requireAuth` 在读取 body 前执行，`body-limit-guard` 预检会话，`body-limit` 流式限流与中断测试通过 | 已闭环，无需重复实现 | 仅保留回归验证；如有新发现另登记 |
@@ -110,7 +110,7 @@
 
 ## 6. 验证与门槛
 
-- 本评估仅文档改动：`pnpm run lint:md`、`pnpm run docs:build`、`git diff --check` 通过；不改代码/依赖/schema/`AGENTS.md`/`todo.md` 当前阶段。
+- 原始评估仅文档改动：`pnpm run lint:md`、`pnpm run docs:build`、`git diff --check` 通过；决策后阶段 4 登记与 A/D 实施按 `todo.md` 另行记录。
 - 独立 Review Gate（docs-only 裁剪，V 跳过：无 UI 影响）Pass 后本地提交（中文 Conventional Commit，无 `!`/`BREAKING CHANGE`/`Breaking-Review`）。
 - 本轮不 push、不发布、不触发 release/tag/镜像构建；后续实施阶段启动前需用户确认 §5 裁定项，并按项目规则完成实施前 git log 审计与 Review Gate。
 
