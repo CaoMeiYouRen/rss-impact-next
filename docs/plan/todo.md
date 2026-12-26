@@ -45,6 +45,14 @@
 - [ ] **D5 发布 checklist 预演** (Priority: Low) — **本轮未执行（留待独立任务）**
   - 现状：本轮按用户要求不触发发布、不 `workflow_dispatch`、不 push；本地只读预演未纳入本轮范围，3D 已交付 checklist 保留，发布相关预演与授权留待后续独立任务。
 
+### 阶段 4 期间维护记录
+
+- [x] **依赖升级：caomei-ui 1.9.0 → 1.9.1（2026-12-26）**
+  - `package.json` 精确锁定 `1.9.1`、`pnpm-lock.yaml` 仅更新 caomei-ui 及其内置 `@tanstack/vue-table`/`table-core`、`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 同步为 `caomei-ui@1.9.1`；未升级无关依赖（Node engines `^22.23.4 || ^24.22.1 || >=26.12.1` 满足 1.9.1 `^22.13.0 || >=24`）。
+  - 1.9.1 无公共 props/events/slots/CSS 变量/类名变更，无 BREAKING；DataTable 非受控分页回写修复、Button reduced-motion 加载指示、文档与工具链更新不影响本仓现有受控分页用法。
+  - `components/custom-queries/custom-query-form-drawer.vue`、`components/feeds/feed-form-drawer.vue`、`components/hooks/hook-form-drawer.vue`、`pages/admin/users.vue` 共 12 处 `--caomei-select-max-width: none` 经评估为业务性列宽覆盖而非上游缺陷 workaround，保留并注明依据；无遗留上游 workaround 需移除。
+  - 验证：新增 `tests/unit/ui/caomei-ui-upgrade.test.ts`、`pnpm run test:e2e` 111 passed（3 视口，含 a11y/视觉截图）；UI 验证记录见 `artifacts/ui-validation/2026-12-26-caomei-ui-1.9.1-ui-validation.md`；独立 Review Gate 记录见 `artifacts/review-gate/2026-12-26-caomei-ui-1.9.1.md`；未改 `AGENTS.md`/未 push/未发布/未触发 release。
+
 ## 新定位承接 · 阶段 3（2026-12-24 正式立项并实施）
 
 > **本轮授权裁定记录（2026-12-24）**：用户授权按草案方案 B 推进并开始 3S-A；仅采用草案中不改变安全/权限/外部承诺的推荐默认（如每用户订阅上限推荐默认 500 可配置、单实例限流仅文档化且不引入 Redis、3S 残余收敛前置、不授权发布/发包）；§7 中旧库 ID 策略按推荐默认 A 在 3C 实现（真实生产迁移待人工确认）、MySQL/跨引擎迁移在 3C 本地容器实测；admin 边界/OIDC 按推荐默认 A 在 3A/3B 实施；其余未明确裁定的项保持待裁定；不修改 `AGENTS.md`。

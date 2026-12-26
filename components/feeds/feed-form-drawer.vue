@@ -163,6 +163,7 @@ async function onSubmit(): Promise<void> {
                 </template>
             </CaomeiFormItem>
 
+            <!-- 业务性宽度覆盖：cron/category/proxy 三个 Select 铺满抽屉表单列宽；caomei-ui 1.9.1 未变更 --caomei-select-max-width 契约，保留（非上游缺陷 workaround） -->
             <CaomeiFormItem :label="t('feeds.cronLabel')" name="cron">
                 <template #default="field">
                     <CaomeiSelect

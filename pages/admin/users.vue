@@ -478,6 +478,7 @@ onMounted(() => {
                         />
                     </template>
                 </CaomeiFormItem>
+                <!-- 业务性宽度覆盖：角色 Select 在窄抽屉内铺满列宽；caomei-ui 1.9.1 未变更 --caomei-select-max-width 契约，保留（非上游缺陷 workaround） -->
                 <CaomeiFormItem :label="t('admin.users.roleLabel')" name="role">
                     <template #default="field">
                         <CaomeiSelect

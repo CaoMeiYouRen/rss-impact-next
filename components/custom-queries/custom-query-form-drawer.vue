@@ -152,6 +152,7 @@ async function onSubmit(): Promise<void> {
                 </template>
             </CaomeiFormItem>
 
+            <!-- 业务性宽度覆盖：允许 Select 占满表单列宽；caomei-ui 1.9.1 未变更 --caomei-select-max-width 契约，保留（非上游缺陷 workaround） -->
             <div class="two-column">
                 <CaomeiFormItem :label="t('customQueries.scopeLabel')" name="scope">
                     <template #default="field">
