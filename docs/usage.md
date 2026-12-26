@@ -152,7 +152,7 @@ docker compose start server
 
 > 当前 `Release` 工作流的 semantic-release 命令保持注释，任何发布/镜像推送/合并 PR 都需用户明确授权；3D 仅准备 checklist，不自动触发发布。
 
-- [ ] `master` CI 四个工作流全部通过（Test、Publish Docker Image 的 test 作业、Release、Run TODO to Issue；注意 Dependabot 告警处理）。
+- [ ] `master` CI 四个工作流全部通过（Test、Publish Docker Image 的 test 作业、Release、待办转 Issue 工作流；注意 Dependabot 告警处理）。
 - [ ] 全量质量门通过：`pnpm install --frozen-lockfile`、`check`、`lint`、`typecheck`、`test`、`build`、`test:e2e`/`test:a11y`（UI 改动时）、`lint:md`、`docs:build`、`git diff --check`。
 - [ ] 独立 Review Gate Pass（含 `security-guardian` 评估）且 blocker 清零；安全告警（critical/high）已处理或可审计豁免。
 - [ ] 容器交付验证：`docker compose config` 合法、`pnpm run verify:docker -- --build` 通过（只读根/卷/迁移/注册登录/重启持久化/备份恢复演练）。
