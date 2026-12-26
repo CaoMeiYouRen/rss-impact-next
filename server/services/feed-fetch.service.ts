@@ -15,6 +15,7 @@ import { fetchUrl } from '@/lib/rss/fetcher'
 import { MAX_FEED_ITEMS, isHttpUrl, parseFeed } from '@/lib/rss/parser'
 import { retryBackoff } from '@/lib/rss/retry'
 import { getFullText } from '@/lib/rss/fulltext'
+import { assessContentQuality } from '@/lib/rss/extract-quality'
 import { htmlToSnippet } from '@/lib/rss/sanitize'
 import { rssItemToArticleInput } from '@/lib/rss/article-mapper'
 import { sanitizeLogText } from '@/server/utils/log-sanitize'
@@ -262,6 +263,11 @@ export class FeedFetchService {
             const fullText = await getFullText(input.link, { proxyUrl, maxBytes: MAX_FULLTEXT_BYTES })
             const content = fullText.content
             if (content && content.length >= (input.content?.length ?? 0)) {
+                const quality = assessContentQuality(content)
+                if (!quality.accepted) {
+                    logger.warn(`全文质量不足，保留原文（${sanitizeLogText(input.title ?? input.link, 256)}）: 分数 ${quality.score}，${quality.reasons.join('、') || '未达阈值'}`)
+                    return input
+                }
                 input.content = content
                 const snippet = htmlToSnippet(content)
                 input.contentSnippet = snippet !== '' ? snippet : input.contentSnippet

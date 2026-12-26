@@ -50,6 +50,30 @@ function startServer(): Promise<{ server: Server, baseUrl: string }> {
             res.end(xml)
             return
         }
+        if (url === '/login-wall.xml') {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>登录墙源</title>
+    <link>${baseUrl}</link>
+    <description>登录墙源</description>
+    <item>
+      <title>登录墙文章</title>
+      <link>${baseUrl}/login-wall</link>
+      <guid>${baseUrl}/login-wall</guid>
+      <description>原文摘要内容</description>
+    </item>
+  </channel>
+</rss>`
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(xml)
+            return
+        }
+        if (url === '/login-wall') {
+            res.writeHead(200, { 'content-type': 'text/html' })
+            res.end('<html><body><article><p>请先登录后阅读全文。</p></article></body></html>')
+            return
+        }
         if (url === '/hash.xml') {
             const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -231,6 +255,25 @@ describe('FeedFetchService', () => {
 
         const article = await articleRepo.findOneBy({ feedId: feed.id })
         expect(article?.content).toBe('原文内容')
+    })
+
+    it('全文抓取质量不足（登录墙）时保留 RSS 原文', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: `${baseUrl}/login-wall.xml`,
+            title: '登录墙源',
+            isFullText: true,
+        }))
+
+        const service = new FeedFetchService(ds)
+        const result = await service.fetchFeed(feed)
+        expect(result.ok).toBe(true)
+
+        const article = await articleRepo.findOneBy({ feedId: feed.id })
+        expect(article?.content).toBe('原文摘要内容')
+        expect(article?.content).not.toContain('请先登录')
     })
 
     it('内容哈希兜底：无 URL 标识的文章重复抓取不重复入库', async () => {
