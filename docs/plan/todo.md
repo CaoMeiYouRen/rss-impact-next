@@ -14,9 +14,12 @@
 - [x] **A1 纯函数 extractor** (Priority: High) — **已完成（2026-12-26）**
   - 范围：`extract(html, url)` 纯函数（Readability 风格启发式，无网络、无全局状态）；保留 `extractFullText` 兼容；输出标题/正文/作者/时间/摘要；XSS 过滤延续 `sanitizeHtml`。
   - 验收：单测覆盖正文/元数据/编码/噪音/多容器评分/空壳页；断言 extract 不调用出站网络；既有 `fulltext.test.ts` 与 feed-fetch 全文用例回归通过。
+  - 进度与证据：已完成（2026-12-26，提交 `7c9e112`）；`lib/rss/fulltext.ts` 新增纯函数 `extract`（Readability 风格启发式、语义 `article`/`main` 优先、侧栏/评论/负向签名清理且保护布局包裹与 `pre/code`、相对链接解析、`MAX_EXTRACT_HTML_LENGTH=2MiB` 上限、`sanitizeHtml` XSS 过滤），保留 `extractFullText`/`getFullText` 兼容。
 - [x] **A2 质量评分与策略** (Priority: High) — **已完成（2026-12-26）**
   - 范围：`lib/rss/extract-quality.ts` 纯函数质量评分（正文长度/段落/链接密度/空壳页/登录墙/验证码/错误页特征）；`fetchFullTextForArticle` 仅在质量达标时覆盖 RSS 原文，否则保留原文并记录告警日志。
   - 验收：表驱动单测覆盖阈值边界与典型空壳/错误页；集成测试断言低质量页面保留 RSS 原文、既有全文抓取用例通过。
+  - 进度与证据：已完成（2026-12-26，提交 `7c9e112`）；`assessContentQuality` 评分 0–100 + `accepted`/`features`/`reasons`，短墙特征仅在弱结构页面判罚（正常长文提及验证码/404/请先登录仍通过）；`feed-fetch` 低质量时保留 RSS 原文并输出脱敏告警；测试 `lib/rss/fulltext.test.ts`、`lib/rss/extract-quality.test.ts`、`server/services/feed-fetch.service.test.ts` 共 34 用例通过；`lint`（0 error/8 既有 warning）、`typecheck`、`check`、`build`、`lint:md`、`docs:build`、`git diff --check` 通过；全量 `pnpm run test` 最终复跑 76 passed | 1 skipped（77 文件）/ 543 passed | 7 skipped（550 用例）（此前一次因 `rss-api.test.ts` 并发环境瞬态 500 失败，单独与最终全量均通过）。
+  - Review Gate：文档/阶段登记与 A1/A2 代码分别独立审查，均经多轮修复后 Pass（含 security-guardian Pass；记录见 `artifacts/review-gate/2026-12-26-phase4-stageA-D-registration.md`、`artifacts/review-gate/2026-12-26-phase4-3a-a1-a2.md`）。
 - [ ] **A3 异步队列与限流** (Priority: Medium) — **待实施**
   - 范围：RSS 入库不再同步等待全文；共享队列 + 按域名并发/间隔、URL 去重、`429`/`Retry-After` 退避、失败上限；不引入 Redis（单进程队列，文档说明）。
   - 验收：慢全文不阻塞 `fetchFeed` 返回；同域名并发不超限；重复 link 只入队一次；429 按 `Retry-After` 退避。
@@ -36,6 +39,7 @@
 - [x] **D3 机器人噪音** (Priority: Low) — **部分完成（2026-12-26）**
   - 范围：调整 `docs/usage.md` 发布 checklist 中会触发待办转 Issue 工作流的字面量，避免后续 push 再次生成假 Issue；Issue #31 关闭属远端写操作需用户授权，本轮不关闭并登记跳过。
   - 验收：`docs/usage.md` 检查项不再包含触发词；Issue #31 关闭待授权。
+  - 进度与证据：已完成文档侧（2026-12-26，提交 `ad3727b`）；`docs/usage.md` 发布 checklist 改为“待办转 Issue 工作流”，不再含会触发机器人的字面量；未关闭 Issue #31（远端写操作待用户授权）。
 - [ ] **D4 Dependabot Updates 失败** (Priority: Low) — **已定位（需上游/人工）**
   - 现状：失败日志为 `security_update_not_possible`（`domutils` 3.2.2 → 4.1.0 跨 major），与 D1 同根因；未发现仓库工作流配置错误。修复需上游升级 `postcss-html`/`htmlparser2` 或用户确认 override/豁免，本轮记录不改配置。
 - [ ] **D5 发布 checklist 预演** (Priority: Low) — **本轮未执行（留待独立任务）**
