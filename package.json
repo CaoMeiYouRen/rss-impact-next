@@ -40,7 +40,7 @@
     "@nuxtjs/i18n": "^10.8.0",
     "animate.css": "^4.1.1",
     "bcrypt": "^6.0.0",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "better-sqlite3": "^13.2.0",
     "caomei-ui": "1.9.1",
     "consola": "^3.4.2",
