@@ -70,6 +70,10 @@ export function parseCliArgs(argv, env = process.env) {
     let help = false
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index]
+        if (arg === '--') {
+            // pnpm run <script> -- ... 会保留参数分隔符；忽略之
+            continue
+        }
         if (arg === '--help' || arg === '-h') {
             help = true
             continue

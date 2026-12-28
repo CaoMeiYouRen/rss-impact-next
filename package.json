@@ -32,6 +32,7 @@
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "migrate:legacy": "node scripts/migrate-legacy.mjs",
+    "migrate:verify-report": "node scripts/migrate/verify-report.mjs",
     "verify:docker": "node scripts/verify/docker-smoke.mjs"
   },
   "dependencies": {

@@ -8,6 +8,7 @@ import { verifyPassword } from 'better-auth/crypto'
 import { DataSource } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { migrateLegacy, redactErrorMessage } from './runner.mjs'
+import { verifyMigrationReport } from './verify-report.mjs'
 import { bundledMigrations } from '@/server/database/migrations'
 
 const FIXTURE_DIR = path.resolve('tests/fixtures/legacy-db')
@@ -106,6 +107,7 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
         expect(queryOne(targetFile, 'SELECT COUNT(*) AS count FROM "user"').count).toBe(0)
         expect(JSON.stringify(report)).not.toContain('legacyBcrypt')
         expect(JSON.stringify(report)).not.toContain('legacy-secret')
+        expect(verifyMigrationReport(report, { expectMode: 'dry-run' }).ok).toBe(true)
     })
 
     it('正式迁移：保留 ID/CustomQuery key、映射关联/脱敏日志、备份并可幂等重跑', async () => {
@@ -119,6 +121,7 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
         expect(report.ok).toBe(true)
         expect(report.backupCreated).toBe(true)
         expect(existsSync(backupFile)).toBe(true)
+        expect(verifyMigrationReport(report, { expectMode: 'apply', requireBackup: true }).ok).toBe(true)
         expect(sha256(sourceFile)).toBe(sourceHash)
 
         const users = queryAll(targetFile, 'SELECT id, email, name, role, email_verified, image, password FROM "user" ORDER BY id')
@@ -294,6 +297,10 @@ describe('旧库迁移执行器（SQLite → SQLite）', () => {
         const help = spawnSync(process.execPath, [CLI_PATH, '--help'], { encoding: 'utf8' })
         expect(help.status).toBe(0)
         expect(help.stdout).toContain('用法: pnpm run migrate:legacy')
+
+        const pnpmStyleHelp = spawnSync(process.execPath, [CLI_PATH, '--', '--help'], { encoding: 'utf8' })
+        expect(pnpmStyleHelp.status).toBe(0)
+        expect(pnpmStyleHelp.stdout).toContain('用法: pnpm run migrate:legacy')
 
         const bad = spawnSync(process.execPath, [CLI_PATH, '--unknown'], { encoding: 'utf8' })
         expect(bad.status).toBe(2)
