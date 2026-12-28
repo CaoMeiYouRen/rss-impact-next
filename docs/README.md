@@ -25,6 +25,8 @@
 - [规划规范](./standards/planning.md)
 - [AI 协作规范](./standards/ai-collaboration.md)
 - [AI 协同开发指南](./guide/ai-development.md)
+- [生产旧库迁移 Runbook](./guide/migration-runbook.md)
+- [凭据准备 Runbook（Auth0/OIDC 与旧 accessToken）](./guide/credentials-runbook.md)
 - [使用与配置](./usage.md)
 
 ## 规划草案（方向已采纳，具体方案待确认）

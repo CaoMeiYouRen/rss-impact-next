@@ -20,7 +20,7 @@
 - 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
 - 已完成：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 完成 2A–2F，见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)；独立 Review Gate Pass）。
 - 已完成（2026-12-24 正式立项，2026-12-25 收口）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；方案 B 顺序 3S-A → 3S-B → 3A → 3B → 3C → 3D，3S-A、3S-B、3A、3B、3C 与 3D 全部已完成（Review Gate 复审收口），阶段 3 收口（不自动发布，首个公开发布待用户单独授权）；规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
-- 进行中（2026-12-26 正式立项，组合 1）：新定位承接 · 阶段 4（页面抓取阶段 A + 仓库卫生 D）；用户决策卡 `dec_4bb70b61` 选择组合 1，不引入浏览器 sidecar/Redis、不自动发布；规划见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md) 与 [页面抓取分层草案](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)，切片状态见 `todo.md` 阶段 4 章节。AI 友好增强（原阶段 4 候选）与账号/多实例专项后置为 backlog 候选。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
+- 进行中（2026-12-26 正式立项，组合 1）：新定位承接 · 阶段 4（页面抓取阶段 A + 仓库卫生 D）；用户决策卡 `dec_4bb70b61` 选择组合 1，不引入浏览器 sidecar/Redis、不自动发布；**2026-12-29 用户裁定首次发布暂缓，先准备迁移与凭据（迁移/凭据 Runbook 已准备，真实生产迁移与真实 OIDC 联调待授权；见 `todo.md`）**；规划见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md) 与 [页面抓取分层草案](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)，切片状态见 `todo.md` 阶段 4 章节。AI 友好增强（原阶段 4 候选）与账号/多实例专项后置为 backlog 候选。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
 
 ## 3. 阶段规划
 

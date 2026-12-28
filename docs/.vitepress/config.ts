@@ -21,6 +21,13 @@ export default defineConfig({
             { text: 'AI 开发', link: '/guide/ai-development' },
             { text: '使用说明', link: '/usage' },
             {
+                text: '运维指南',
+                items: [
+                    { text: '生产旧库迁移 Runbook', link: '/guide/migration-runbook' },
+                    { text: '凭据准备 Runbook', link: '/guide/credentials-runbook' },
+                ],
+            },
+            {
                 text: '关于',
                 items: [
                     { text: '仓库', link: 'https://github.com/CaoMeiYouRen/rss-impact-next' },
@@ -62,6 +69,13 @@ export default defineConfig({
                     { text: 'Git 规范', link: '/standards/git' },
                     { text: '性能规范', link: '/standards/performance' },
                     { text: '外部 Skills 准入', link: '/standards/external-skills-intake' },
+                ],
+            },
+            {
+                text: '运维指南',
+                items: [
+                    { text: '生产旧库迁移 Runbook', link: '/guide/migration-runbook' },
+                    { text: '凭据准备 Runbook（Auth0/OIDC 与旧 accessToken）', link: '/guide/credentials-runbook' },
                 ],
             },
             {

@@ -45,6 +45,20 @@
 - [ ] **D5 发布 checklist 预演** (Priority: Low) — **本轮未执行（留待独立任务）**
   - 现状：本轮按用户要求不触发发布、不 `workflow_dispatch`、不 push；本地只读预演未纳入本轮范围，3D 已交付 checklist 保留，发布相关预演与授权留待后续独立任务。
 
+### 发布与迁移准备（2026-12-29 用户裁定：暂缓首次发布，先准备迁移与凭据）
+
+> 用户 2026-12-29 裁定：**暂缓首次发布；先准备迁移与凭据**（不执行生产迁移、不进行真实 Auth0/OIDC 联调、不发布）。本轮仅本地提交，不 push/不发布/不触发 release；真实生产迁移、真实凭据与发布授权仍待用户另行确认。
+
+- [x] **旧库迁移准备（文档 + 离线报告校验）** — **已完成（2026-12-29）**
+  - 新增 [生产旧库迁移 Runbook](../guide/migration-runbook.md)（前置检查、备份/回滚、dry-run 与演练、幂等/校验、验收清单、证据留存；仅本地/测试库演练）。
+  - 新增 `scripts/migrate/verify-report.mjs`（`pnpm run migrate:verify-report -- --report <file> --expect dry-run|apply [--require-backup]`）与单测，校验报告 `ok/errors`、必需表、账目 `read=inserted+skippedExisting+skippedInvalid`、warnings 与备份标记；不读取数据库/网络、不打印报告敏感内容。
+  - 演练证据：`pnpm exec vitest run scripts/migrate/runner.test.mjs scripts/migrate/verify-report.test.mjs` 通过（本地临时 SQLite 库/fixture）；未连接生产、未读取真实数据。
+- [x] **凭据准备（Auth0/OIDC 与旧 accessToken）** — **已完成文档/占位（2026-12-29）**
+  - 新增 [凭据准备 Runbook](../guide/credentials-runbook.md)：Auth0/OIDC 与迁移临时凭据清单（占位）、环境变量/存储位置/最小权限、配置与联调前置、预检方式、轮换/回滚/禁用步骤、旧 accessToken 默认不迁移及待裁定边界。
+  - `.env.example` 增加迁移临时凭据注释占位（无真实值）；未创建真实凭据、未读取/打印真实 secret、未进行真实 OIDC 联调。
+- [x] **索引与发布口径同步** — `docs/README.md`、`docs/usage.md` 增加 runbook 链接；`docs/plan/backlog.md` 与 `docs/plan/roadmap.md` 记录“首次发布暂缓、先准备迁移与凭据”状态。
+- [ ] **仍待用户授权/人工**：真实生产旧库迁移执行（备份副本与窗口）、真实 Auth0/OIDC 租户凭据与联调窗口、旧 `accessToken`/API Token 是否另立新模型、首次发布/镜像推送授权、`AGENTS.md` 同步授权。
+
 ### 阶段 4 期间维护记录
 
 - [x] **依赖升级：caomei-ui 1.9.0 → 1.9.1（2026-12-26）**

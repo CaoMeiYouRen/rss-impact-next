@@ -43,7 +43,7 @@
 - [x] **3B 认证/账号补齐（已完成 2026-12-24，详见 `todo.md`）**：可选 OIDC/Auth0（Better-Auth `genericOAuth` + 环境变量开关 + 本地 mock provider 集成测试，未配置保持现状）、禁止按邮箱自动合并/冲突本地化提示、登录/注册第三方入口显隐、个人资料显示名称编辑；邮箱验证/密码重置/演示模式按 §7 推荐 A 暂缓。
 - [x] **3A admin-only 管理端与日统计（已完成 2026-12-24，详见 `todo.md`）**：`/admin/users`、`/admin/system`、`/admin/daily-count` 页面与 `/api/admin/*`（admin-only 守卫）、用户 CRUD/自删与最后管理员保护/响应脱敏、系统信息脱敏/SQLite VACUUM/空订阅清理、DailyCount 聚合/重算/每日任务、侧栏入口、i18n/a11y/视觉/E2E。
 - [x] **3S-B 错误码本地化、前端/E2E 与文档收敛（已完成 2026-12-24）**：API 稳定错误码与 `Accept-Language` 本地化基线；2F 页面错误/空态互斥、Hook 密钥提示、HookLog 筛选、表单/错误态/改密成功路径 E2E、日志终态等待；`migration.md` 状态同步（`AGENTS.md` 当前阶段同步需用户授权）。
-- [ ] **待裁定/待人工项**：真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
+- [ ] **待裁定/待人工项**：**首次发布暂缓（2026-12-29 用户裁定：先准备迁移与凭据，不执行生产迁移/真实联调/发布；准备项见 `todo.md` 发布与迁移准备与 `docs/guide/{migration,credentials}-runbook.md`）**；真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
 - [ ] **后续候选（未排期）**：页面抓取阶段 B/C（浏览器 sidecar/扩展适配；阶段 A 已随 2026-12-26 组合 1 立项）；AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
   - 候选评估与组合推荐：[下一阶段规划评估（2026-12-26；组合 1 已立项，记录保留）](./drafts/2026-12-26-next-stage-planning-evaluation.md)。
 
