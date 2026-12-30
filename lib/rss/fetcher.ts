@@ -61,6 +61,55 @@ interface HttpResponse {
     statusText: string
     text: string
     location?: string | null
+    retryAfter?: string | null
+}
+
+/** 非 2xx HTTP 响应错误（保留状态码与 Retry-After 供上层退避） */
+export class FetchHttpError extends Error {
+    readonly status: number
+    readonly retryAfterMs?: number
+
+    constructor(status: number, statusText: string, retryAfterMs?: number) {
+        super(`拉取失败：HTTP ${status} ${statusText}`)
+        this.name = 'FetchHttpError'
+        this.status = status
+        this.retryAfterMs = retryAfterMs
+    }
+}
+
+function firstHeaderValue(value: string | string[] | undefined): string | null {
+    if (typeof value === 'string') {
+        return value
+    }
+    if (Array.isArray(value)) {
+        return value[0] ?? null
+    }
+    return null
+}
+
+/** 解析 Retry-After（秒数或 HTTP 日期）为毫秒；无法解析返回 undefined */
+export function parseRetryAfterMs(value: string | null | undefined, now: number = Date.now()): number | undefined {
+    if (!value) {
+        return undefined
+    }
+    const trimmed = value.trim()
+    if (!trimmed) {
+        return undefined
+    }
+    if (/^\d+$/u.test(trimmed)) {
+        const seconds = Number(trimmed)
+        return Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= Math.floor(Number.MAX_SAFE_INTEGER / 1000)
+            ? seconds * 1000
+            : undefined
+    }
+    if (!/[A-Za-z]/u.test(trimmed)) {
+        return undefined
+    }
+    const timestamp = Date.parse(trimmed)
+    if (Number.isNaN(timestamp)) {
+        return undefined
+    }
+    return Math.max(0, timestamp - now)
 }
 
 function timeoutError(): Error {
@@ -340,6 +389,7 @@ function requestOnce(
                     statusText: res.statusMessage ?? '',
                     text: body,
                     location: res.headers.location ?? null,
+                    retryAfter: firstHeaderValue(res.headers['retry-after']),
                 })
             })
             res.on('aborted', () => finish(new Error('响应中断或超时')))
@@ -392,7 +442,7 @@ export async function fetchUrl(url: string, options: FetchUrlOptions = {}): Prom
             continue
         }
         if (response.status < 200 || response.status >= 300) {
-            throw new Error(`拉取失败：HTTP ${response.status} ${response.statusText}`)
+            throw new FetchHttpError(response.status, response.statusText, parseRetryAfterMs(response.retryAfter))
         }
         if (!response.text) {
             throw new Error('拉取失败：响应内容为空')

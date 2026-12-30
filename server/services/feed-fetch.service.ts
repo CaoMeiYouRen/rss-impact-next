@@ -1,12 +1,12 @@
 /**
  * RSS 采集服务（对齐旧版 TasksService.getRssContent 主链路）
  *
- * 流程：拉取 → 解析 → 元信息兜底 → GUID 去重 → 全文抓取（可选）→ 批量入库 → 更新采集状态
+ * 流程：拉取 → 解析 → 元信息兜底 → GUID 去重 → 批量入库 → 全文异步入队（可选）→ 更新采集状态
  */
 
 import { In, type DataSource } from 'typeorm'
-import PQueue from 'p-queue'
 import { HookEngineService } from './hook-engine.service'
+import { fullTextQueue as defaultFullTextQueue, type FullTextQueue } from './fulltext-queue.service'
 import { getDataSource } from '@/server/database'
 import { Feed } from '@/server/entities/feed.entity'
 import { Article } from '@/server/entities/article.entity'
@@ -14,9 +14,6 @@ import { logger } from '@/server/utils/logger'
 import { fetchUrl } from '@/lib/rss/fetcher'
 import { MAX_FEED_ITEMS, isHttpUrl, parseFeed } from '@/lib/rss/parser'
 import { retryBackoff } from '@/lib/rss/retry'
-import { getFullText } from '@/lib/rss/fulltext'
-import { assessContentQuality } from '@/lib/rss/extract-quality'
-import { htmlToSnippet } from '@/lib/rss/sanitize'
 import { rssItemToArticleInput } from '@/lib/rss/article-mapper'
 import { sanitizeLogText } from '@/server/utils/log-sanitize'
 import type { ArticleInput, ParsedFeed } from '@/lib/rss/types'
@@ -36,17 +33,11 @@ const FETCH_TIMEOUT_MS = 60 * 1000
 /** RSS XML 响应体上限（5 MiB） */
 const MAX_FEED_XML_BYTES = 5 * 1024 * 1024
 
-/** 全文 HTML 响应体上限（2 MiB） */
-const MAX_FULLTEXT_BYTES = 2 * 1024 * 1024
-
 /** 单次抓取最多自动抓取全文的文章数 */
 const MAX_FULLTEXT_ARTICLES = 50
 
 /** 单次抓取实际生效的最大重试次数（防止长时间占用） */
 const MAX_EFFECTIVE_RETRIES = 3
-
-/** 全文抓取并发上限（防止对目标站点瞬时打满并发） */
-const FULL_TEXT_CONCURRENCY = 5
 
 /** 数据库分批大小（SQLite 参数上限 999，取安全余量） */
 const DB_BATCH_SIZE = 500
@@ -61,12 +52,14 @@ const DB_BATCH_SIZE = 500
 const inflightRegistry = new Map<string, Promise<FeedFetchResult>>()
 
 export class FeedFetchService {
-    private readonly fullTextQueue = new PQueue({ concurrency: FULL_TEXT_CONCURRENCY })
-
     /**
      * @param dataSource 可注入的数据源（测试使用内存库）；未提供时使用应用默认数据源
+     * @param fullTextQueue 可注入的全文队列（测试使用；默认模块级共享队列）
      */
-    constructor(private readonly dataSource?: DataSource) {}
+    constructor(
+        private readonly dataSource?: DataSource,
+        private readonly fullTextQueue: FullTextQueue = defaultFullTextQueue,
+    ) {}
 
     private async getSource(): Promise<DataSource> {
         return this.dataSource ?? getDataSource()
@@ -170,7 +163,7 @@ export class FeedFetchService {
                     existingGuidSet.add(article.guid)
                 }
             }
-            let inputs: ArticleInput[] = items
+            const inputs: ArticleInput[] = items
                 .filter((item) => !existingGuidSet.has(item.guid))
                 .map((item) => rssItemToArticleInput(item, parsed.author))
 
@@ -181,13 +174,6 @@ export class FeedFetchService {
                 return result
             }
 
-            // 自动抓取全文（对齐旧版 isFullText；仅当抓取内容不比原文短时采用，避免劣质全文覆盖原文）
-            if (activeFeed.isFullText) {
-                const targets = inputs.slice(0, MAX_FULLTEXT_ARTICLES)
-                const fetched = await this.fetchFullTextForArticles(targets, proxyUrl)
-                inputs = [...fetched, ...inputs.slice(MAX_FULLTEXT_ARTICLES)]
-            }
-
             // 批量入库（分批避免超大事务）
             const articles = inputs.map((input) => articleRepository.create({
                 ...input,
@@ -196,6 +182,11 @@ export class FeedFetchService {
             }))
             for (let i = 0; i < articles.length; i += DB_BATCH_SIZE) {
                 await articleRepository.save(articles.slice(i, i + DB_BATCH_SIZE))
+            }
+
+            // 全文异步抓取：入库后入队，不阻塞订阅源刷新（单进程内存队列，按域名限流/去重/退避）
+            if (activeFeed.isFullText) {
+                this.enqueueFullTextJobs(dataSource, articles, proxyUrl)
             }
 
             // 更新采集状态
@@ -248,41 +239,26 @@ export class FeedFetchService {
         }
     }
 
-    /**
- * 为文章批量抓取全文（p-queue 并发限制，单篇失败回退原文，不阻断其他文章）
- */
-    private fetchFullTextForArticles(inputs: ArticleInput[], proxyUrl: string | null): Promise<ArticleInput[]> {
-        return Promise.all(inputs.map((input) => this.fullTextQueue.add(async () => this.fetchFullTextForArticle(input, proxyUrl))))
-    }
-
-    private async fetchFullTextForArticle(input: ArticleInput, proxyUrl: string | null): Promise<ArticleInput> {
-        if (!input.link) {
-            return input
-        }
-        try {
-            const fullText = await getFullText(input.link, { proxyUrl, maxBytes: MAX_FULLTEXT_BYTES })
-            const content = fullText.content
-            if (content && content.length >= (input.content?.length ?? 0)) {
-                const quality = assessContentQuality(content)
-                if (!quality.accepted) {
-                    logger.warn(`全文质量不足，保留原文（${sanitizeLogText(input.title ?? input.link, 256)}）: 分数 ${quality.score}，${quality.reasons.join('、') || '未达阈值'}`)
-                    return input
-                }
-                input.content = content
-                const snippet = htmlToSnippet(content)
-                input.contentSnippet = snippet !== '' ? snippet : input.contentSnippet
-                input.author = input.author ?? fullText.author ?? null
-                input.summary = input.summary ?? fullText.excerpt ?? null
-                if (!input.pubDate && fullText.datePublished) {
-                    const date = new Date(fullText.datePublished)
-                    if (!Number.isNaN(date.getTime())) {
-                        input.pubDate = date
-                    }
-                }
+    /** 将新入库文章的前 N 篇入队全文抓取；队列负责按域名限流、去重、退避与写回 */
+    private enqueueFullTextJobs(dataSource: DataSource, articles: Article[], proxyUrl: string | null): void {
+        const targets = articles.slice(0, MAX_FULLTEXT_ARTICLES)
+        let queued = 0
+        for (const article of targets) {
+            if (!article.link) {
+                continue
             }
-        } catch (error) {
-            logger.warn(`全文抓取失败，保留原文（${sanitizeLogText(input.title ?? input.link, 256)}）: ${sanitizeLogText(error, 500)}`)
+            if (this.fullTextQueue.enqueue({
+                dataSource,
+                articleId: article.id,
+                link: article.link,
+                title: article.title,
+                proxyUrl,
+            })) {
+                queued += 1
+            }
         }
-        return input
+        if (queued > 0) {
+            logger.debug(`全文抓取入队 ${queued} 篇（feed ${sanitizeLogText(articles[0]?.feedId ?? '', 120)}）`)
+        }
     }
 }

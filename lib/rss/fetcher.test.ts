@@ -2,7 +2,7 @@ process.env.ALLOW_PRIVATE_FEED_URLS = 'true'
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import { connect as netConnect, createServer as createNetServer, type Socket } from 'node:net'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
-import { fetchUrl, isHttpProxyUrl, isSocksProxyUrl } from './fetcher'
+import { FetchHttpError, fetchUrl, isHttpProxyUrl, isSocksProxyUrl, parseRetryAfterMs } from './fetcher'
 
 let server: Server
 let httpProxyServer: Server
@@ -36,6 +36,11 @@ function startServer(): Promise<{ server: Server, baseUrl: string }> {
         if (url === '/large') {
             res.writeHead(200, { 'content-type': 'text/plain' })
             res.end('x'.repeat(2048))
+            return
+        }
+        if (url === '/rate-limited') {
+            res.writeHead(429, { 'content-type': 'text/plain', 'retry-after': '2' })
+            res.end('Too Many Requests')
             return
         }
         res.writeHead(404, { 'content-type': 'text/plain' })
@@ -221,6 +226,28 @@ describe('fetchUrl', () => {
     it('经 http 代理成功拉取（CONNECT 隧道真实链路）', async () => {
         const text = await fetchUrl(`${baseUrl}/feed.xml`, { proxyUrl: `http://127.0.0.1:${httpProxyPort}` })
         expect(text).toContain('<channel><title>测试</title></channel>')
+    })
+
+    it('非 2xx 抛出 FetchHttpError 并携带状态码与 Retry-After', async () => {
+        let caught: unknown
+        try {
+            await fetchUrl(`${baseUrl}/rate-limited`)
+        } catch (error) {
+            caught = error
+        }
+        expect(caught).toBeInstanceOf(FetchHttpError)
+        expect((caught as FetchHttpError).status).toBe(429)
+        expect((caught as FetchHttpError).retryAfterMs).toBe(2000)
+        expect((caught as FetchHttpError).message).toContain('HTTP 429')
+    })
+
+    it('parseRetryAfterMs 支持秒数与 HTTP 日期', () => {
+        const now = Date.parse('2026-12-30T00:00:00Z')
+        expect(parseRetryAfterMs('2', now)).toBe(2000)
+        expect(parseRetryAfterMs('Wed, 30 Dec 2026 00:00:10 GMT', now)).toBe(10_000)
+        expect(parseRetryAfterMs('invalid', now)).toBeUndefined()
+        expect(parseRetryAfterMs('', now)).toBeUndefined()
+        expect(parseRetryAfterMs('-1', now)).toBeUndefined()
     })
 
     it('http 代理下目标 404 抛出错误', async () => {

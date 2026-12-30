@@ -4,6 +4,7 @@ import { createServer, type Server, type IncomingMessage, type ServerResponse } 
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { DataSource } from 'typeorm'
 import { FeedFetchService } from './feed-fetch.service'
+import { FullTextQueue } from './fulltext-queue.service'
 import { FeedSchedulerService } from './feed-scheduler.service'
 import { SnakeCaseNamingStrategy } from '@/server/database/naming-strategy'
 import { Category } from '@/server/entities/category.entity'
@@ -22,6 +23,20 @@ let baseUrl: string
 
 const basicRss = readFileSync(new URL('../../test/fixtures/rss/basic-rss.xml', import.meta.url), 'utf-8')
 const articleHtml = readFileSync(new URL('../../test/fixtures/html/article-page.html', import.meta.url), 'utf-8')
+
+function createFastFullTextQueue(): FullTextQueue {
+    return new FullTextQueue({
+        config: {
+            concurrency: 5,
+            domainConcurrency: 2,
+            domainIntervalMs: 0,
+            maxAttempts: 2,
+            retryBaseMs: 5,
+            maxRetryDelayMs: 50,
+            maxPending: 100,
+        },
+    })
+}
 
 function startServer(): Promise<{ server: Server, baseUrl: string }> {
     const srv = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -48,6 +63,32 @@ function startServer(): Promise<{ server: Server, baseUrl: string }> {
 </rss>`
             res.writeHead(200, { 'content-type': 'application/rss+xml' })
             res.end(xml)
+            return
+        }
+        if (url === '/slow-fulltext.xml') {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>慢全文源</title>
+    <link>${baseUrl}</link>
+    <description>慢全文源</description>
+    <item>
+      <title>慢全文文章</title>
+      <link>${baseUrl}/slow-article</link>
+      <guid>${baseUrl}/slow-article</guid>
+      <description>短摘要</description>
+    </item>
+  </channel>
+</rss>`
+            res.writeHead(200, { 'content-type': 'application/rss+xml' })
+            res.end(xml)
+            return
+        }
+        if (url === '/slow-article') {
+            setTimeout(() => {
+                res.writeHead(200, { 'content-type': 'text/html' })
+                res.end(articleHtml)
+            }, 1200)
             return
         }
         if (url === '/login-wall.xml') {
@@ -218,10 +259,12 @@ describe('FeedFetchService', () => {
             isFullText: true,
         }))
 
-        const service = new FeedFetchService(ds)
+        const queue = createFastFullTextQueue()
+        const service = new FeedFetchService(ds, queue)
         const result = await service.fetchFeed(feed)
         expect(result.ok).toBe(true)
         expect(result.newArticleCount).toBe(1)
+        await queue.waitForIdle()
 
         const article = await articleRepo.findOneBy({ feedId: feed.id })
         expect(article?.content).toContain('第一段正文内容')
@@ -230,6 +273,33 @@ describe('FeedFetchService', () => {
         expect(article?.author).toBe('全文作者')
         expect(article?.summary).toBe('全文摘要描述')
         expect(article?.contentSnippet).toContain('第一段正文内容')
+    })
+
+    it('全文异步：慢全文不阻塞 fetchFeed 返回，完成后写回正文', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const feed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: `${baseUrl}/slow-fulltext.xml`,
+            title: '慢全文源',
+            isFullText: true,
+        }))
+
+        const queue = createFastFullTextQueue()
+        const service = new FeedFetchService(ds, queue)
+        const startedAt = Date.now()
+        const result = await service.fetchFeed(feed)
+        const elapsedMs = Date.now() - startedAt
+        expect(result.ok).toBe(true)
+        expect(result.newArticleCount).toBe(1)
+        expect(elapsedMs).toBeLessThan(800)
+
+        const pendingArticle = await articleRepo.findOneBy({ feedId: feed.id })
+        expect(pendingArticle?.content).toBe('短摘要')
+
+        await queue.waitForIdle()
+        const updated = await articleRepo.findOneBy({ feedId: feed.id })
+        expect(updated?.content).toContain('第一段正文内容')
     })
 
     it('全文抓取失败时保留原文并继续入库', async () => {
@@ -249,9 +319,11 @@ describe('FeedFetchService', () => {
 
         const { parseFeed } = await import('@/lib/rss/parser')
         const parsed = await parseFeed(xml)
-        const service = new FeedFetchService(ds)
+        const queue = createFastFullTextQueue()
+        const service = new FeedFetchService(ds, queue)
         const result = await service.fetchFeed(feed, { rss: parsed })
         expect(result.ok).toBe(true)
+        await queue.waitForIdle()
 
         const article = await articleRepo.findOneBy({ feedId: feed.id })
         expect(article?.content).toBe('原文内容')
@@ -267,9 +339,11 @@ describe('FeedFetchService', () => {
             isFullText: true,
         }))
 
-        const service = new FeedFetchService(ds)
+        const queue = createFastFullTextQueue()
+        const service = new FeedFetchService(ds, queue)
         const result = await service.fetchFeed(feed)
         expect(result.ok).toBe(true)
+        await queue.waitForIdle()
 
         const article = await articleRepo.findOneBy({ feedId: feed.id })
         expect(article?.content).toBe('原文摘要内容')
