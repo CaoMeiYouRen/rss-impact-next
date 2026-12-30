@@ -36,6 +36,9 @@ interface ArticleItem {
     feedId?: string | null
     content?: string | null
     contentSnippet?: string | null
+    fullTextStatus?: string
+    fullTextSource?: string | null
+    fullTextScore?: number | null
     isRead?: boolean
 }
 
@@ -447,6 +450,7 @@ describe('RSS API（Feeds/Categories/Articles/ProxyConfigs）', async () => {
         it('列表不返回 content 大字段，详情返回并清洗 XSS', async () => {
             const list = await api<Paginated<ArticleItem>>(`/api/articles?feedId=${feedId}`)
             expect(list.data.items[0]).not.toHaveProperty('content')
+            expect(list.data.items[0]?.fullTextStatus).toBe('skipped')
 
             // 带 XSS 载荷的源
             const xssFeed = await api<FeedItem>('/api/feeds', {

@@ -182,6 +182,9 @@ export function serializeArticleForHook(article: Article): Record<string, unknow
         enclosureUrl: article.enclosureUrl ?? null,
         enclosureType: article.enclosureType ?? null,
         enclosureLength: article.enclosureLength ?? null,
+        fullTextStatus: article.fullTextStatus ?? 'skipped',
+        fullTextSource: article.fullTextSource ?? null,
+        fullTextScore: article.fullTextScore ?? null,
     }
 }
 

@@ -80,6 +80,7 @@ describe('容器与 CI 安全加固静态检查', () => {
         expect(bundled).toContain('InitialSchema1786791415173')
         expect(bundled).toContain('AddHookCustomQuerySchema1797907200000')
         expect(bundled).toContain('AddVerificationTable1797993600000')
+        expect(bundled).toContain('AddArticleFullTextFields1800000000000')
         const middleware = read('server/middleware/database.ts')
         expect(middleware).toContain('DB_MIGRATIONS_RUN')
         expect(middleware).toContain('ensureDatabaseReady')

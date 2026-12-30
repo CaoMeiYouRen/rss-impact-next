@@ -8,6 +8,7 @@ import { CustomColumn } from '@/server/decorators/custom-column'
  * 对齐旧版 `Article`：guid（去重）、link、title、content、contentSnippet、summary、aiSummary、
  * pubDate、author、categories、enclosureUrl、enclosureType、enclosureLength。
  * 新增 isRead 标记已读（旧版通过独立已读表实现，新版简化为字段 + 用户隔离）。
+ * 新增全文抓取状态：fullTextStatus（pending/fetched/fallback/failed/skipped）、fullTextSource（rss/static）、fullTextScore（0-100）。
  * enclosureLengthFormat 为派生字段不入库。
  *
  * 索引说明：guid 与 pubDate 仅使用类级命名索引（idx_article_guid / idx_article_feed_pubdate），
@@ -45,6 +46,18 @@ export class Article extends BaseEntity {
 
     @CustomColumn({ type: 'text', nullable: true })
     aiSummary?: string | null
+
+    /** 全文抓取状态：pending/fetched/fallback/failed/skipped（旧数据/未启用全文为 skipped） */
+    @CustomColumn({ type: 'varchar', length: 32, default: 'skipped' })
+    fullTextStatus?: string
+
+    /** 当前正文来源：rss/static */
+    @CustomColumn({ type: 'varchar', length: 32, nullable: true })
+    fullTextSource?: string | null
+
+    /** 全文质量评分（0-100，未评分/失败为空） */
+    @CustomColumn({ type: 'float', nullable: true })
+    fullTextScore?: number | null
 
     @CustomColumn({ type: 'datetime', nullable: true })
     pubDate?: Date | null

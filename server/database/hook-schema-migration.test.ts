@@ -3,6 +3,7 @@ import { DataSource, type QueryRunner } from 'typeorm'
 import { SnakeCaseNamingStrategy } from '@/server/database/naming-strategy'
 import { InitialSchema1786791415173 } from '@/server/migrations/1786791415173-InitialSchema'
 import { AddHookCustomQuerySchema1797907200000 } from '@/server/migrations/1797907200000-AddHookCustomQuerySchema'
+import { AddArticleFullTextFields1800000000000 } from '@/server/migrations/1800000000000-AddArticleFullTextFields'
 import { Article } from '@/server/entities/article.entity'
 import { Category } from '@/server/entities/category.entity'
 import { CustomQuery } from '@/server/entities/custom-query.entity'
@@ -14,7 +15,7 @@ import { ProxyConfig } from '@/server/entities/proxy-config.entity'
 import { Resource } from '@/server/entities/resource.entity'
 
 const ENTITIES = [Category, Feed, Article, ProxyConfig, Hook, HookLog, CustomQuery, Resource, DailyCount]
-const MIGRATIONS = [InitialSchema1786791415173, AddHookCustomQuerySchema1797907200000]
+const MIGRATIONS = [InitialSchema1786791415173, AddHookCustomQuerySchema1797907200000, AddArticleFullTextFields1800000000000]
 
 function createMockQueryRunner(type: string) {
     const queries: string[] = []
@@ -55,6 +56,7 @@ describe('AddHookCustomQuerySchema 迁移', () => {
         expect(firstRun.map((item) => item.name)).toEqual([
             'InitialSchema1786791415173',
             'AddHookCustomQuerySchema1797907200000',
+            'AddArticleFullTextFields1800000000000',
         ])
 
         const tables = await getSqliteTableNames(ds)
@@ -147,6 +149,7 @@ describe('AddHookCustomQuerySchema 迁移', () => {
         expect(secondRun).toHaveLength(0)
 
         await ds.undoLastMigration()
+        await ds.undoLastMigration()
         const tablesAfterUndo = await getSqliteTableNames(ds)
         expect(tablesAfterUndo).not.toContain('hook')
         expect(tablesAfterUndo).not.toContain('custom_query')
@@ -154,7 +157,10 @@ describe('AddHookCustomQuerySchema 迁移', () => {
         expect(tablesAfterUndo).toContain('feed')
 
         const rerun = await ds.runMigrations()
-        expect(rerun.map((item) => item.name)).toEqual(['AddHookCustomQuerySchema1797907200000'])
+        expect(rerun.map((item) => item.name)).toEqual([
+            'AddHookCustomQuerySchema1797907200000',
+            'AddArticleFullTextFields1800000000000',
+        ])
         expect(await getSqliteTableNames(ds)).toContain('hook')
 
         await ds.destroy()
