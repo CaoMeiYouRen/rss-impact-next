@@ -185,7 +185,8 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 退避与失败上限：`429` 优先按 `Retry-After`（秒数或 HTTP 日期，封顶 `FULLTEXT_MAX_RETRY_DELAY_MS`，默认 10 分钟）；`5xx`/超时按 `FULLTEXT_RETRY_BASE_MS`（默认 2000ms）指数退避；`404` 等 4xx 不重试；单任务最多尝试 `FULLTEXT_MAX_ATTEMPTS`（默认 3）次，最终失败保留 RSS 原文并记录脱敏日志。
 - 容量上限：`FULLTEXT_MAX_PENDING`（默认 1000）限制不同链接任务数，达到上限时拒绝新入队并告警。
 - 写回策略：仅当质量评分（`assessContentQuality`）达标且提取正文不短于现有正文时更新 `content/contentSnippet/author/summary/pubDate`；抓取仍经 `lib/rss/fetcher.ts`（代理/SSRF/DNS 固定/重定向每跳校验/超时/2 MiB 上限）。
-- 已知限制：队列为单实例进程内内存队列（不引入 Redis），重启会丢失未完成任务，多实例不共享限流/去重；依赖全文的 Hook 等待/超时回退尚未实现（A5 处理），当前正常 Hook 在入库后按 RSS 原文即时触发。
+- 状态字段：Article 记录 `fullTextStatus`（`pending`/`fetched`/`fallback`/`failed`/`skipped`，旧数据/未启用全文默认 `skipped`）、`fullTextSource`（`rss`/`static`）与 `fullTextScore`（质量评分 0–100，未评分/失败为空）。仅前 50 篇带有效链接的新文章初始化为 `pending`，无效链接/队列已满/超出上限为 `skipped`；成功写 `fetched/static/score`，质量不足、正文过短或空内容写 `fallback/rss/score`，重试耗尽写 `failed/rss`；文章列表 select 与 Hook 序列化 additive 暴露这些字段（列表仍不返回 `content`）。
+- 已知限制：队列为单实例进程内内存队列（不引入 Redis），重启会丢失未完成任务，多实例不共享限流/去重；依赖全文的 Hook 等待/超时回退尚未实现（A5 处理），当前正常 Hook 在入库后按 RSS 原文即时触发；队列调度与状态写回均位于单进程内，极端 DB 写回失败仅记录日志并保留 RSS 原文。
 
 ## 4. 数据库配置
 
