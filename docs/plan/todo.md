@@ -20,9 +20,12 @@
   - 验收：表驱动单测覆盖阈值边界与典型空壳/错误页；集成测试断言低质量页面保留 RSS 原文、既有全文抓取用例通过。
   - 进度与证据：已完成（2026-12-26，提交 `7c9e112`）；`assessContentQuality` 评分 0–100 + `accepted`/`features`/`reasons`，短墙特征仅在弱结构页面判罚（正常长文提及验证码/404/请先登录仍通过）；`feed-fetch` 低质量时保留 RSS 原文并输出脱敏告警；测试 `lib/rss/fulltext.test.ts`、`lib/rss/extract-quality.test.ts`、`server/services/feed-fetch.service.test.ts` 共 34 用例通过；`lint`（0 error/8 既有 warning）、`typecheck`、`check`、`build`、`lint:md`、`docs:build`、`git diff --check` 通过；全量 `pnpm run test` 最终复跑 76 passed | 1 skipped（77 文件）/ 543 passed | 7 skipped（550 用例）（此前一次因 `rss-api.test.ts` 并发环境瞬态 500 失败，单独与最终全量均通过）。
   - Review Gate：文档/阶段登记与 A1/A2 代码分别独立审查，均经多轮修复后 Pass（含 security-guardian Pass；记录见 `artifacts/review-gate/2026-12-26-phase4-stageA-D-registration.md`、`artifacts/review-gate/2026-12-26-phase4-3a-a1-a2.md`）。
-- [ ] **A3 异步队列与限流** (Priority: Medium) — **待实施**
+- [x] **A3 异步队列与限流** (Priority: Medium) — **已完成（2026-12-30）**
   - 范围：RSS 入库不再同步等待全文；共享队列 + 按域名并发/间隔、URL 去重、`429`/`Retry-After` 退避、失败上限；不引入 Redis（单进程队列，文档说明）。
   - 验收：慢全文不阻塞 `fetchFeed` 返回；同域名并发不超限；重复 link 只入队一次；429 按 `Retry-After` 退避。
+  - 进度与证据：已完成（2026-12-30，提交 `f37cc26`）；新增 `server/services/fulltext-queue.service.ts`（单进程内存队列：全局/域名并发与最小间隔、同链接合并订阅者只抓一次并写回全部目标文章、`FULLTEXT_MAX_PENDING` 容量上限、429 按 Retry-After、5xx/超时指数退避、404 等不重试、最大尝试次数、脱敏日志）；`lib/rss/fetcher.ts` 新增 `FetchHttpError`/`parseRetryAfterMs`（保持原错误消息）；`feed-fetch.service.ts` 入库后异步入队不等待，Hook 派发顺序保持；`.env.example`/`docs/usage.md §3.7` 已补配置与单进程限制说明。
+  - 验证与 Review：`pnpm install --frozen-lockfile`、`lint`（0 error/8 既有 warning）、`typecheck`、`check`、`build`、`lint:md`、`docs:build`、`git diff --check` 通过；定向 vitest 3 文件 40 passed（队列/集成/fetcher）；全量 `pnpm run test` 79 passed | 1 skipped（80 文件）/ 566 passed | 7 skipped（573 用例）；独立 Review Gate + security-guardian Round 1 Pass → 修复同链接跨用户合并/队列上限/同步抛错/日志/时间边界后 Round 2 Pass（记录 `artifacts/review-gate/2026-12-30-phase4-a3-fulltext-queue.md`）；未 push/未发布。
+  - 残余/已知边界：A3 后正常 Hook 收到 RSS 原文（含全文 Hook 的等待/超时回退由 A5 处理）；异步写回为 read-modify-write，若用户并发编辑文章字段可能被覆盖（登记待 A5/A6 评估）；队列为单进程内存队列，重启丢未完成任务、多实例不共享（不引入 Redis）。
 - [ ] **A4 数据字段与迁移** (Priority: Medium) — **待实施**
   - 范围：Article 增加 `fullTextStatus`/`fullTextSource`/`fullTextScore`（最终命名实施前确认）与 SQLite/PG/MySQL 迁移/回滚；旧数据默认状态兼容。
   - 验收：三引擎迁移 SQL 分支/幂等/回滚测试；API/序列化兼容。

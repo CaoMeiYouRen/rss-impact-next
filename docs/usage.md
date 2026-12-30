@@ -176,6 +176,17 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 资源下载：`RESOURCE_DOWNLOAD_PATH`（默认 `./data/download`）、`RESOURCE_SAVE_DAYS`（默认 30）、`RESOURCE_MAX_FILE_SIZE`（默认 500 MiB，支持 `500 MiB` 等体积格式，`0` 禁用）；BitTorrent/下载 Hook 受同一 Hook SSRF 策略约束，本地 qBittorrent 或本地下载源需显式放行。
 - 自定义查询：`CACHE_EXPIRE`（默认 300 秒，内存有界 TTL 缓存，更新/删除立即失效）；`PUBLIC_BASE_URL`（优先）或 `BETTER_AUTH_URL`/`BASE_URL` 用于派生公开访问 URL；公开路由 `/api/custom-query/rss/:id?key=...` 无登录 envelope，key 恒定时间比较且不写日志。
 
+### 3.7 全文异步抓取队列
+
+订阅源启用 `isFullText` 时，RSS 文章先快速入库，再由单进程内存队列异步抓取并写回全文（不阻塞 `fetchFeed` 返回，单次最多入队前 50 篇有 link 的新文章）：
+
+- 并发与间隔：`FULLTEXT_CONCURRENCY`（全局并发，默认 5）、`FULLTEXT_DOMAIN_CONCURRENCY`（单域名并发，默认 1）、`FULLTEXT_DOMAIN_INTERVAL_MS`（同域名最小请求间隔，默认 1000ms）。
+- 去重与合并：同一规范化 URL（忽略 hash）在排队/重试期间只抓取一次；多个文章目标合并写回（同链接跨订阅源/跨用户也复用一次抓取）。
+- 退避与失败上限：`429` 优先按 `Retry-After`（秒数或 HTTP 日期，封顶 `FULLTEXT_MAX_RETRY_DELAY_MS`，默认 10 分钟）；`5xx`/超时按 `FULLTEXT_RETRY_BASE_MS`（默认 2000ms）指数退避；`404` 等 4xx 不重试；单任务最多尝试 `FULLTEXT_MAX_ATTEMPTS`（默认 3）次，最终失败保留 RSS 原文并记录脱敏日志。
+- 容量上限：`FULLTEXT_MAX_PENDING`（默认 1000）限制不同链接任务数，达到上限时拒绝新入队并告警。
+- 写回策略：仅当质量评分（`assessContentQuality`）达标且提取正文不短于现有正文时更新 `content/contentSnippet/author/summary/pubDate`；抓取仍经 `lib/rss/fetcher.ts`（代理/SSRF/DNS 固定/重定向每跳校验/超时/2 MiB 上限）。
+- 已知限制：队列为单实例进程内内存队列（不引入 Redis），重启会丢失未完成任务，多实例不共享限流/去重；依赖全文的 Hook 等待/超时回退尚未实现（A5 处理），当前正常 Hook 在入库后按 RSS 原文即时触发。
+
 ## 4. 数据库配置
 
 > 本节为重构期配置约定，最终以实际实现和发布说明为准。
