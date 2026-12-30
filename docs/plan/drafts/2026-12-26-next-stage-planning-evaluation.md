@@ -1,6 +1,6 @@
 # 下一阶段规划评估（2026-12-26）
 
-> 状态：**2026-12-26 用户决策卡 `dec_4bb70b61` 选择组合 1（页面抓取阶段 A + 仓库卫生 D）；已按 `docs/plan/todo.md` 阶段 4 立项推进，仅组合 1，不纳入组合 2/3/AI/账号/多实例。** 本文件保留为决策前的评估与裁定依据（评估时基线：无进行中阶段；原始评估约束为仅文档评估，后续阶段 4 登记与实施另行记录于 `todo.md`）。
+> 状态：**2026-12-26 用户决策卡 `dec_4bb70b61` 选择组合 1（页面抓取阶段 A + 仓库卫生 D）；阶段 4 已于 2026-12-30 完成并归档（A1–A6/D1/D3 完成，D2/D4/D5 待裁定；详见 `../todo-archive.md`），不纳入组合 2/3/AI/账号/多实例。** 本文件保留为决策前评估与裁定依据。
 > 基线：`master` = `origin/master` = `c73788f`（2026-12-26 核对）；CI 最近一次 `c73788f` 的 Test / Release / Run TODO to Issue 均 success；阶段 3 已收口（评估时无进行中阶段；2026-12-26 决策后阶段 4 已立项）。
 > 关联：[当前待办](../todo.md)、[积压待办](../backlog.md)、[路线图](../roadmap.md)、[迁移方案](../migration.md)、[页面抓取与全文抓取分层架构候选](./2026-12-25-page-fetching-fulltext-architecture.md)。
 
@@ -110,7 +110,7 @@
 
 ## 6. 验证与门槛
 
-- 原始评估仅文档改动：`pnpm run lint:md`、`pnpm run docs:build`、`git diff --check` 通过；决策后阶段 4 登记与 A/D 实施按 `todo.md` 另行记录。
+- 原始评估仅文档改动：`pnpm run lint:md`、`pnpm run docs:build`、`git diff --check` 通过；决策后阶段 4 登记与 A/D 实施已记录并归档至 `todo-archive.md`。
 - 独立 Review Gate（docs-only 裁剪，V 跳过：无 UI 影响）Pass 后本地提交（中文 Conventional Commit，无 `!`/`BREAKING CHANGE`/`Breaking-Review`）。
 - 本轮不 push、不发布、不触发 release/tag/镜像构建；后续实施阶段启动前需用户确认 §5 裁定项，并按项目规则完成实施前 git log 审计与 Review Gate。
 

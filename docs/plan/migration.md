@@ -1,6 +1,6 @@
 # RSS Impact Next 迁移方案
 
-> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口，Review Gate 复审收口见 `artifacts/review-gate/`），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；旧库 ID 按 §7 推荐默认 A（保留旧数值 ID 作为字符串主键）实现，真实生产旧库迁移仍需人工在备份副本上执行（真实 OIDC 凭据/正式发布授权同样待人工确认）。
+> **状态更新（2026-12-24）**：新定位阶段 1（S1.0–S1.4）与阶段 2（2A–2F）已完成并独立 Review Gate Pass；旧版 Hook、自定义查询、下载/BitTorrent/AI、资源、OPML、批量已读等能力已迁移。阶段 3 已于 2026-12-24 获用户授权正式立项（方案 B，3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口，Review Gate 复审收口见 `artifacts/review-gate/`），规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)；阶段 4（页面抓取阶段 A + 仓库卫生 D）已于 2026-12-30 完成并归档（A1–A6/D1/D3 完成；D2/D4/D5 待裁定；详见 `todo-archive.md`）；旧库 ID 按 §7 推荐默认 A（保留旧数值 ID 作为字符串主键）实现，真实生产旧库迁移仍需人工在备份副本上执行（真实 OIDC 凭据/正式发布授权同样待人工确认）。
 
 ## 1. 概述
 

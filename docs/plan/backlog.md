@@ -11,7 +11,7 @@
 ## 新定位承接：四阶段实施方案（用户 2026-12-20 已采纳方向，已立项推进）
 
 > 来源：用户 2026-12-20 采纳新定位、4 阶段顺序与范围，并确定第一步为“先引入 `caomei-ui@1.9.0`，再逐步推进 UI 重构”；2026-12-21 确认按 4 项决策推荐与四阶段方案推进。
-> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口（Review Gate 复审收口），详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 已于 2026-12-26 正式立项（组合 1：页面抓取阶段 A + 仓库卫生 D，见 `todo.md`）。
+> 状态：**阶段 1 已完成**：S1.0 基座与 S1.1 应用壳/登录/注册/主题/i18n/a11y 基线已完成（证据见 `artifacts/ui-validation/2026-12-21-s1.0-ui-validation.md`、`artifacts/ui-validation/2026-12-21-s1.1-ui-validation.md`；Review Gate 记录见 `artifacts/review-gate/2026-12-21-s1.1-auth-shell-i18n-a11y.md`）；S1.2–S1.4 已完成（业务页重做与 PrimeVue 移除，证据见 `artifacts/ui-validation/2026-12-21-s1.4-ui-validation.md`；独立 Review Gate Pass 记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）；**阶段 2 已完成（2A–2F，2026-12-22；完成记录与验证边界见 `docs/plan/todo.md` 阶段 2 章节及 `artifacts/review-gate/2026-12-22-phase2-*.md`）**；**阶段 3 已于 2026-12-24 获用户授权正式立项并按方案 B 实施（3S-A/3S-B/3A/3B/3C/3D 全部完成，阶段 3 收口（Review Gate 复审收口），详见 `docs/plan/todo.md` 阶段 3 章节；旧库 ID 按 §7 推荐默认 A 保留，真实生产迁移待人工在备份副本确认执行）**；阶段 4 已于 2026-12-26 正式立项（组合 1：页面抓取阶段 A + 仓库卫生 D），并于 2026-12-30 完成归档（A1–A6/D1/D3 完成；D2/D4/D5 保留待裁定/阻塞；详见 `todo-archive.md`）。
 > 方案文档：[决策细化与 S1.0/S1.1 实施就绪计划（2026-12-21）](./drafts/2026-12-21-decision-options-and-s1-implementation-ready-plan.md)、[四阶段实施方案（草案）](./drafts/2026-12-20-caomei-ui-1.9.0-four-stage-implementation-plan.md)、[阶段 3 实施规划草案（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md)、[UI/UX 与 caomei-ui 迁移方案（草案）](../design/drafts/2026-12-20-ui-experience-redesign.md)、[新定位规划候选（方向已采纳）](./drafts/2026-12-20-repositioning-next-phase-candidates.md)。
 > 以下条目按 4 阶段顺序保留；阶段 1 按切片进入 `todo.md`，旧 Phase 3~6 条目由后续确认决定归档/重排。
 
@@ -43,24 +43,24 @@
 - [x] **3B 认证/账号补齐（已完成 2026-12-24，详见 `todo.md`）**：可选 OIDC/Auth0（Better-Auth `genericOAuth` + 环境变量开关 + 本地 mock provider 集成测试，未配置保持现状）、禁止按邮箱自动合并/冲突本地化提示、登录/注册第三方入口显隐、个人资料显示名称编辑；邮箱验证/密码重置/演示模式按 §7 推荐 A 暂缓。
 - [x] **3A admin-only 管理端与日统计（已完成 2026-12-24，详见 `todo.md`）**：`/admin/users`、`/admin/system`、`/admin/daily-count` 页面与 `/api/admin/*`（admin-only 守卫）、用户 CRUD/自删与最后管理员保护/响应脱敏、系统信息脱敏/SQLite VACUUM/空订阅清理、DailyCount 聚合/重算/每日任务、侧栏入口、i18n/a11y/视觉/E2E。
 - [x] **3S-B 错误码本地化、前端/E2E 与文档收敛（已完成 2026-12-24）**：API 稳定错误码与 `Accept-Language` 本地化基线；2F 页面错误/空态互斥、Hook 密钥提示、HookLog 筛选、表单/错误态/改密成功路径 E2E、日志终态等待；`migration.md` 状态同步（`AGENTS.md` 当前阶段同步需用户授权）。
-- [ ] **待裁定/待人工项**：**首次发布暂缓（2026-12-29 用户裁定：先准备迁移与凭据，不执行生产迁移/真实联调/发布；准备项见 `todo.md` 发布与迁移准备与 `docs/guide/{migration,credentials}-runbook.md`）**；真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
-- [ ] **后续候选（未排期）**：页面抓取阶段 B/C（浏览器 sidecar/扩展适配；阶段 A 已随 2026-12-26 组合 1 立项）；AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
+- [ ] **待裁定/待人工项**：**首次发布暂缓（2026-12-29 用户裁定：先准备迁移与凭据，不执行生产迁移/真实联调/发布；准备项见 `docs/guide/{migration,credentials}-runbook.md` 与 `todo-archive.md`）**；真实生产旧库迁移执行（备份副本与窗口）、真实 OIDC/Auth0 凭据联调、`demo` 模式、旧 `accessToken`/API Token 是否另行迁移、正式发布授权、`AGENTS.md` 同步授权；**阶段 4 待裁定/阻塞：D2 Dependabot PR 同步/合并（6 个 open PR，需授权）、D4 Dependabot Updates 因 `minimatch` #11 medium（11.0.20→11.0.25）失败待评估、D5 发布 checklist 预演待授权**（D3 已完成：文档触发词已修 + Issue #31 已由机器人自动关闭）；3S/3A/3B/3C 已按 §7 推荐默认实施（ID 保留、限流单实例、错误本地化、OIDC 可选、跨引擎迁移容器实测），其余详见阶段 3 草案 §7。
+- [ ] **后续候选（未排期）**：页面抓取阶段 B/C（浏览器 sidecar/扩展适配；阶段 A 已完成归档）；管理端全文诊断/手动重试（A6 按需另立）；AI 友好（4A/4B）；多实例共享限流/缓存（Redis）；Firefox/WebKit E2E；API 其他扩展字段（见各残余条目）。
   - 候选评估与组合推荐：[下一阶段规划评估（2026-12-26；组合 1 已立项，记录保留）](./drafts/2026-12-26-next-stage-planning-evaluation.md)。
 
-## 页面抓取/全文抓取分层（2026-12-26 阶段 A 立项；阶段 B/C 候选）
+## 页面抓取/全文抓取分层（阶段 A 已完成归档；阶段 B/C 候选）
 
-> 来源：用户 2026-12-25 确认页面抓取分层方向；2026-12-26 决策卡 `dec_4bb70b61` 选择组合 1，**阶段 A 已随阶段 4 正式立项在 `todo.md` 实施，阶段 B/C 仍为未启动候选**（不引入浏览器 sidecar/Redis）。
+> 来源：用户 2026-12-25 确认页面抓取分层方向；2026-12-26 决策卡 `dec_4bb70b61` 选择组合 1，**阶段 A 已随阶段 4 完成并归档（2026-12-30，详见 `todo-archive.md`），阶段 B/C 仍为未启动候选**（不引入浏览器 sidecar/Redis）。
 > 方案草案：[页面抓取与全文抓取分层架构（候选草案）](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)。
 >
-> 2026-12-26 用户决策卡 `dec_4bb70b61` 选择组合 1：**阶段 A（静态增强）已随阶段 4 正式立项并在 `todo.md` 推进**；阶段 B/C（浏览器 sidecar/扩展适配）仍未启动，保留候选。
+> 2026-12-26 用户决策卡 `dec_4bb70b61` 选择组合 1：**阶段 A（静态增强）已完成并归档（2026-12-30）**；阶段 B/C（浏览器 sidecar/扩展适配）仍未启动，保留候选。
 
-- [-] **页面抓取/全文抓取分层架构（阶段 A 已随阶段 4 立项实施；B/C 保留候选）**
+- [x] **页面抓取/全文抓取分层架构（阶段 A 已完成归档；阶段 B/C 保留候选）**
   - 问题现状：当前全文抓取在文章入库前同步阻塞、每次抓取最多 50 篇、实例级并发 5（`MAX_FULLTEXT_ARTICLES=50`、`FULL_TEXT_CONCURRENCY=5`，跨实例不共享）、仅用 `jsdom` 从 `article/main/[role="main"]/body` 静态提取、缺 JS 渲染/质量判定/按域名限流，Hook 在入库后立即触发。
   - 目标与边界：RSS 快速入库 + 全文异步抓取；`lib/rss/fetcher.ts` 作为唯一出站入口（代理/SSRF/DNS 固定/重定向每跳校验/超时/体积限制）；遵守 robots/ToS，不绕过登录墙/付费墙/验证码/访问控制；浏览器渲染默认关闭且不进入应用进程。
   - 推荐分层：纯函数 extractor `extract(html, url)`（默认 Readability，Postlight 仅可选 adapter 且只吃已抓 HTML、禁止自行联网）→ 可选独立 Playwright sidecar（默认关闭、仅内网调用、Compose profile/外部服务适配、禁止私网/metadata/file scheme、资源与并发隔离）→ `auto` 模式仅在正文质量判定失败时回退浏览器 → 全文异步队列（共享队列 + 按域名限流、去重、429/`Retry-After` 退避）→ 文章记录 `fullTextStatus`/`fullTextSource`/`fullTextScore` 候选 → 依赖全文的 Hook 完成后触发或超时回退 RSS 原文 → 质量评分（长度/段落/链接密度/空壳页等）。
   - 候选影响：`lib/rss/fulltext.ts`、`lib/rss/fetcher.ts`、`server/services/feed-fetch.service.ts`、全文队列/质量评分模块、Article 实体与迁移、Compose/Docker 文档、管理端诊断候选；对应单测/集成/mock 渲染器/SSRF 用例见草案 §4。
-  - 实施阶段建议：阶段 A 默认静态增强（无浏览器，2026-12-26 已立项实施）→ 阶段 B 可选浏览器 sidecar → 阶段 C 扩展适配/外部服务；B/C 未排期、未获实施授权。
-  - 待用户裁定：默认 extractor 是否 Readability；是否保留 Postlight adapter；浏览器 sidecar 与外部服务取舍；新增字段与迁移；依赖全文 Hook 的等待/超时语义；robots/合规策略；何时进入后续阶段（详见草案 §6）。
+  - 实施阶段建议：阶段 A 默认静态增强（无浏览器）已完成并归档（2026-12-30）→ 阶段 B 可选浏览器 sidecar → 阶段 C 扩展适配/外部服务；B/C 未排期、未获实施授权。
+  - 待用户裁定（阶段 A 已采用默认实现并归档；以下主要针对 B/C）：是否保留 Postlight adapter；浏览器 sidecar 与外部服务取舍；何时进入后续阶段（详见草案 §6）。
 
 ## Phase 3 阅读与管理交互 (Reader Experience)
 

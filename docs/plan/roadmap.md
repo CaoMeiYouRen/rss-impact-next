@@ -20,7 +20,7 @@
 - 已完成：新定位承接 · 阶段 1（S1.0–S1.4 已完成，PrimeVue 已移除；独立 Review Gate Pass，记录见 `artifacts/review-gate/2026-12-21-s1.2-s1.4-phase1-closeout.md`）。
 - 已完成：新定位承接 · 阶段 2（Hook 与自定义查询承接；2026-12-22 完成 2A–2F，见 `todo.md` 与 [阶段 2 实施规划](./drafts/2026-12-21-phase2-hook-custom-query-implementation-plan.md)；独立 Review Gate Pass）。
 - 已完成（2026-12-24 正式立项，2026-12-25 收口）：新定位承接 · 阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付）；方案 B 顺序 3S-A → 3S-B → 3A → 3B → 3C → 3D，3S-A、3S-B、3A、3B、3C 与 3D 全部已完成（Review Gate 复审收口），阶段 3 收口（不自动发布，首个公开发布待用户单独授权）；规划见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
-- 进行中（2026-12-26 正式立项，组合 1）：新定位承接 · 阶段 4（页面抓取阶段 A + 仓库卫生 D）；用户决策卡 `dec_4bb70b61` 选择组合 1，不引入浏览器 sidecar/Redis、不自动发布；**2026-12-29 用户裁定首次发布暂缓，先准备迁移与凭据（迁移/凭据 Runbook 已准备，真实生产迁移与真实 OIDC 联调待授权；见 `todo.md`）**；规划见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md) 与 [页面抓取分层草案](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)，切片状态见 `todo.md` 阶段 4 章节。AI 友好增强（原阶段 4 候选）与账号/多实例专项后置为 backlog 候选。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
+- 已完成并归档（2026-12-26 正式立项，2026-12-30 归档）：新定位承接 · 阶段 4（页面抓取阶段 A + 仓库卫生 D）；用户决策卡 `dec_4bb70b61` 选择组合 1，不引入浏览器 sidecar/Redis、不自动发布；A1–A6、D1（domutils 定向 override，远端 #3/#4/#7 已关闭）、D3（文档侧 + Issue #31 已自动关闭）已完成；D2（Dependabot PR 同步/合并需授权）、D4（当前 Dependabot Updates 因 minimatch #11 medium 失败另行评估）、D5（发布 checklist 预演待授权）保留待裁定/阻塞；**2026-12-29 用户裁定首次发布暂缓，先准备迁移与凭据（迁移/凭据 Runbook 已准备，真实生产迁移与真实 OIDC 联调待授权）**；完整记录已归档至 [待办归档](./todo-archive.md)，当前无进行中阶段。规划见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md) 与 [页面抓取分层草案](./drafts/2026-12-25-page-fetching-fulltext-architecture.md)。AI 友好增强（原阶段 4 候选）与账号/多实例专项后置为 backlog 候选。旧 Phase 3–6 条目保留作历史迁移对照，其已承接/未排期项以新定位阶段与 `backlog.md` 为准。
 
 ## 3. 阶段规划
 
@@ -62,15 +62,15 @@
 - [x] **3D** 交付与发布准备（已完成 2026-12-25，Review Gate 复审收口；不自动发布）
 - 详见 [阶段 3 实施规划（2026-12-24）](./drafts/2026-12-24-phase3-admin-migration-delivery-implementation-plan.md) 与 `todo.md` 阶段 3 章节。
 
-### 新定位承接 · 阶段 4：页面抓取阶段 A + 仓库卫生 D（2026-12-26 正式立项，组合 1）
+### 新定位承接 · 阶段 4：页面抓取阶段 A + 仓库卫生 D（2026-12-26 正式立项，2026-12-30 已完成归档）
 
-- [x] **A1 纯函数 extractor**、**A2 质量评分与策略**（已完成 2026-12-26，详见 `todo.md`）
-- [x] **A3 异步队列与限流**（已完成 2026-12-30，单进程内存队列/域名限流/去重合并/429 Retry-After/容量上限，详见 `todo.md`）
-- [x] **A4 数据字段与迁移**（已完成 2026-12-30，Article fullTextStatus/fullTextSource/fullTextScore、SQLite/PG/MySQL 迁移与回滚、旧数据默认 skipped、列表/Hook 序列化兼容、真实 PG/MySQL 容器校验，详见 `todo.md`）
-- [x] **A5 Hook 等待/回退**（已完成 2026-12-30，依赖全文 Hook 等待队列完成/超时回退 RSS 并标注 fallback/rss、非依赖 Hook 即时，详见 `todo.md`）
+- [x] **A1 纯函数 extractor**、**A2 质量评分与策略**（已完成 2026-12-26，归档见 `todo-archive.md`）
+- [x] **A3 异步队列与限流**（已完成 2026-12-30，单进程内存队列/域名限流/去重合并/429 Retry-After/容量上限，归档见 `todo-archive.md`）
+- [x] **A4 数据字段与迁移**（已完成 2026-12-30，Article fullTextStatus/fullTextSource/fullTextScore、SQLite/PG/MySQL 迁移与回滚、旧数据默认 skipped、列表/Hook 序列化兼容、真实 PG/MySQL 容器校验，归档见 `todo-archive.md`）
+- [x] **A5 Hook 等待/回退**（已完成 2026-12-30，依赖全文 Hook 等待队列完成/超时回退 RSS 并标注 fallback/rss、非依赖 Hook 即时，归档见 `todo-archive.md`）
 - [x] **A6 文档与配置**（已完成 2026-12-30 文档/配置侧，队列/Hook 等待/合规限制说明与环境变量占位，管理端诊断按需另立）
-- [x] **D3 机器人噪音**（文档侧完成；Issue #31 关闭待授权）；**D1 告警与依赖**本地完成（2026-12-30 定向 `htmlparser2@8>domutils` 4.1.2 override，远端告警待 push 后复扫）；**D2** 跳过（需授权）、**D4** 本地缓解待 push 后复扫、**D5** 留待独立任务（见 `todo.md`）
-- 边界：不引入浏览器 sidecar/Redis、不自动发布/不触发 `workflow_dispatch`、不 push；详见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md)。
+- [x] **D1 告警与依赖**（已完成 2026-12-30，定向 `htmlparser2@8>domutils` 4.1.2 override，远端 #3/#4/#7 已关闭）；**D3 机器人噪音**（已完成：文档侧触发词已修 + Issue #31 已由机器人随 `c9dec10` 自动关闭）；**D2** 跳过（Dependabot PR 同步/合并需授权，6 个 open PR）、**D4** domutils 根因已修（当前 minimatch #11 medium Updates 失败待评估）、**D5** 留待独立任务（归档详情见 `todo-archive.md`）
+- 边界：不引入浏览器 sidecar/Redis、不自动发布/不触发 `workflow_dispatch`；当前无进行中阶段，后续候选见 `backlog.md`；详见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md) 与 [待办归档](./todo-archive.md)。
 
 ### 后续候选（非当前阶段）
 
@@ -129,8 +129,8 @@
 
 - **M1**：完成 Phase 1，形成稳定开发骨架。（✅ 已达成 2026-08）
 - **M2**：完成新定位阶段 1 与阶段 2（UI/多用户基础 + Hook/自定义查询承接）。（✅ 已达成 2026-12-21 / 2026-12-22）
-- **M3**：完成新定位阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付），形成可承接旧版的发布候选。（2026-12-24 已立项，3S-A 实施中）
-- **M4**：完成新定位阶段 4（可选 AI 友好增强）与后续发布准备，达到生产可部署标准。（可选，后置，未开始）
+- **M3**：完成新定位阶段 3（残余收敛、管理端、账号补齐、旧库迁移与交付），形成可承接旧版的发布候选。（✅ 已完成 2026-12-25 收口）
+- **M4**：完成阶段 4（页面抓取阶段 A + 仓库卫生 D，已于 2026-12-30 归档）与后续发布准备/可选 AI 友好增强，达到生产可部署标准。（阶段 4 已完成归档；发布准备/AI 友好增强后置为后续候选，未开始）
 
 ## 5. 风险与依赖
 
