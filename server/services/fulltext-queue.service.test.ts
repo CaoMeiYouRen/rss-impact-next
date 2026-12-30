@@ -244,6 +244,35 @@ describe('FullTextQueue', () => {
         expect(calls).toBe(2)
     })
 
+    it('waitForArticles：未入队立即完成，入队后完成/超时返回对应结果', async () => {
+        let release: (() => void) | undefined
+        const queue = new FullTextQueue({
+            config: fastConfig(),
+            processor: async () => {
+                await new Promise<void>((resolve) => {
+                    release = resolve
+                })
+            },
+        })
+        await expect(queue.waitForArticles(['not-queued'], 50)).resolves.toBe('completed')
+        queue.enqueue(job('https://wait.example.com/post', 'wait-article'))
+        const waiting = queue.waitForArticles(['wait-article'], 500)
+        await delay(10)
+        release?.()
+        await expect(waiting).resolves.toBe('completed')
+        await queue.waitForIdle()
+
+        const slowQueue = new FullTextQueue({
+            config: fastConfig(),
+            processor: async () => {
+                await delay(150)
+            },
+        })
+        slowQueue.enqueue(job('https://slow-wait.example.com/post', 'slow-article'))
+        await expect(slowQueue.waitForArticles(['slow-article'], 30)).resolves.toBe('timed-out')
+        await slowQueue.waitForIdle()
+    })
+
     it('无效链接不入队', async () => {
         let called = false
         const queue = new FullTextQueue({

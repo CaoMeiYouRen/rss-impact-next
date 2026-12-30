@@ -17,6 +17,10 @@ import {
 } from './hook-queue'
 import { HookLogService } from './hook-log.service'
 import { runPushAllInOne } from './hook-notification'
+import {
+    fullTextQueue as defaultFullTextQueue,
+    type FullTextWaitResult,
+} from './fulltext-queue.service'
 import { executeRegularHook } from './executors/regular.executor'
 import { executeAiSummaryHook } from './executors/ai-summary.executor'
 import { executeDownloadHook } from './executors/download.executor'
@@ -45,11 +49,19 @@ import { outboundRequest, isSsrfBlockedError, type OutboundHeaders } from '@/lib
 import { logger } from '@/server/utils/logger'
 import { sanitizeLogText } from '@/server/utils/log-sanitize'
 
+export interface FullTextWaiter {
+    waitForArticles: (articleIds: string[], timeoutMs: number) => Promise<FullTextWaitResult>
+}
+
 export interface HookEngineOptions {
     dataSource?: DataSource
     queues?: HookQueues
     logService?: HookLogService
     pushRunner?: typeof runPushAllInOne
+    /** 全文等待队列（测试可注入；默认模块级共享队列） */
+    fullTextQueue?: FullTextWaiter
+    /** 依赖全文 Hook 的等待超时（毫秒，默认 FULLTEXT_HOOK_WAIT_TIMEOUT_MS 或 15000） */
+    fullTextWaitTimeoutMs?: number
     /** 通知 Hook 等待 AI 总结完成的重试参数（默认 10 次 / 10s 起 / 2 分钟上限，避免超出 10 分钟队列任务超时） */
     aiSummaryWaitOptions?: {
         maxRetries?: number
@@ -62,6 +74,19 @@ export interface HookEngineOptions {
         initialInterval?: number
         maxInterval?: number
     }
+}
+
+const DEFAULT_FULLTEXT_HOOK_WAIT_TIMEOUT_MS = 15 * 1000
+const FULLTEXT_DEPENDENT_HOOK_TYPES = new Set(['notification', 'webhook', 'regular', 'aiSummary'])
+
+/** 是否依赖全文内容（决定是否等待全文任务后再执行 Hook；download/bitTorrent 不依赖正文） */
+export function hookRequiresFullText(type: string): boolean {
+    return FULLTEXT_DEPENDENT_HOOK_TYPES.has(type)
+}
+
+/** 读取依赖全文 Hook 的等待超时（毫秒） */
+export function resolveFullTextHookWaitTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+    return Math.min(2_147_483_647, parsePositiveInt(env.FULLTEXT_HOOK_WAIT_TIMEOUT_MS, DEFAULT_FULLTEXT_HOOK_WAIT_TIMEOUT_MS))
 }
 
 const DEFAULT_NOTIFICATION_MAX_LENGTH = 4096
@@ -202,6 +227,8 @@ export class HookEngineService {
     private readonly queues: HookQueues
     private readonly logService: HookLogService
     private readonly pushRunner: typeof runPushAllInOne
+    private readonly fullTextQueue: FullTextWaiter
+    private readonly fullTextWaitTimeoutMs: number
     private readonly aiSummaryWaitOptions: NonNullable<HookEngineOptions['aiSummaryWaitOptions']>
     private readonly bitTorrentPollOptions: NonNullable<HookEngineOptions['bitTorrentPollOptions']>
 
@@ -210,6 +237,8 @@ export class HookEngineService {
         this.queues = options.queues ?? hookQueues
         this.logService = options.logService ?? new HookLogService(options.dataSource)
         this.pushRunner = options.pushRunner ?? runPushAllInOne
+        this.fullTextQueue = options.fullTextQueue ?? defaultFullTextQueue
+        this.fullTextWaitTimeoutMs = options.fullTextWaitTimeoutMs ?? resolveFullTextHookWaitTimeoutMs()
         this.aiSummaryWaitOptions = options.aiSummaryWaitOptions ?? {}
         this.bitTorrentPollOptions = options.bitTorrentPollOptions ?? {}
     }
@@ -247,32 +276,124 @@ export class HookEngineService {
         return proxyConfig.url
     }
 
-    /** 正常触发 Hook（过滤后文章为空则跳过；不等待执行完成） */
+    /**
+     * 正常触发 Hook（过滤后文章为空则跳过；不等待 Hook 执行完成）
+     *
+     * - 不依赖全文的 Hook（download/bitTorrent）保持入库后即时触发
+     * - 依赖全文的 Hook（notification/webhook/regular/aiSummary）在存在 pending 全文任务时等待队列完成；
+     *   等待超时回退 RSS 原文，将仍为 pending 的文章标注 fullTextStatus=fallback/fullTextSource=rss 后再触发
+     */
     async triggerHooks(feed: Feed, articles: Article[]): Promise<void> {
         if (!articles?.length) {
             return
         }
         try {
             const hooks = await this.loadHooksForFeed(feed, 'normal')
-            for (const hook of hooks) {
-                const filtered = filterArticles(articles, {
-                    filter: hook.filter,
-                    filterout: hook.filterout,
-                })
-                if (!filtered.length) {
-                    continue
-                }
-                void this.queues.addHook(
-                    () => this.executeNormalHook(hook, feed, filtered),
-                    {
-                        priority: getHookPriority(hook.type),
-                        label: `hook:${hook.type}:${hook.id}`,
-                    },
-                )
+            const immediateHooks = hooks.filter((hook) => !hookRequiresFullText(hook.type))
+            const dependentHooks = hooks.filter((hook) => hookRequiresFullText(hook.type))
+            this.queueNormalHooks(feed, articles, immediateHooks)
+            if (!dependentHooks.length) {
+                return
             }
+            if (!articles.some((article) => article.fullTextStatus === 'pending')) {
+                this.queueNormalHooks(feed, articles, dependentHooks)
+                return
+            }
+            void this.dispatchDependentHooksAfterFullText(feed, articles, dependentHooks)
         } catch (error) {
             logger.error(`Hook 正常派发失败（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(error, 400)}`)
         }
+    }
+
+    private queueNormalHooks(feed: Feed, articles: Article[], hooks: Hook[]): void {
+        for (const hook of hooks) {
+            const filtered = filterArticles(articles, {
+                filter: hook.filter,
+                filterout: hook.filterout,
+            })
+            if (!filtered.length) {
+                continue
+            }
+            void this.queues.addHook(
+                () => this.executeNormalHook(hook, feed, filtered),
+                {
+                    priority: getHookPriority(hook.type),
+                    label: `hook:${hook.type}:${hook.id}`,
+                },
+            )
+        }
+    }
+
+    private async dispatchDependentHooksAfterFullText(feed: Feed, articles: Article[], hooks: Hook[]): Promise<void> {
+        try {
+            const pendingIds = articles
+                .filter((article) => article.fullTextStatus === 'pending')
+                .map((article) => article.id)
+            const waitResult = await this.fullTextQueue.waitForArticles(pendingIds, this.fullTextWaitTimeoutMs)
+            let refreshed = await this.reloadArticles(articles)
+            const stillPending = refreshed.filter((article) => article.fullTextStatus === 'pending')
+            if (waitResult === 'timed-out') {
+                logger.warn(`等待全文超时（feed ${sanitizeLogText(feed.id, 120)}，${this.fullTextWaitTimeoutMs}ms），回退 RSS 原文触发 Hook`)
+            } else if (stillPending.length > 0) {
+                logger.warn(`全文队列已结束但状态仍为 pending（feed ${sanitizeLogText(feed.id, 120)}），按回退 RSS 原文触发 Hook`)
+            }
+            if (stillPending.length > 0) {
+                await this.markFullTextFallback(feed, stillPending)
+                refreshed = await this.reloadAfterFallback(refreshed)
+            }
+            this.queueNormalHooks(feed, refreshed, hooks)
+        } catch (error) {
+            logger.error(`等待全文后派发 Hook 失败（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(error, 400)}`)
+            try {
+                this.queueNormalHooks(feed, articles, hooks)
+            } catch (queueError) {
+                logger.error(`回退派发 Hook 失败（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(queueError, 300)}`)
+            }
+        }
+    }
+
+    private async reloadArticles(articles: Article[]): Promise<Article[]> {
+        try {
+            const dataSource = await this.getSource()
+            const rows = await dataSource.getRepository(Article).find({ where: { id: In(articles.map((article) => article.id)) } })
+            const byId = new Map(rows.map((row) => [row.id, row]))
+            return articles.map((article) => byId.get(article.id) ?? article)
+        } catch (error) {
+            logger.warn(`等待全文后重载文章失败，使用现有文章: ${sanitizeLogText(error, 300)}`)
+            return articles
+        }
+    }
+
+    private async markFullTextFallback(feed: Feed, articles: Article[]): Promise<void> {
+        const ids = articles.map((article) => article.id)
+        try {
+            const dataSource = await this.getSource()
+            await dataSource.getRepository(Article).update(
+                { id: In(ids), fullTextStatus: 'pending' },
+                { fullTextStatus: 'fallback', fullTextSource: 'rss', fullTextScore: null },
+            )
+        } catch (error) {
+            logger.warn(`标记全文超时回退失败（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(error, 300)}`)
+        }
+        for (const article of articles) {
+            if (article.fullTextStatus === 'pending') {
+                article.fullTextStatus = 'fallback'
+                article.fullTextSource = 'rss'
+                article.fullTextScore = null
+            }
+        }
+    }
+
+    private async reloadAfterFallback(articles: Article[]): Promise<Article[]> {
+        const reloaded = await this.reloadArticles(articles)
+        for (const article of reloaded) {
+            if (article.fullTextStatus === 'pending') {
+                article.fullTextStatus = 'fallback'
+                article.fullTextSource = 'rss'
+                article.fullTextScore = null
+            }
+        }
+        return reloaded
     }
 
     /** 别名：正常派发 */

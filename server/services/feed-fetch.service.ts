@@ -59,6 +59,7 @@ export class FeedFetchService {
     constructor(
         private readonly dataSource?: DataSource,
         private readonly fullTextQueue: FullTextQueue = defaultFullTextQueue,
+        private readonly fullTextWaitTimeoutMs?: number,
     ) {}
 
     private async getSource(): Promise<DataSource> {
@@ -222,7 +223,11 @@ export class FeedFetchService {
             return
         }
         try {
-            const hookEngine = new HookEngineService({ dataSource })
+            const hookEngine = new HookEngineService({
+                dataSource,
+                fullTextQueue: this.fullTextQueue,
+                fullTextWaitTimeoutMs: this.fullTextWaitTimeoutMs,
+            })
             await hookEngine.triggerHooks(feed, articles)
         } catch (error) {
             logger.error(`Hook 正常派发异常（feed ${sanitizeLogText(feed.id, 120)}）: ${sanitizeLogText(error, 300)}`)

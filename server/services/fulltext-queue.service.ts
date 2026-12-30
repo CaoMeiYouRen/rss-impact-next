@@ -35,6 +35,7 @@ export interface FullTextQueueConfig {
 }
 
 export type FullTextEnqueueResult = 'queued' | 'merged' | 'rejected'
+export type FullTextWaitResult = 'completed' | 'timed-out'
 
 export interface FullTextTarget {
     dataSource: DataSource
@@ -197,6 +198,13 @@ export class FullTextQueue {
     private readonly activeByDomain = new Map<string, number>()
     private readonly lastStartByDomain = new Map<string, number>()
     private readonly idleWaiters: (() => void)[] = []
+
+    private readonly articleWaiters = new Set<{
+        ids: Set<string>
+        resolve: (result: FullTextWaitResult) => void
+        timer: ReturnType<typeof setTimeout>
+    }>()
+
     private activeTotal = 0
     private timer: ReturnType<typeof setTimeout> | null = null
 
@@ -257,6 +265,52 @@ export class FullTextQueue {
         return new Promise((resolve) => {
             this.idleWaiters.push(resolve)
         })
+    }
+
+    private isArticlePending(articleId: string): boolean {
+        for (const job of this.activeJobs.values()) {
+            if (job.targets.some((target) => target.articleId === articleId)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * 等待指定文章的全文任务到达终态（成功、fallback 或最终 failed），或超时。
+     * 未在队列中的文章视为已完成。
+     */
+    waitForArticles(articleIds: string[], timeoutMs: number): Promise<FullTextWaitResult> {
+        const pendingIds = new Set(articleIds.filter((id) => this.isArticlePending(id)))
+        if (pendingIds.size === 0) {
+            return Promise.resolve('completed')
+        }
+        if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+            return Promise.resolve('timed-out')
+        }
+        return new Promise((resolve) => {
+            const waiter = {
+                ids: pendingIds,
+                resolve,
+                timer: setTimeout(() => {
+                    this.articleWaiters.delete(waiter)
+                    resolve('timed-out')
+                }, timeoutMs),
+            }
+            this.articleWaiters.add(waiter)
+        })
+    }
+
+    private notifyArticleWaiters(): void {
+        for (const waiter of Array.from(this.articleWaiters)) {
+            const stillPending = Array.from(waiter.ids).some((id) => this.isArticlePending(id))
+            if (stillPending) {
+                continue
+            }
+            clearTimeout(waiter.timer)
+            this.articleWaiters.delete(waiter)
+            waiter.resolve('completed')
+        }
     }
 
     private resolveRetryDelay(error: unknown, attemptsUsed: number): number | null {
@@ -367,6 +421,7 @@ export class FullTextQueue {
         } catch (finishError) {
             logger.warn(`全文队列收尾写回失败（${label}）: ${describeError(finishError)}`)
         } finally {
+            this.notifyArticleWaiters()
             this.schedule()
         }
     }
