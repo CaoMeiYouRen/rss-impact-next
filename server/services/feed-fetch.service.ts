@@ -4,7 +4,7 @@
  * 流程：拉取 → 解析 → 元信息兜底 → GUID 去重 → 批量入库 → 全文异步入队（可选）→ 更新采集状态
  */
 
-import { In, type DataSource } from 'typeorm'
+import { In, type DataSource, type Repository } from 'typeorm'
 import { HookEngineService } from './hook-engine.service'
 import { fullTextQueue as defaultFullTextQueue, type FullTextQueue } from './fulltext-queue.service'
 import { getDataSource } from '@/server/database'
@@ -175,10 +175,11 @@ export class FeedFetchService {
             }
 
             // 批量入库（分批避免超大事务）
-            const articles = inputs.map((input) => articleRepository.create({
+            const articles = inputs.map((input, index) => articleRepository.create({
                 ...input,
                 userId: activeFeed.userId,
                 feedId,
+                fullTextStatus: activeFeed.isFullText && index < MAX_FULLTEXT_ARTICLES && input.link ? 'pending' : 'skipped',
             }))
             for (let i = 0; i < articles.length; i += DB_BATCH_SIZE) {
                 await articleRepository.save(articles.slice(i, i + DB_BATCH_SIZE))
@@ -186,7 +187,7 @@ export class FeedFetchService {
 
             // 全文异步抓取：入库后入队，不阻塞订阅源刷新（单进程内存队列，按域名限流/去重/退避）
             if (activeFeed.isFullText) {
-                this.enqueueFullTextJobs(dataSource, articles, proxyUrl)
+                await this.enqueueFullTextJobs(articleRepository, dataSource, articles, proxyUrl)
             }
 
             // 更新采集状态
@@ -239,23 +240,36 @@ export class FeedFetchService {
         }
     }
 
-    /** 将新入库文章的前 N 篇入队全文抓取；队列负责按域名限流、去重、退避与写回 */
-    private enqueueFullTextJobs(dataSource: DataSource, articles: Article[], proxyUrl: string | null): void {
+    /** 将新入库文章的前 N 篇入队全文抓取；未入队（无效链接/队列已满）回退为 skipped 终态 */
+    private async enqueueFullTextJobs(
+        articleRepository: Repository<Article>,
+        dataSource: DataSource,
+        articles: Article[],
+        proxyUrl: string | null,
+    ): Promise<void> {
         const targets = articles.slice(0, MAX_FULLTEXT_ARTICLES)
+        const rejectedIds: string[] = []
         let queued = 0
         for (const article of targets) {
             if (!article.link) {
                 continue
             }
-            if (this.fullTextQueue.enqueue({
+            const result = this.fullTextQueue.enqueue({
                 dataSource,
                 articleId: article.id,
                 link: article.link,
                 title: article.title,
                 proxyUrl,
-            })) {
+            })
+            if (result === 'rejected') {
+                article.fullTextStatus = 'skipped'
+                rejectedIds.push(article.id)
+            } else {
                 queued += 1
             }
+        }
+        if (rejectedIds.length > 0) {
+            await articleRepository.update({ id: In(rejectedIds) }, { fullTextStatus: 'skipped' })
         }
         if (queued > 0) {
             logger.debug(`全文抓取入队 ${queued} 篇（feed ${sanitizeLogText(articles[0]?.feedId ?? '', 120)}）`)

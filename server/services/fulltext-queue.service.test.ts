@@ -3,7 +3,11 @@ import type { DataSource } from 'typeorm'
 import { FullTextQueue, resolveFullTextQueueConfig, type FullTextJob, type FullTextQueueConfig } from './fulltext-queue.service'
 import { FetchHttpError } from '@/lib/rss/fetcher'
 
-const dummyDataSource = {} as DataSource
+const dummyDataSource = {
+    getRepository: () => ({
+        update: () => Promise.resolve(),
+    }),
+} as unknown as DataSource
 
 function job(link: string, articleId = link): FullTextJob {
     return { dataSource: dummyDataSource, articleId, link, title: articleId }
@@ -74,14 +78,14 @@ describe('FullTextQueue', () => {
                 await delay(10)
             },
         })
-        expect(queue.enqueue(job('https://example.com/post#a', 'article-1'))).toBe(true)
-        expect(queue.enqueue(job('https://example.com/post#b', 'article-2'))).toBe(false)
-        expect(queue.enqueue(job('https://example.com/post#c', 'article-1'))).toBe(false)
+        expect(queue.enqueue(job('https://example.com/post#a', 'article-1'))).toBe('queued')
+        expect(queue.enqueue(job('https://example.com/post#b', 'article-2'))).toBe('merged')
+        expect(queue.enqueue(job('https://example.com/post#c', 'article-1'))).toBe('merged')
         await queue.waitForIdle()
         expect(calls).toHaveLength(1)
         expect(targetCounts).toEqual([2])
         // 完成后再次入队允许（后续重试/刷新）
-        expect(queue.enqueue(job('https://example.com/post'))).toBe(true)
+        expect(queue.enqueue(job('https://example.com/post'))).toBe('queued')
         await queue.waitForIdle()
         expect(calls).toHaveLength(2)
     })
@@ -95,8 +99,8 @@ describe('FullTextQueue', () => {
                 await delay(20)
             },
         })
-        expect(queue.enqueue(job('https://example.com/1'))).toBe(true)
-        expect(queue.enqueue(job('https://example.com/2'))).toBe(false)
+        expect(queue.enqueue(job('https://example.com/1'))).toBe('queued')
+        expect(queue.enqueue(job('https://example.com/2'))).toBe('rejected')
         await queue.waitForIdle()
         expect(calls).toEqual(['hit'])
     })
@@ -108,9 +112,9 @@ describe('FullTextQueue', () => {
                 throw new Error('sync boom')
             },
         })
-        expect(queue.enqueue(job('https://sync.example.com/post'))).toBe(true)
+        expect(queue.enqueue(job('https://sync.example.com/post'))).toBe('queued')
         await queue.waitForIdle()
-        expect(queue.enqueue(job('https://sync.example.com/post'))).toBe(true)
+        expect(queue.enqueue(job('https://sync.example.com/post'))).toBe('queued')
         await queue.waitForIdle()
     })
 
@@ -124,9 +128,9 @@ describe('FullTextQueue', () => {
                 throw new FetchHttpError(404, 'Not Found')
             },
         })
-        expect(queue.enqueue(job('https://retry.example.com/post'))).toBe(true)
+        expect(queue.enqueue(job('https://retry.example.com/post'))).toBe('queued')
         await queue.waitForIdle()
-        expect(queue.enqueue(job('https://retry.example.com/post'))).toBe(true)
+        expect(queue.enqueue(job('https://retry.example.com/post'))).toBe('queued')
         await queue.waitForIdle()
         expect(attempts).toBe(2)
     })
@@ -223,6 +227,23 @@ describe('FullTextQueue', () => {
         expect(notFoundAttempts).toBe(1)
     })
 
+    it('processor 抛写回错误时按失败重试，第二次成功', async () => {
+        let calls = 0
+        const queue = new FullTextQueue({
+            config: fastConfig({ maxAttempts: 2, retryBaseMs: 5, maxRetryDelayMs: 50 }),
+            processor: async () => {
+                await Promise.resolve()
+                calls += 1
+                if (calls === 1) {
+                    throw new Error('db write failed')
+                }
+            },
+        })
+        expect(queue.enqueue(job('https://db.example.com/post'))).toBe('queued')
+        await queue.waitForIdle()
+        expect(calls).toBe(2)
+    })
+
     it('无效链接不入队', async () => {
         let called = false
         const queue = new FullTextQueue({
@@ -232,8 +253,8 @@ describe('FullTextQueue', () => {
                 called = true
             },
         })
-        expect(queue.enqueue(job('not-a-url'))).toBe(false)
-        expect(queue.enqueue(job('ftp://example.com/post'))).toBe(false)
+        expect(queue.enqueue(job('not-a-url'))).toBe('rejected')
+        expect(queue.enqueue(job('ftp://example.com/post'))).toBe('rejected')
         await queue.waitForIdle()
         expect(called).toBe(false)
     })

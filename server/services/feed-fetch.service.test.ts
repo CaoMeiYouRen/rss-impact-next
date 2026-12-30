@@ -200,6 +200,9 @@ describe('FeedFetchService', () => {
         expect(first?.title).toBe('第一篇文章')
         expect(first?.content).toBe('<p>这是正文内容 <b>加粗</b></p>')
         expect(first?.enclosureUrl).toBe('https://example.com/files/1.torrent')
+        expect(first?.fullTextStatus).toBe('skipped')
+        expect(first?.fullTextSource).toBeNull()
+        expect(first?.fullTextScore).toBeNull()
 
         // 采集状态更新
         const updated = await feedRepo.findOneBy({ id: feed.id })
@@ -273,6 +276,9 @@ describe('FeedFetchService', () => {
         expect(article?.author).toBe('全文作者')
         expect(article?.summary).toBe('全文摘要描述')
         expect(article?.contentSnippet).toContain('第一段正文内容')
+        expect(article?.fullTextStatus).toBe('fetched')
+        expect(article?.fullTextSource).toBe('static')
+        expect(article?.fullTextScore).toBeGreaterThanOrEqual(60)
     })
 
     it('全文异步：慢全文不阻塞 fetchFeed 返回，完成后写回正文', async () => {
@@ -296,10 +302,78 @@ describe('FeedFetchService', () => {
 
         const pendingArticle = await articleRepo.findOneBy({ feedId: feed.id })
         expect(pendingArticle?.content).toBe('短摘要')
+        expect(pendingArticle?.fullTextStatus).toBe('pending')
 
         await queue.waitForIdle()
         const updated = await articleRepo.findOneBy({ feedId: feed.id })
         expect(updated?.content).toContain('第一段正文内容')
+        expect(updated?.fullTextStatus).toBe('fetched')
+        expect(updated?.fullTextSource).toBe('static')
+    })
+
+    it('全文入队边界：无效链接记 skipped；队列已满/超出 50 篇不滞留 pending', async () => {
+        const feedRepo = ds.getRepository(Feed)
+        const articleRepo = ds.getRepository(Article)
+        const { parseFeed } = await import('@/lib/rss/parser')
+
+        // 无效协议链接（ftp）不入队 -> skipped
+        const ftpFeed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: 'https://unused.invalid/ftp.xml',
+            title: 'FTP 源',
+            isFullText: true,
+        }))
+        const ftpParsed = await parseFeed(`<?xml version="1.0"?><rss version="2.0"><channel><title>ftp</title><link>${baseUrl}</link><description>ftp</description><item><title>FTP 文章</title><link>ftp://example.com/file</link><guid>ftp-item-1</guid><description>摘要</description></item></channel></rss>`)
+        const ftpQueue = createFastFullTextQueue()
+        const ftpService = new FeedFetchService(ds, ftpQueue)
+        expect((await ftpService.fetchFeed(ftpFeed, { rss: ftpParsed })).ok).toBe(true)
+        await ftpQueue.waitForIdle()
+        const ftpArticle = await articleRepo.findOneBy({ feedId: ftpFeed.id })
+        expect(ftpArticle?.fullTextStatus).toBe('skipped')
+
+        // 队列容量已满：被拒绝的文章回退 skipped，已入队文章保持 pending 直至队列处理
+        const fullFeed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: 'https://unused.invalid/queue-full.xml',
+            title: '队列满源',
+            isFullText: true,
+        }))
+        const fullParsed = await parseFeed(`<?xml version="1.0"?><rss version="2.0"><channel><title>full</title><link>${baseUrl}</link><description>full</description>
+<item><title>容量一</title><link>${baseUrl}/queue/1</link><guid>queue-1</guid><description>摘要一</description></item>
+<item><title>容量二</title><link>${baseUrl}/queue/2</link><guid>queue-2</guid><description>摘要二</description></item></channel></rss>`)
+        const fullQueue = new FullTextQueue({
+            config: { concurrency: 5, domainConcurrency: 2, domainIntervalMs: 0, maxAttempts: 1, retryBaseMs: 5, maxRetryDelayMs: 50, maxPending: 1 },
+            processor: async () => {
+                await new Promise((resolve) => setTimeout(resolve, 30))
+            },
+        })
+        const fullService = new FeedFetchService(ds, fullQueue)
+        expect((await fullService.fetchFeed(fullFeed, { rss: fullParsed })).ok).toBe(true)
+        const fullArticles = await articleRepo.find({ where: { feedId: fullFeed.id } })
+        expect(fullArticles.map((item) => item.fullTextStatus).sort()).toEqual(['pending', 'skipped'])
+        await fullQueue.waitForIdle()
+
+        // 单次最多入队前 50 篇：第 51/52 篇保持 skipped
+        const manyFeed = await feedRepo.save(feedRepo.create({
+            userId: 'user-1',
+            url: 'https://unused.invalid/many.xml',
+            title: '多文章源',
+            isFullText: true,
+        }))
+        const items = Array.from({ length: 52 }, (_, index) => `<item><title>文章${index}</title><link>${baseUrl}/many/${index}</link><guid>many-${index}</guid><description>摘要${index}</description></item>`).join('')
+        const manyParsed = await parseFeed(`<?xml version="1.0"?><rss version="2.0"><channel><title>many</title><link>${baseUrl}</link><description>many</description>${items}</channel></rss>`)
+        const manyQueue = new FullTextQueue({
+            config: { concurrency: 5, domainConcurrency: 2, domainIntervalMs: 0, maxAttempts: 1, retryBaseMs: 5, maxRetryDelayMs: 50, maxPending: 100 },
+            processor: async () => {
+                await new Promise((resolve) => setTimeout(resolve, 30))
+            },
+        })
+        const manyService = new FeedFetchService(ds, manyQueue)
+        expect((await manyService.fetchFeed(manyFeed, { rss: manyParsed })).ok).toBe(true)
+        const manyArticles = await articleRepo.find({ where: { feedId: manyFeed.id } })
+        expect(manyArticles.filter((item) => item.fullTextStatus === 'pending')).toHaveLength(50)
+        expect(manyArticles.filter((item) => item.fullTextStatus === 'skipped')).toHaveLength(2)
+        await manyQueue.waitForIdle()
     })
 
     it('全文抓取失败时保留原文并继续入库', async () => {
@@ -327,6 +401,9 @@ describe('FeedFetchService', () => {
 
         const article = await articleRepo.findOneBy({ feedId: feed.id })
         expect(article?.content).toBe('原文内容')
+        expect(article?.fullTextStatus).toBe('failed')
+        expect(article?.fullTextSource).toBe('rss')
+        expect(article?.fullTextScore).toBeNull()
     })
 
     it('全文抓取质量不足（登录墙）时保留 RSS 原文', async () => {
@@ -348,6 +425,9 @@ describe('FeedFetchService', () => {
         const article = await articleRepo.findOneBy({ feedId: feed.id })
         expect(article?.content).toBe('原文摘要内容')
         expect(article?.content).not.toContain('请先登录')
+        expect(article?.fullTextStatus).toBe('fallback')
+        expect(article?.fullTextSource).toBe('rss')
+        expect(article?.fullTextScore).toBeGreaterThanOrEqual(0)
     })
 
     it('内容哈希兜底：无 URL 标识的文章重复抓取不重复入库', async () => {

@@ -126,7 +126,16 @@ describe.runIf(enabled).each(Object.values(engines))('真实引擎验证 $type',
         try {
             await ds.runMigrations()
             const applied = await engineQuery(engine, 'SELECT name FROM migrations ORDER BY id')
-            expect(applied.length).toBeGreaterThanOrEqual(3)
+            expect(applied.length).toBeGreaterThanOrEqual(4)
+            const columnsSql = engine.type === 'mysql'
+                ? `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'article' AND column_name IN ('full_text_status','full_text_source','full_text_score')`
+                : `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'article' AND column_name IN ('full_text_status','full_text_source','full_text_score')`
+            const columns = await engineQuery(engine, columnsSql)
+            expect(columns.map((row) => row.name).sort()).toEqual(['full_text_score', 'full_text_source', 'full_text_status'])
+
+            await ds.undoLastMigration()
+            const columnsAfterUndo = await engineQuery(engine, columnsSql)
+            expect(columnsAfterUndo).toEqual([])
             await ds.undoLastMigration()
             await ds.undoLastMigration()
             const tables = await engineQuery(
@@ -137,6 +146,7 @@ describe.runIf(enabled).each(Object.values(engines))('真实引擎验证 $type',
             )
             expect(tables).toEqual([])
             await ds.runMigrations()
+            expect((await engineQuery(engine, columnsSql)).length).toBe(3)
         } finally {
             await ds.destroy()
         }

@@ -34,6 +34,8 @@ export interface FullTextQueueConfig {
     maxPending: number
 }
 
+export type FullTextEnqueueResult = 'queued' | 'merged' | 'rejected'
+
 export interface FullTextTarget {
     dataSource: DataSource
     articleId: string
@@ -121,10 +123,31 @@ function describeError(error: unknown): string {
     return sanitizeLogText(error, 300)
 }
 
+type FullTextPatch = Partial<Pick<Article,
+    | 'content'
+    | 'contentSnippet'
+    | 'author'
+    | 'summary'
+    | 'pubDate'
+    | 'fullTextStatus'
+    | 'fullTextSource'
+    | 'fullTextScore'>>
+
+async function updateTarget(target: FullTextTarget, patch: FullTextPatch): Promise<void> {
+    await target.dataSource.getRepository(Article).update({ id: target.articleId }, patch)
+}
+
+async function markTargetsStatus(targets: FullTextTarget[], status: string, score: number | null): Promise<void> {
+    for (const target of targets) {
+        await updateTarget(target, { fullTextStatus: status, fullTextSource: 'rss', fullTextScore: score })
+    }
+}
+
 async function defaultProcessor(job: FullTextJob, targets: FullTextTarget[]): Promise<void> {
     const fullText = await getFullText(job.link, { proxyUrl: job.proxyUrl ?? null, maxBytes: FULLTEXT_MAX_BYTES })
     const content = fullText.content ?? ''
     if (!content) {
+        await markTargetsStatus(targets, 'fallback', null)
         return
     }
     const quality = assessContentQuality(content)
@@ -135,13 +158,20 @@ async function defaultProcessor(job: FullTextJob, targets: FullTextTarget[]): Pr
             continue
         }
         if (content.length < (article.content?.length ?? 0)) {
+            await updateTarget(target, { fullTextStatus: 'fallback', fullTextSource: 'rss', fullTextScore: quality.score })
             continue
         }
         if (!quality.accepted) {
             logger.warn(`全文质量不足，保留原文（${sanitizeLogText(article.title ?? job.link, 256)}）: 分数 ${quality.score}，${quality.reasons.join('、') || '未达阈值'}`)
+            await updateTarget(target, { fullTextStatus: 'fallback', fullTextSource: 'rss', fullTextScore: quality.score })
             continue
         }
-        const patch: Partial<Pick<Article, 'content' | 'contentSnippet' | 'author' | 'summary' | 'pubDate'>> = { content }
+        const patch: FullTextPatch = {
+            content,
+            fullTextStatus: 'fetched',
+            fullTextSource: 'static',
+            fullTextScore: quality.score,
+        }
         const snippet = htmlToSnippet(content)
         if (snippet !== '') {
             patch.contentSnippet = snippet
@@ -154,7 +184,7 @@ async function defaultProcessor(job: FullTextJob, targets: FullTextTarget[]): Pr
                 patch.pubDate = date
             }
         }
-        await articleRepository.update({ id: article.id }, patch)
+        await updateTarget(target, patch)
     }
 }
 
@@ -179,12 +209,12 @@ export class FullTextQueue {
     /**
      * 入队全文抓取任务
      *
-     * @returns 是否实际入队（无效链接或重复 link 返回 false）
+     * @returns queued=新入队；merged=同链接合并到既有任务的订阅者；rejected=无效链接或队列容量已满
      */
-    enqueue(job: FullTextJob): boolean {
+    enqueue(job: FullTextJob): FullTextEnqueueResult {
         const parsed = parseFetchableUrl(job.link)
         if (!parsed) {
-            return false
+            return 'rejected'
         }
         parsed.hash = ''
         const dedupeKey = parsed.toString()
@@ -198,11 +228,11 @@ export class FullTextQueue {
             if (!existing.targets.some((item) => item.articleId === target.articleId)) {
                 existing.targets.push(target)
             }
-            return false
+            return 'merged'
         }
         if (this.activeJobs.size >= this.config.maxPending) {
             logger.warn(`全文队列已达上限（${this.config.maxPending}），跳过入队: ${sanitizeLogText(job.title ?? job.link, 256)}`)
-            return false
+            return 'rejected'
         }
         const pendingJob: PendingJob = {
             link: job.link,
@@ -216,7 +246,7 @@ export class FullTextQueue {
         this.activeJobs.set(dedupeKey, pendingJob)
         this.pending.push(pendingJob)
         this.schedule()
-        return true
+        return 'queued'
     }
 
     /** 等待队列空闲（测试与优雅收尾使用） */
@@ -301,9 +331,12 @@ export class FullTextQueue {
                 () => this.finishJob(job, true),
                 (error: unknown) => this.finishJob(job, false, error),
             )
+            .catch((finishError: unknown) => {
+                logger.debug(`全文队列收尾异常: ${describeError(finishError)}`)
+            })
     }
 
-    private finishJob(job: PendingJob, succeeded: boolean, error?: unknown): void {
+    private async finishJob(job: PendingJob, succeeded: boolean, error?: unknown): Promise<void> {
         this.activeTotal -= 1
         const nextActive = (this.activeByDomain.get(job.domain) ?? 1) - 1
         if (nextActive <= 0) {
@@ -312,24 +345,30 @@ export class FullTextQueue {
             this.activeByDomain.set(job.domain, nextActive)
         }
         const label = sanitizeLogText(job.targets[0]?.title ?? job.link, 256)
-        if (succeeded) {
-            this.activeJobs.delete(job.dedupeKey)
-        } else {
-            const attemptsUsed = job.attempts + 1
-            const retryDelay = attemptsUsed < this.config.maxAttempts
-                ? this.resolveRetryDelay(error, attemptsUsed)
-                : null
-            if (retryDelay !== null) {
-                job.attempts = attemptsUsed
-                job.notBefore = this.now() + retryDelay
-                this.pending.push(job)
-                logger.warn(`全文抓取已失败 ${attemptsUsed}/${this.config.maxAttempts} 次，${retryDelay}ms 后重试（${label}）: ${describeError(error)}`)
-            } else {
+        try {
+            if (succeeded) {
                 this.activeJobs.delete(job.dedupeKey)
-                logger.warn(`全文抓取失败，保留原文（${label}）: ${describeError(error)}`)
+            } else {
+                const attemptsUsed = job.attempts + 1
+                const retryDelay = attemptsUsed < this.config.maxAttempts
+                    ? this.resolveRetryDelay(error, attemptsUsed)
+                    : null
+                if (retryDelay !== null) {
+                    job.attempts = attemptsUsed
+                    job.notBefore = this.now() + retryDelay
+                    this.pending.push(job)
+                    logger.warn(`全文抓取已失败 ${attemptsUsed}/${this.config.maxAttempts} 次，${retryDelay}ms 后重试（${label}）: ${describeError(error)}`)
+                } else {
+                    this.activeJobs.delete(job.dedupeKey)
+                    logger.warn(`全文抓取失败，保留原文（${label}）: ${describeError(error)}`)
+                    await markTargetsStatus(job.targets, 'failed', null)
+                }
             }
+        } catch (finishError) {
+            logger.warn(`全文队列收尾写回失败（${label}）: ${describeError(finishError)}`)
+        } finally {
+            this.schedule()
         }
-        this.schedule()
     }
 }
 
