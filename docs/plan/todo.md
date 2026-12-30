@@ -32,16 +32,17 @@
 - [ ] **A6 文档与配置** (Priority: Low) — **待实施**
   - 范围：`.env.example`/`docs/usage.md` 配置与限制说明（单实例/进程内队列、robots/ToS 合规）；管理端全文诊断按需另立。
   - 验收：`lint:md`/`docs:build` 通过；文档常量与代码一致。
-- [ ] **D1 告警与依赖** (Priority: Medium) — **阻塞（需人工/上游）**
-  - 现状：3 条 open Dependabot 告警均为 dev 依赖链 `stylelint-config-cmyr@1.0.0 → postcss-html@1.8.1 → htmlparser2@8.0.2 → domutils@3.2.2`；Dependabot 日志显示 `security_update_not_possible`（latest-resolvable 3.2.2，non-vulnerable 4.1.0，跨 major）。升级可能破坏 stylelint 生态，且改依赖/override 需用户裁定，本轮跳过不修改。
+- [x] **D1 告警与依赖** (Priority: Medium) — **本地完成（2026-12-30；远端告警待 push 后复扫关闭）**
+  - 修复：GHSA-42h4-gpjh-8xhf / CVE-2026-145165（domutils development 1.3.0–4.0.2 → 4.1.0）及同链 2 条 medium domutils 告警。上游 `stylelint-config-cmyr@1.1.1` 仍经 `postcss-html@2→htmlparser2@9→domutils@^3`（3.x 无修复）且要求 stylelint 18，无法直接升级消除；按用户 2026-12-30 授权在 `pnpm-workspace.yaml` 定向 override `'htmlparser2@8>domutils': '4.1.2'`（仅命中 dev 链 `stylelint-config-cmyr@1.0.0→postcss-html@1.8.1→htmlparser2@8.0.2→domutils`，`pnpm why domutils --prod` 为空），注释注明上游支持后移除。
+  - 兼容与证据：`pnpm install --frozen-lockfile`、`lint`（0 error/8 既有 warning）、`lint:css`、`typecheck`、`check`、`build`、`lint:md`、`git diff --check` 通过；stylelint 实测 Vue（postcss-html 解析 style 标签）合法文件 exit 0、含规则违规 exit 2；`pnpm audit --registry=https://registry.npmjs.org --audit-level=high` exit 0（domutils 告警消失；余 1 moderate minimatch、1 low tar 与本告警无关）；全量 `pnpm run test` 78 passed | 1 skipped（79 文件）/ 553 passed | 7 skipped（560 用例）；独立 Review Gate 记录 `artifacts/review-gate/2026-12-30-domutils-override.md`；未 push/未发布。
 - [ ] **D2 PR 同步** (Priority: Medium) — **跳过（需远端/用户授权）**
   - 现状：6 个 open Dependabot PR（#3 mergeable 但 Test 失败；#8/#13/#16/#21/#30 冲突）。本轮不 push/不合并远端 PR、不改写分支，保留待用户授权后处理。
 - [x] **D3 机器人噪音** (Priority: Low) — **部分完成（2026-12-26）**
   - 范围：调整 `docs/usage.md` 发布 checklist 中会触发待办转 Issue 工作流的字面量，避免后续 push 再次生成假 Issue；Issue #31 关闭属远端写操作需用户授权，本轮不关闭并登记跳过。
   - 验收：`docs/usage.md` 检查项不再包含触发词；Issue #31 关闭待授权。
   - 进度与证据：已完成文档侧（2026-12-26，提交 `ad3727b`）；`docs/usage.md` 发布 checklist 改为“待办转 Issue 工作流”，不再含会触发机器人的字面量；未关闭 Issue #31（远端写操作待用户授权）。
-- [ ] **D4 Dependabot Updates 失败** (Priority: Low) — **已定位（需上游/人工）**
-  - 现状：失败日志为 `security_update_not_possible`（`domutils` 3.2.2 → 4.1.0 跨 major），与 D1 同根因；未发现仓库工作流配置错误。修复需上游升级 `postcss-html`/`htmlparser2` 或用户确认 override/豁免，本轮记录不改配置。
+- [ ] **D4 Dependabot Updates 失败** (Priority: Low) — **本地缓解完成（待 push 后 Dependabot 复扫确认）**
+  - 现状：失败日志为 `security_update_not_possible`（`domutils` 3.2.2 → 4.1.0 跨 major），与 D1 同根因；本轮已通过定向 override 消除本地 domutils 告警链，待用户授权 push 后由 Dependabot 复扫确认关闭（未 push 前远端告警仍显示 open）。
 - [ ] **D5 发布 checklist 预演** (Priority: Low) — **本轮未执行（留待独立任务）**
   - 现状：本轮按用户要求不触发发布、不 `workflow_dispatch`、不 push；本地只读预演未纳入本轮范围，3D 已交付 checklist 保留，发布相关预演与授权留待后续独立任务。
 

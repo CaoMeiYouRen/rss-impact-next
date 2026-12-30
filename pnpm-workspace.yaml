@@ -46,6 +46,10 @@ overrides:
   follow-redirects: '^1.16.3'
   ip-address: '^10.7.7'
   ws: '^8.23.4'
+  # Dependabot GHSA-42h4-gpjh-8xhf / CVE-2026-145165：上游 postcss-html→htmlparser2@8 固定 domutils 3.x（3.x 无修复）；
+  # 仅针对 htmlparser2@8→domutils 定向覆盖至 4.1.2（当前仅 dev 链 stylelint-config-cmyr→postcss-html→htmlparser2 命中）；
+  # 已用 stylelint Vue（postcss-html）与 assets CSS/SCSS 验证；上游支持修复版 domutils 后移除。
+  'htmlparser2@8>domutils': '4.1.2'
   defu: '^6.1.7'
   '@nuxt/devtools': '^4.3.0'
   simple-git: '^4.3.0'
