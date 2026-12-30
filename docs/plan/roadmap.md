@@ -67,7 +67,8 @@
 - [x] **A1 纯函数 extractor**、**A2 质量评分与策略**（已完成 2026-12-26，详见 `todo.md`）
 - [x] **A3 异步队列与限流**（已完成 2026-12-30，单进程内存队列/域名限流/去重合并/429 Retry-After/容量上限，详见 `todo.md`）
 - [x] **A4 数据字段与迁移**（已完成 2026-12-30，Article fullTextStatus/fullTextSource/fullTextScore、SQLite/PG/MySQL 迁移与回滚、旧数据默认 skipped、列表/Hook 序列化兼容、真实 PG/MySQL 容器校验，详见 `todo.md`）
-- [ ] **A5 Hook 等待/回退**、**A6 文档与配置**（待实施）
+- [x] **A5 Hook 等待/回退**（已完成 2026-12-30，依赖全文 Hook 等待队列完成/超时回退 RSS 并标注 fallback/rss、非依赖 Hook 即时，详见 `todo.md`）
+- [x] **A6 文档与配置**（已完成 2026-12-30 文档/配置侧，队列/Hook 等待/合规限制说明与环境变量占位，管理端诊断按需另立）
 - [x] **D3 机器人噪音**（文档侧完成；Issue #31 关闭待授权）；**D1 告警与依赖**本地完成（2026-12-30 定向 `htmlparser2@8>domutils` 4.1.2 override，远端告警待 push 后复扫）；**D2** 跳过（需授权）、**D4** 本地缓解待 push 后复扫、**D5** 留待独立任务（见 `todo.md`）
 - 边界：不引入浏览器 sidecar/Redis、不自动发布/不触发 `workflow_dispatch`、不 push；详见 [下一阶段规划评估](./drafts/2026-12-26-next-stage-planning-evaluation.md)。
 

@@ -186,7 +186,9 @@ Hook 出站（Webhook / 通知推送 / 远程推送等）使用独立于 `ALLOW_
 - 容量上限：`FULLTEXT_MAX_PENDING`（默认 1000）限制不同链接任务数，达到上限时拒绝新入队并告警。
 - 写回策略：仅当质量评分（`assessContentQuality`）达标且提取正文不短于现有正文时更新 `content/contentSnippet/author/summary/pubDate`；抓取仍经 `lib/rss/fetcher.ts`（代理/SSRF/DNS 固定/重定向每跳校验/超时/2 MiB 上限）。
 - 状态字段：Article 记录 `fullTextStatus`（`pending`/`fetched`/`fallback`/`failed`/`skipped`，旧数据/未启用全文默认 `skipped`）、`fullTextSource`（`rss`/`static`）与 `fullTextScore`（质量评分 0–100，未评分/失败为空）。仅前 50 篇带有效链接的新文章初始化为 `pending`，无效链接/队列已满/超出上限为 `skipped`；成功写 `fetched/static/score`，质量不足、正文过短或空内容写 `fallback/rss/score`，重试耗尽写 `failed/rss`；文章列表 select 与 Hook 序列化 additive 暴露这些字段（列表仍不返回 `content`）。
-- 已知限制：队列为单实例进程内内存队列（不引入 Redis），重启会丢失未完成任务，多实例不共享限流/去重；依赖全文的 Hook 等待/超时回退尚未实现（A5 处理），当前正常 Hook 在入库后按 RSS 原文即时触发；队列调度与状态写回均位于单进程内，极端 DB 写回失败仅记录日志并保留 RSS 原文。
+- Hook 等待与回退：`notification`/`webhook`/`regular`/`aiSummary` 视为依赖全文的 Hook；当新文章仍有 `pending` 全文任务时，先等待队列到达终态（成功/fallback/最终 failed）再重载文章并执行过滤与 Hook；等待上限 `FULLTEXT_HOOK_WAIT_TIMEOUT_MS`（默认 15000ms），超时或队列结束仍为 `pending` 时将文章标注 `fullTextStatus=fallback`/`fullTextSource=rss`/`fullTextScore=null` 并使用 RSS 原文触发，Hook 每轮只触发一次（后续全文完成不再重复触发，队列写回仍可更新文章）。`download`/`bitTorrent` 不依赖正文，保持入库后即时触发；等待与回退在后台执行，不阻塞 `fetchFeed` 返回。
+- 合规/ToS：队列仅抓取公开 HTTP(S) 页面，部署者需遵守目标站点 `robots.txt` 与服务条款，不绕过登录墙、付费墙、验证码或访问控制；检测到登录墙/验证码/错误页时质量评分拒绝并保留 RSS 原文；抓取频率受按域名并发/间隔、超时（队列默认 15s Hook 等待、正文抓取 2 分钟）与 2 MiB 响应上限约束。
+- 已知限制：队列为单实例进程内内存队列（不引入 Redis），重启会丢失未完成任务，多实例不共享限流/去重；队列调度与状态写回均位于单进程内，极端 DB 写回失败仅记录日志并保留 RSS 原文；管理端全文状态诊断/手动重试不在当前阶段（按需另立）；依赖全文 Hook 的等待超时值为正整数且封顶 2^31-1 毫秒。
 
 ## 4. 数据库配置
 
