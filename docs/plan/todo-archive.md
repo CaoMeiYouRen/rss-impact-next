@@ -106,6 +106,15 @@
 
 ### 阶段 4 期间维护记录
 
+### 归档后维护记录
+
+- [x] **依赖升级：caomei-ui 1.9.1 → 1.9.2（2027-01-02）**
+  - 上游 caomei-ui 1.9.2（tag v1.9.2=454a0980、npm latest=1.9.2、downstream-compat 6/6 success）：无公共 props/events/slots/CSS 变量/类名变更、无 BREAKING；FormItem 标签点击跳过 `aria-hidden`/`hidden`/`inert` 隐藏控件聚焦可见控件；SelectButton 窄屏折行；Slider 极窄容器轨道最小宽 `min(120px,100%)`；运行时传递依赖 reka-ui 2.13.1、@tanstack/vue-table 9.3.8、@lucide/vue 1.96.0（本仓直接依赖 `@lucide/vue ^1.96.0` 已满足）。
+  - 变更：`package.json` 精确锁定 `caomei-ui` `1.9.2`；`pnpm-lock.yaml` 仅更新 caomei-ui 1.9.2 及传递依赖 reka-ui 2.13.1、@tanstack/vue-table/table-core 9.3.8（无 1.9.1 残留、无无关升级）；`pnpm-workspace.yaml` `minimumReleaseAgeExclude` 同步为 `caomei-ui@1.9.2`；提交 `e7729b9`。
+  - 适配评估：本仓无 SelectButton/Slider 使用；`--caomei-select-max-width` 契约未变，4 文件 12 处业务性宽度覆盖保留，注释同步为“caomei-ui 1.9.1/1.9.2 未变更 --caomei-select-max-width 契约”；`tests/unit/ui/caomei-ui-upgrade.test.ts` 更新为 1.9.2 精确版本/无旧版残留/传递版本断言与 12 处覆盖计数。
+  - 验证：`pnpm install --frozen-lockfile`、`lint`（0 error/8 既有 warning）、`lint:css`、`typecheck`、`check`、`build`、`lint:md`、`docs:build`、`git diff --check` 通过；定向契约测试 2 passed；全量 `pnpm run test` 81 passed | 1 skipped（82 文件）/ 576 passed | 7 skipped（583 用例）；E2E `E2E_SKIP_BUILD=1 pnpm run test:e2e` 111 passed（3 视口，含 a11y/视觉截图）；UI 记录 `artifacts/ui-validation/2027-01-02-caomei-ui-1.9.2-ui-validation.md`；Review Gate 记录 `artifacts/review-gate/2027-01-02-caomei-ui-1.9.2.md`；未改 `AGENTS.md`。
+  - 残余：上游 SelectButton/Slider 窄屏修复本仓未使用未单独验证；`.nuxt/test` 旧构建缓存残留不影响提交。
+
 - [x] **依赖升级：caomei-ui 1.9.0 → 1.9.1（2026-12-26）**
   - `package.json` 精确锁定 `1.9.1`、`pnpm-lock.yaml` 仅更新 caomei-ui 及其内置 `@tanstack/vue-table`/`table-core`、`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 同步为 `caomei-ui@1.9.1`；未升级无关依赖（Node engines `^22.23.4 || ^24.22.1 || >=26.12.1` 满足 1.9.1 `^22.13.0 || >=24`）。
   - 1.9.1 无公共 props/events/slots/CSS 变量/类名变更，无 BREAKING；DataTable 非受控分页回写修复、Button reduced-motion 加载指示、文档与工具链更新不影响本仓现有受控分页用法。

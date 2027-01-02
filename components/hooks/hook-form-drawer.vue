@@ -454,7 +454,7 @@ async function onSubmit(): Promise<void> {
                 </template>
             </CaomeiFormItem>
 
-            <!-- 业务性宽度覆盖：Hook 表单各 Select 铺满抽屉表单列宽；caomei-ui 1.9.1 未变更 --caomei-select-max-width 契约，保留（非上游缺陷 workaround） -->
+            <!-- 业务性宽度覆盖：Hook 表单各 Select 铺满抽屉表单列宽；caomei-ui 1.9.1/1.9.2 未变更 --caomei-select-max-width 契约，保留（非上游缺陷 workaround） -->
             <CaomeiFormItem
                 :label="t('hooks.typeLabel')"
                 name="type"
