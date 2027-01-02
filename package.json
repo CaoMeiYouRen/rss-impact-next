@@ -43,7 +43,7 @@
     "bcrypt": "^6.0.0",
     "better-auth": "^1.7.32",
     "better-sqlite3": "^13.2.0",
-    "caomei-ui": "1.9.1",
+    "caomei-ui": "1.9.2",
     "consola": "^3.4.2",
     "dayjs": "^1.11.19",
     "dompurify": "^3.5.2",
